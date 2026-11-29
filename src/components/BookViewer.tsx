@@ -172,7 +172,7 @@ function getReaderSelectionForContextMenu(root: HTMLElement, lineNode: HTMLEleme
   };
 }
 
-export default function BookViewer({ tab }: { tab: BookTab }) {
+export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTab; onInitialContentReady?: () => void }) {
   const { screen, activeTabId, settings, updateSettings, updateTab, addBookmark, saveNote, notes, openSearch, openBookByTitle, openBookInNewTab, openBookInBackground, saveHistory, library, libraryLoading, toast, openTzuratHaDaf } = useApp();
   const { isCompact, topBarHeight } = useWindowLayout();
   const [lines, setLines] = useState<ContentLine[]>([]);
@@ -447,6 +447,11 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab.bookId, jumpN, tab.highlight?.selectLine, library, libraryLoading, blocked, waitingForCatalogue]);
+
+  useEffect(() => {
+    if (activeTabId !== tab.id || loading) return;
+    if (ready || error || lines.length === 0) onInitialContentReady?.();
+  }, [activeTabId, tab.id, loading, ready, error, lines.length, onInitialContentReady]);
 
   useLayoutEffect(() => {
     const sc = scRef.current;
