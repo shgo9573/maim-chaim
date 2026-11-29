@@ -190,6 +190,7 @@ function CategoryGridCard({ name, onOpen }: { name: string; onOpen: () => void }
   return (
     <button
       type="button"
+      data-grid-card
       onClick={onOpen}
       title={name}
       className="flex h-full w-full items-center gap-[18px] rounded-lg border border-outline-variant bg-surface px-[14px] py-[10px] text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
@@ -220,17 +221,25 @@ function BookGridCard({ b, showTopics, selected, onCardClick, onCardDoubleClick,
     const rect = event.currentTarget.getBoundingClientRect();
     onMore(Math.max(8, rect.right - 220), rect.bottom, event.currentTarget);
   };
+  // role="button" — כפתורים מקוננים אינם תקינים ב-HTML (כפתורי המידע/אפשרויות בפנים)
+  const activate = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onCardClick(event as unknown as ReactMouseEvent<HTMLButtonElement>);
+  };
   return (
     <div className={`relative min-w-0 ${selected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface' : ''}`} {...interactionProps}>
-      <button
-        type="button"
+      <div
+        role="button"
+        tabIndex={0}
         data-book-primary
+        data-grid-card
         aria-pressed={selected}
         aria-keyshortcuts="ContextMenu Shift+F10"
-        onClick={onCardClick}
-        onDoubleClick={onCardDoubleClick}
-        onKeyDown={onContextMenuKey}
-        className="flex h-full w-full flex-col rounded-lg border border-outline-variant bg-surface text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+        onClick={onCardClick as unknown as React.MouseEventHandler<HTMLDivElement>}
+        onDoubleClick={onCardDoubleClick as unknown as React.MouseEventHandler<HTMLDivElement>}
+        onKeyDown={(e) => { onContextMenuKey(e); activate(e); }}
+        className="flex h-full w-full cursor-pointer flex-col rounded-lg border border-outline-variant bg-surface text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
       >
         <div className="flex min-h-0 flex-1 items-stretch gap-[18px] px-[14px] py-[10px]">
           <span className="flex min-w-0 flex-1 flex-col items-stretch">
@@ -265,7 +274,7 @@ function BookGridCard({ b, showTopics, selected, onCardClick, onCardDoubleClick,
             </button>
           </span>
         </div>
-      </button>
+      </div>
     </div>
   );
 }
@@ -342,16 +351,22 @@ function BookListRow({ b, level, style, selected, showPath, onRowClick, onRowDou
     const rect = event.currentTarget.getBoundingClientRect();
     onMore(Math.max(8, rect.right - 220), rect.bottom, event.currentTarget);
   };
+  const activate = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onRowClick(event as unknown as ReactMouseEvent<HTMLButtonElement>);
+  };
   const inner = (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       data-book-primary
       aria-pressed={selected}
       aria-keyshortcuts="ContextMenu Shift+F10"
-      onClick={onRowClick}
-      onDoubleClick={onRowDoubleClick}
-      onKeyDown={onContextMenuKey}
-      className={`flex w-full items-center gap-[9px] py-2 text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
+      onClick={onRowClick as unknown as React.MouseEventHandler<HTMLDivElement>}
+      onDoubleClick={onRowDoubleClick as unknown as React.MouseEventHandler<HTMLDivElement>}
+      onKeyDown={(e) => { onContextMenuKey(e); activate(e); }}
+      className={`flex w-full cursor-pointer items-center gap-[9px] py-2 text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
         selected ? 'bg-sec-container/30' : ''
       }`}
       style={{ paddingRight: horizontal + (grouped ? level * 18 : level * 24), paddingLeft: horizontal }}
@@ -383,7 +398,7 @@ function BookListRow({ b, level, style, selected, showPath, onRowClick, onRowDou
       >
         <MoreVertical size={15} />
       </button>
-    </button>
+    </div>
   );
   if (style === 'root') {
     return (
@@ -583,6 +598,21 @@ export default function LibraryBrowser() {
   const searchDebounceRef = useRef<number | null>(null);
   const scrollDebounceRef = useRef<number | null>(null);
 
+  // ── רשת: מדידת רוחב אזור התוכן ──
+  const [contentWidth, setContentWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const measure = () => setContentWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const cols = gridColumns(contentWidth || 1000);
+  const aspect = gridAspectRatio(contentWidth || 1000, cols);
+
+
   const windowWidth = useWindowWidth();
   const dafYomiInline = windowWidth >= DAF_YOMI_INLINE_MIN_WIDTH;
   // ResponsiveActionBar: מספר כפתורי הניווט המוצגים לפי רוחב המסך (כמו במקור)
@@ -654,6 +684,61 @@ export default function LibraryBrowser() {
       return next;
     });
   }, []);
+
+  // ── LibraryGridKeyNavigator: חיצים בין כרטיסי הרשת, Backspace = עלייה תיקייה ──
+  const handleLibraryKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    const isEditable = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
+
+    if (event.key === 'Backspace') {
+      if (isEditable) {
+        // בשדה החיפוש כשהוא ריק — עלייה תיקייה (resolveLibraryBackspaceAction)
+        if (target === inputRef.current && !query) {
+          event.preventDefault();
+          goUp();
+        }
+        return;
+      }
+      event.preventDefault();
+      if (query) {
+        setQuery('');
+        inputRef.current?.focus();
+      } else {
+        goUp();
+      }
+      return;
+    }
+
+    if (!grid) return;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    if (isEditable) return;
+
+    const cards = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-grid-card]') ?? []);
+    if (cards.length === 0) return;
+    const idx = cards.findIndex((c) => c === target || c.contains(target));
+    if (idx < 0) return; // הפוקוס על כפתור אחר במסך — לא מפריעים
+    event.preventDefault();
+
+    // RTL: חץ-שמאלה מתקדם, חץ-ימינה חוזר (כמו במקור: isRtl ? 1 : -1)
+    let delta = 0;
+    if (event.key === 'ArrowLeft') delta = 1;
+    else if (event.key === 'ArrowRight') delta = -1;
+    else if (event.key === 'ArrowDown') delta = cols;
+    else delta = -cols;
+
+    let next = idx + delta;
+    if (Math.abs(delta) === 1) next = Math.max(0, Math.min(cards.length - 1, next));
+    if (next < 0) {
+      // חץ-מעלה מהשורה הראשונה: חזרה לשדה האיתור (onExitTop)
+      inputRef.current?.focus();
+      inputRef.current?.select();
+      return;
+    }
+    if (next >= cards.length || next === idx) return;
+    const el = cards[next];
+    el.focus();
+    el.scrollIntoView({ block: 'nearest' });
+  }, [grid, cols, query, goUp]);
 
   useEffect(() => {
     if (screen === 'library') inputRef.current?.focus();
@@ -927,20 +1012,6 @@ export default function LibraryBrowser() {
     openBooksInReadingTabs(booksToOpen);
   };
 
-  // ── רשת: מדידת רוחב אזור התוכן ──
-  const [contentWidth, setContentWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = listRef.current;
-    if (!el) return;
-    const measure = () => setContentWidth(el.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  const cols = gridColumns(contentWidth || 1000);
-  const aspect = gridAspectRatio(contentWidth || 1000, cols);
-
   const crumbs = path ? path.split('/') : [];
 
   const emptyMessage = debouncedQuery.trim()
@@ -1076,7 +1147,7 @@ export default function LibraryBrowser() {
         }}
       >
         <div className="flex h-full flex-col lg:flex-row">
-          <div ref={listRef} onScroll={handleScroll} className="min-h-0 min-w-0 flex-1 overflow-y-auto pb-6">
+          <div ref={listRef} onScroll={handleScroll} onKeyDown={handleLibraryKeyDown} className="min-h-0 min-w-0 flex-1 overflow-y-auto pb-6">
             {libraryLoading && !library && <Spinner label="טוען את הספרייה..." />}
             {libraryError && !library && (
               <EmptyState icon={<BookText size={56} />} title="לא ניתן לטעון את הספרייה" hint={libraryError}>
@@ -1129,7 +1200,7 @@ export default function LibraryBrowser() {
                     aspect={aspect}
                     items={[
                       ...node.children.map((c) => (
-                        <CategoryGridCard key={c.path} name={c.name} onOpen={() => setPath(c.path)} />
+                        <CategoryGridCard key={c.path} name={c.name} onOpen={() => { setPath(c.path); requestAnimationFrame(() => inputRef.current?.focus()); }} />
                       )),
                       ...node.books.map((b) => (
                         <BookGridCard
