@@ -57,7 +57,7 @@ export default function ReadingScreen() {
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<TabDropTarget | null>(null);
   const lang = settings.interfaceLanguage || 'he';
-  const { isMobile, usesSideNavigation, captionHeight, tabBodyHeight } = useWindowLayout();
+  const { isMobile, usesSideNavigation, captionHeight, tabShapeHeight } = useWindowLayout();
   const tabPlacement = resolveTabStripPlacement({
     screen,
     hasTabs: tabs.length > 0,
@@ -618,7 +618,7 @@ export default function ReadingScreen() {
                 className={`reader-tab group relative flex min-w-[60px] max-w-[140px] shrink-0 flex-[0_1_140px] items-center gap-0 rounded-t-lg text-sm transition-colors ${draggedTabId === t.id ? 'opacity-[.35]' : ''} ${
                   isActive ? 'bg-surface text-on-surface font-semibold' : isSelected ? 'bg-sec-container text-on-sec-container ring-1 ring-inset ring-outline-variant' : 'text-on-variant'
                 }`}
-                style={{ touchAction: 'pan-y', height: tabBodyHeight }}
+                style={{ touchAction: 'pan-y', height: tabShapeHeight }}
               >
                 <button
                   onClick={(event) => {
