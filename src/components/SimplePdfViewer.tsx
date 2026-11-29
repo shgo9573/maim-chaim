@@ -689,7 +689,7 @@ export const SimplePdfViewer: React.FC<SimplePdfViewerProps> = ({
       {/* The page could not be shown. The reader can always try again, open the file,
           and — most importantly — keep moving between dapim. */}
       {(errorMsg || renderFailed) && !isLoading && (
-        <div className="my-auto p-6 max-w-md text-center bg-white dark:bg-stone-900 border border-amber-300 dark:border-stone-700 rounded-2xl shadow-lg">
+        <div className="my-auto p-6 max-w-md text-center bg-white dark:bg-stone-900 border border-amber-300 dark:border-stone-700 rounded-lg shadow-lg">
           <p className="text-sm font-bold text-amber-950 dark:text-amber-200 mb-2">
             לא הצלחנו להציג את הדף הזה
           </p>
@@ -712,7 +712,7 @@ export const SimplePdfViewer: React.FC<SimplePdfViewerProps> = ({
                 setIsLoading(true);
                 setRenderNonce(value => value + 1);
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-amber-800 text-white rounded-xl text-xs font-bold hover:bg-amber-900 transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-amber-800 text-white rounded-lg text-xs font-bold hover:bg-amber-900 transition-colors"
             >
               נסה שוב
             </button>
@@ -720,7 +720,7 @@ export const SimplePdfViewer: React.FC<SimplePdfViewerProps> = ({
               href={url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 border border-amber-800 text-amber-900 dark:text-amber-200 rounded-xl text-xs font-bold hover:bg-amber-50 dark:hover:bg-stone-800 transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 border border-amber-800 text-amber-900 dark:text-amber-200 rounded-lg text-xs font-bold hover:bg-amber-50 dark:hover:bg-stone-800 transition-colors"
             >
               פתח PDF בחלון חדש
             </a>
@@ -731,7 +731,7 @@ export const SimplePdfViewer: React.FC<SimplePdfViewerProps> = ({
       {/* One-daf scan with the selectable bubble overlay attached to the same page frame. */}
       {useImageMode && imageLoaded && !errorMsg && imageDisplaySize && (
         <div
-          className={`my-3 sm:my-4 relative shrink-0 overflow-hidden rounded-xl border shadow-2xl ${isDarkTheme ? 'border-stone-800 bg-stone-950' : 'border-amber-200/80 bg-white'}`}
+          className={`my-3 sm:my-4 relative shrink-0 overflow-hidden rounded-lg border shadow-2xl ${isDarkTheme ? 'border-stone-800 bg-stone-950' : 'border-amber-200/80 bg-white'}`}
           style={{ width: imageDisplaySize.width + 2, height: imageDisplaySize.height + 2, filter: pdfInvert ? 'invert(0.92) hue-rotate(180deg) contrast(1.05)' : 'none' }}
         >
           <div
@@ -757,7 +757,7 @@ export const SimplePdfViewer: React.FC<SimplePdfViewerProps> = ({
       {/* PDF rendered to an image, matching the proportions used by the supplied ZIP. */}
       {!useImageMode && !errorMsg && renderedPdfImage && (
         <div
-          className={`my-3 sm:my-4 shadow-2xl rounded-xl overflow-hidden border shrink-0 relative ${
+          className={`my-3 sm:my-4 shadow-2xl rounded-lg overflow-hidden border shrink-0 relative ${
             isDarkTheme ? 'border-stone-800 bg-stone-950' : 'border-amber-200/80 bg-white'
           }`}
           style={{

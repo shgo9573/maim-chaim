@@ -72,8 +72,8 @@ function timeAgo(v: unknown): string {
 
 function StatCard({ icon, label, value, sub, tone }: { icon: React.ReactNode; label: string; value: string; sub?: string; tone: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-3xl border border-outline-variant bg-surface-1 p-4">
-      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${tone}`}>{icon}</div>
+    <div className="flex items-center gap-3 rounded-lg border border-outline-variant bg-surface-1 p-4">
+      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${tone}`}>{icon}</div>
       <div className="min-w-0">
         <div className="text-2xl font-bold leading-none tabular-nums">{value}</div>
         <div className="mt-1 text-sm text-on-variant">{label}</div>
@@ -347,7 +347,7 @@ export default function AdminStats() {
     return (
       <div className="flex h-full items-center justify-center bg-surface p-6">
         <div className="w-full max-w-sm rounded-[28px] border border-outline-variant bg-surface-1 p-6 text-center shadow-xl">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-container text-on-primary-container">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg bg-primary-container text-on-primary-container">
             <ShieldCheck size={28} />
           </div>
           <h1 className="mb-1 text-xl font-bold">אזור ניהול</h1>
@@ -360,7 +360,7 @@ export default function AdminStats() {
             onKeyDown={(e) => e.key === 'Enter' && login()}
             placeholder="••••"
             autoFocus
-            className="mb-3 h-12 w-full rounded-2xl border border-outline bg-surface px-4 text-center text-lg tracking-[0.5em] outline-none focus:border-primary"
+            className="mb-3 h-12 w-full rounded-lg border border-outline bg-surface px-4 text-center text-lg tracking-[0.5em] outline-none focus:border-primary"
           />
           {err && <div className="mb-3 text-sm text-error">{err}</div>}
           <Btn variant="filled" className="w-full" onClick={login} disabled={busy || !code.trim()}>
@@ -378,40 +378,40 @@ export default function AdminStats() {
     <div className="h-full overflow-y-auto bg-surface">
       <div className="mx-auto max-w-5xl px-4 py-6">
         <div className="mb-5 flex flex-wrap items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-container text-on-primary-container">
+          <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary-container text-on-primary-container">
             <Activity size={22} />
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="text-xl font-bold leading-tight">ניהול וסטטיסטיקות</h1>
             <div className="text-xs text-on-variant">נתוני שימוש מהשרת · מתעדכן בכל טעינה</div>
           </div>
-          <div className="flex items-center gap-1 rounded-full bg-surface-1 p-1">
+          <div className="flex items-center gap-1 rounded-lg bg-surface-1 p-1">
             {[7, 30].map((d) => (
-              <button key={d} onClick={() => setDays(d)} className={`rounded-full px-3 py-1 text-xs ${days === d ? 'bg-sec-container font-medium text-on-sec-container' : 'text-on-variant'}`}>
+              <button key={d} onClick={() => setDays(d)} className={`rounded-lg px-3 py-1 text-xs ${days === d ? 'bg-sec-container font-medium text-on-sec-container' : 'text-on-variant'}`}>
                 {d} ימים
               </button>
             ))}
           </div>
-          <button onClick={loadAll} className="rounded-full p-2 text-on-variant hover:bg-surface-3" title="רענן">
+          <button onClick={loadAll} className="rounded-lg p-2 text-on-variant hover:bg-surface-3" title="רענן">
             <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
           </button>
-          <button onClick={logout} className="rounded-full p-2 text-on-variant hover:bg-surface-3 hover:text-error" title="יציאה">
+          <button onClick={logout} className="rounded-lg p-2 text-on-variant hover:bg-surface-3 hover:text-error" title="יציאה">
             <LogOut size={18} />
           </button>
-          <button onClick={() => setScreen('library')} className="rounded-full p-2 text-on-variant hover:bg-surface-3" title="חזרה לאתר">
+          <button onClick={() => setScreen('library')} className="rounded-lg p-2 text-on-variant hover:bg-surface-3" title="חזרה לאתר">
             <Home size={18} />
           </button>
         </div>
 
         {loading && !stats && <Spinner label="טוען נתונים מהשרת…" />}
         {err && (
-          <div className="mb-4 rounded-2xl border border-outline-variant bg-surface-1 p-4 text-sm text-error">
+          <div className="mb-4 rounded-lg border border-outline-variant bg-surface-1 p-4 text-sm text-error">
             {err}
             <button onClick={() => { setErr(''); loadAll(); }} className="mr-2 underline">נסה שוב</button>
           </div>
         )}
         {actionMsg && (
-          <div className="mb-4 rounded-2xl border border-outline-variant bg-surface-1 p-3 text-sm">
+          <div className="mb-4 rounded-lg border border-outline-variant bg-surface-1 p-3 text-sm">
             {actionMsg}
           </div>
         )}
@@ -425,7 +425,7 @@ export default function AdminStats() {
               <StatCard icon={<BookOpen size={22} />} label="ספרים" value={summary.books ? summary.books.toLocaleString('he-IL') : '—'} sub="בקטלוג" tone="bg-amber-500/15 text-amber-600 dark:text-amber-300" />
             </div>
 
-            <div className="mb-5 flex flex-wrap gap-1 rounded-full bg-surface-1 p-1">
+            <div className="mb-5 flex flex-wrap gap-1 rounded-lg bg-surface-1 p-1">
               {(
                 [
                   ['overview', 'סקירה'],
@@ -436,7 +436,7 @@ export default function AdminStats() {
                   ['features', 'ניסיוניים'],
                 ] as const
               ).map(([k, label]) => (
-                <button key={k} onClick={() => setTab(k)} className={`min-w-max flex-1 rounded-full px-3 py-2 text-sm ${tab === k ? 'bg-sec-container font-medium text-on-sec-container' : 'text-on-variant'}`}>
+                <button key={k} onClick={() => setTab(k)} className={`min-w-max flex-1 rounded-lg px-3 py-2 text-sm ${tab === k ? 'bg-sec-container font-medium text-on-sec-container' : 'text-on-variant'}`}>
                   {label}
                 </button>
               ))}
@@ -445,19 +445,19 @@ export default function AdminStats() {
             {tab === 'overview' && (
               <div className="space-y-4">
                 {byDay.length > 0 && (
-                  <div className="rounded-3xl border border-outline-variant bg-surface-1 p-5">
+                  <div className="rounded-lg border border-outline-variant bg-surface-1 p-5">
                     <div className="mb-3 flex items-center gap-2 text-sm font-bold"><Clock3 size={16} /> פעילות לפי ימים</div>
                     <Bars rows={byDay} color="bg-primary" />
                   </div>
                 )}
                 {byHour.length > 0 && (
-                  <div className="rounded-3xl border border-outline-variant bg-surface-1 p-5">
+                  <div className="rounded-lg border border-outline-variant bg-surface-1 p-5">
                     <div className="mb-3 flex items-center gap-2 text-sm font-bold"><Clock3 size={16} /> פעילות לפי שעות</div>
                     <Bars rows={byHour} color="bg-emerald-500" />
                   </div>
                 )}
                 <div className="grid gap-4 md:grid-cols-2">
-                  <div className="rounded-3xl border border-outline-variant bg-surface-1 p-5">
+                  <div className="rounded-lg border border-outline-variant bg-surface-1 p-5">
                     <div className="mb-3 flex items-center gap-2 text-sm font-bold"><BookOpen size={16} /> ספרים פופולריים</div>
                     {popularBooks.length === 0 && <div className="text-sm text-on-variant">אין נתונים עדיין</div>}
                     {popularBooks.map((b, i) => (
@@ -468,7 +468,7 @@ export default function AdminStats() {
                       </div>
                     ))}
                   </div>
-                  <div className="rounded-3xl border border-outline-variant bg-surface-1 p-5">
+                  <div className="rounded-lg border border-outline-variant bg-surface-1 p-5">
                     <div className="mb-3 flex items-center gap-2 text-sm font-bold"><Search size={16} /> חיפושים פופולריים</div>
                     {popularSearches.length === 0 && <div className="text-sm text-on-variant">אין נתונים עדיין</div>}
                     {popularSearches.map((s, i) => (
@@ -484,14 +484,14 @@ export default function AdminStats() {
             )}
 
             {tab === 'features' && (
-              <section className="rounded-3xl border border-outline-variant bg-surface-1 p-5">
+              <section className="rounded-lg border border-outline-variant bg-surface-1 p-5">
                 <div className="mb-2 flex items-center gap-2 text-sm font-bold">
                   <ShieldCheck size={17} /> הגדרות ניסיוניות לצורת הדף
                 </div>
                 <p className="mb-4 text-sm leading-relaxed text-on-variant">
                   כאשר האפשרות פעילה, משתמשים יוכלו לבחור במקור PDF חיצוני של SHAS.org או HebrewBooks בתוך מצב HTML ניסיוני. הקובץ שנבחר יעובד גם להצגת HTML וגם למיקום הבועות. כשהיא כבויה, תישאר רק התצוגה המקומית הרגילה.
                 </p>
-                <label className="flex items-center justify-between gap-4 rounded-2xl border border-outline-variant bg-surface px-4 py-3">
+                <label className="flex items-center justify-between gap-4 rounded-lg border border-outline-variant bg-surface px-4 py-3">
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold">אפשר הורדת HTML ניסיוני מ־SHAS / HebrewBooks</span>
                     <span className="mt-1 block text-xs text-on-variant">ברירת מחדל: כבוי. ההגדרה נשמרת בשרת גם אחרי פריסה מחדש.</span>
@@ -505,7 +505,7 @@ export default function AdminStats() {
                   />
                 </label>
                 <div className="mt-4 grid gap-3 md:grid-cols-2">
-                  <label className="block rounded-2xl border border-outline-variant bg-surface px-4 py-3">
+                  <label className="block rounded-lg border border-outline-variant bg-surface px-4 py-3">
                     <span className="mb-1 block text-sm font-semibold">כיווניות סוגריים ב־HTML</span>
                     <span className="mb-2 block text-xs text-on-variant">אם סוגריים מוצגים הפוך, בחר בתיקון האוטומטי. השינוי חל רק על התצוגה.</span>
                     <select
@@ -518,7 +518,7 @@ export default function AdminStats() {
                       <option value="keep">ללא החלפה</option>
                     </select>
                   </label>
-                  <label className="block rounded-2xl border border-outline-variant bg-surface px-4 py-3">
+                  <label className="block rounded-lg border border-outline-variant bg-surface px-4 py-3">
                     <span className="mb-1 block text-sm font-semibold">רגישות זיהוי מילים</span>
                     <span className="mb-2 block text-xs text-on-variant">קובע כמה מילים סמוכות מצורפות יחד להתאמה לבועות ולמפרשים.</span>
                     <select
@@ -539,17 +539,17 @@ export default function AdminStats() {
             )}
 
             {tab === 'users' && (
-              <div className="rounded-3xl border border-outline-variant bg-surface-1 p-5">
+              <div className="rounded-lg border border-outline-variant bg-surface-1 p-5">
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <div className="flex items-center gap-2 text-sm font-bold"><UsersRound size={16} /> משתמשים רשומים ({filteredUsers.length})</div>
-                  <button onClick={deleteAllUsers} disabled={actionBusy || users.length === 0} className="inline-flex items-center gap-1 rounded-full border border-error/40 px-3 py-1.5 text-xs text-error disabled:opacity-50">
+                  <button onClick={deleteAllUsers} disabled={actionBusy || users.length === 0} className="inline-flex items-center gap-1 rounded-lg border border-error/40 px-3 py-1.5 text-xs text-error disabled:opacity-50">
                     <Trash2 size={14} /> מחק את כולם
                   </button>
                   <input
                     value={userQuery}
                     onChange={(e) => setUserQuery(e.target.value)}
                     placeholder="חיפוש לפי אימייל או מזהה…"
-                    className="mr-auto h-9 w-56 max-w-full rounded-xl border border-outline bg-surface px-3 text-sm outline-none focus:border-primary"
+                    className="mr-auto h-9 w-56 max-w-full rounded-lg border border-outline bg-surface px-3 text-sm outline-none focus:border-primary"
                   />
                 </div>
                 {filteredUsers.length === 0 ? (
@@ -593,12 +593,12 @@ export default function AdminStats() {
             )}
 
             {tab === 'logs' && (
-              <div className="rounded-3xl border border-outline-variant bg-surface-1 p-5">
+              <div className="rounded-lg border border-outline-variant bg-surface-1 p-5">
                 <div className="mb-3 flex items-center gap-2 text-sm font-bold"><Server size={16} /> יומן שרת אחרון ({logs.length})</div>
                 {logs.length === 0 && <div className="text-sm text-on-variant">אין רשומות יומן</div>}
                 <div className="space-y-1.5 font-mono text-xs" dir="ltr">
                   {logs.map((l, i) => (
-                    <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-2/60 px-3 py-1.5">
+                    <div key={i} className="flex flex-wrap items-center gap-2 rounded-lg bg-surface-2/60 px-3 py-1.5">
                       <span className="text-on-variant">{fmtDate(l.time || l.timestamp || l.createdAt)}</span>
                       {str(l.method) && <span className="rounded bg-primary-container px-1.5 py-0.5 font-bold text-on-primary-container">{str(l.method)}</span>}
                       <span className="min-w-0 flex-1 truncate">{str(l.path || l.url || l.message || l.msg)}</span>
@@ -618,7 +618,7 @@ export default function AdminStats() {
                 <div className="flex items-center gap-2 text-sm font-bold"><MessageSquare size={17} /> משובים שהתקבלו ({feedbackRows.length})</div>
                 {feedbackRows.length === 0 && <EmptyState icon={<MessageSquare size={44} />} title="אין משובים עדיין" hint="משוב חדש שיוגש באתר יופיע כאן." />}
                 {feedbackRows.map((item, i) => (
-                  <article key={item.id || i} className="rounded-3xl border border-outline-variant bg-surface-1 p-5">
+                  <article key={item.id || i} className="rounded-lg border border-outline-variant bg-surface-1 p-5">
                     <div className="mb-2 text-xs text-on-variant">{fmtDate(item.createdAt)}</div>
                     <pre dir="auto" className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed">{str(item.text)}</pre>
                   </article>
@@ -627,13 +627,13 @@ export default function AdminStats() {
             )}
 
             {tab === 'backups' && (
-              <div className="rounded-3xl border border-outline-variant bg-surface-1 p-5">
+              <div className="rounded-lg border border-outline-variant bg-surface-1 p-5">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 text-sm font-bold"><Archive size={17} /> גיבויי כל המשתמשים</div>
                     <p className="mt-1 text-xs text-on-variant">הגיבויים נשמרים בשרת. לפני מחיקה או שחזור נוצר גיבוי נוסף.</p>
                   </div>
-                  <button onClick={createAllUsersBackup} disabled={actionBusy} className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-on-primary disabled:opacity-50">
+                  <button onClick={createAllUsersBackup} disabled={actionBusy} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary disabled:opacity-50">
                     <Archive size={16} /> {actionBusy ? 'מבצע…' : 'גבה את כל המשתמשים'}
                   </button>
                 </div>
@@ -642,13 +642,13 @@ export default function AdminStats() {
                   {userBackups.map((backup, i) => {
                     const backupId = str(backup.backupId);
                     return (
-                      <div key={backupId || i} className="flex flex-wrap items-center gap-3 rounded-2xl border border-outline-variant/60 p-3">
+                      <div key={backupId || i} className="flex flex-wrap items-center gap-3 rounded-lg border border-outline-variant/60 p-3">
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-medium">{fmtDate(backup.createdAt)}</div>
                           <div className="mt-1 text-xs text-on-variant">{str(backup.reason) || 'גיבוי'} · {num(backup.userCount)} משתמשים · {(num(backup.sizeBytes) / 1024).toFixed(1)} KB</div>
                           <div className="mt-1 break-all font-mono text-[10px] text-on-variant" dir="ltr">{backupId}</div>
                         </div>
-                        <button onClick={() => restoreUsersBackup(backupId)} disabled={actionBusy || !backupId} className="inline-flex items-center gap-1 rounded-full border border-outline px-3 py-2 text-xs hover:bg-surface-3 disabled:opacity-50">
+                        <button onClick={() => restoreUsersBackup(backupId)} disabled={actionBusy || !backupId} className="inline-flex items-center gap-1 rounded-lg border border-outline px-3 py-2 text-xs hover:bg-surface-3 disabled:opacity-50">
                           <RotateCcw size={14} /> שחזר למערכת
                         </button>
                       </div>

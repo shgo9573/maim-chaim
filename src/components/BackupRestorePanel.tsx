@@ -137,7 +137,7 @@ export default function BackupRestorePanel() {
     <div className="space-y-4">
       <h2 className="text-xl font-medium">גיבוי ושחזור</h2>
 
-      <section className="rounded-3xl border border-outline-variant bg-surface-1 p-5">
+      <section className="rounded-lg border border-outline-variant bg-surface-1 p-5">
         <div className="mb-1 font-medium">יצירת גיבוי</div>
         <p className="mb-3 text-sm text-on-variant">
           הורדת קובץ JSON הכולל סימניות, היסטוריה, חיפושים, הערות והגדרות אישיות.
@@ -147,7 +147,7 @@ export default function BackupRestorePanel() {
         </Btn>
       </section>
 
-      <section className="rounded-3xl border border-outline-variant bg-surface-1 p-5">
+      <section className="rounded-lg border border-outline-variant bg-surface-1 p-5">
         <div className="mb-1 font-medium">שחזור מגיבוי</div>
         <p className="mb-3 text-sm text-on-variant">
           תחילה נבדק מבנה הקובץ ומוצגת תצוגה מקדימה. הנתונים לא משתנים עד לאישור השחזור.
@@ -165,7 +165,7 @@ export default function BackupRestorePanel() {
         </Btn>
 
         {pending && (
-          <div className="mt-4 rounded-2xl border border-outline-variant bg-surface p-4" aria-live="polite">
+          <div className="mt-4 rounded-lg border border-outline-variant bg-surface p-4" aria-live="polite">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
                 <FileJson size={20} className="shrink-0 text-primary" />
@@ -179,7 +179,7 @@ export default function BackupRestorePanel() {
               <button
                 type="button"
                 onClick={() => { setPending(null); setConfirmReplace(false); }}
-                className="rounded-full p-1.5 text-on-variant hover:bg-surface-3"
+                className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3"
                 aria-label="ביטול בחירת הגיבוי"
               >
                 <X size={16} />
@@ -187,14 +187,14 @@ export default function BackupRestorePanel() {
             </div>
 
             {pending.summary.isLegacy && (
-              <p className="mt-3 rounded-xl bg-surface-2 p-3 text-sm text-on-variant">
+              <p className="mt-3 rounded-lg bg-surface-2 p-3 text-sm text-on-variant">
                 זהו גיבוי Web ישן ללא מזהה סוג מפורש. מבנה הנתונים נבדק לפני השחזור.
               </p>
             )}
 
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {(Object.keys(SECTION_LABELS) as Array<keyof UserBackupSummary['counts']>).map((key) => (
-                <div key={key} className="rounded-xl bg-surface-2 px-3 py-2">
+                <div key={key} className="rounded-lg bg-surface-2 px-3 py-2">
                   <div className="text-xs text-on-variant">{SECTION_LABELS[key]}</div>
                   <div className="text-lg font-semibold tabular-nums">{pending.summary.counts[key].toLocaleString('he-IL')}</div>
                 </div>
@@ -202,7 +202,7 @@ export default function BackupRestorePanel() {
             </div>
 
             {isPartial && (
-              <p className="mt-3 rounded-xl border border-outline-variant p-3 text-sm text-on-variant" role="status">
+              <p className="mt-3 rounded-lg border border-outline-variant p-3 text-sm text-on-variant" role="status">
                 הגיבוי חלקי וחסרים בו: {pending.summary.missingSections.map((key) => MISSING_SECTION_LABELS[key] || key).join(', ')}.
                 ניתן לבצע מיזוג בלבד; החלפה מלאה חסומה כדי לא למחוק נתונים שלא נכללו בקובץ.
               </p>
@@ -223,7 +223,7 @@ export default function BackupRestorePanel() {
             </div>
 
             {mode === 'replace' && canReplace && (
-              <label className="mt-3 flex items-start gap-2 rounded-xl border border-outline-variant p-3 text-sm">
+              <label className="mt-3 flex items-start gap-2 rounded-lg border border-outline-variant p-3 text-sm">
                 <input
                   type="checkbox"
                   checked={confirmReplace}

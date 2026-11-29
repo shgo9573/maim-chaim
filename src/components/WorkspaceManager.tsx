@@ -75,37 +75,37 @@ export default function WorkspaceManager({ onClose }: WorkspaceManagerProps) {
 
   return (
     <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/45 p-3 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="workspace-manager-title" dir={lang === 'en' ? 'ltr' : 'rtl'} className="fade-in flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-outline-variant bg-surface text-on-surface shadow-2xl motion-reduce:animate-none">
+      <section role="dialog" aria-modal="true" aria-labelledby="workspace-manager-title" dir={lang === 'en' ? 'ltr' : 'rtl'} className="fade-in flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface shadow-2xl motion-reduce:animate-none">
         <header className="flex shrink-0 items-center gap-3 border-b border-outline-variant px-4 py-3 md:px-6">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-2 text-primary"><PanelsTopLeft size={22} /></span>
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-2 text-primary"><PanelsTopLeft size={22} /></span>
           <div className="min-w-0 flex-1">
             <h2 id="workspace-manager-title" className="text-lg font-semibold">{lang === 'en' ? 'Workspaces' : 'שולחנות עבודה'}</h2>
             <p className="text-xs text-on-variant">{lang === 'en' ? 'Switch between saved groups of reading tabs' : 'מעבר בין קבוצות שמורות של כרטיסיות עיון'}</p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-full p-2 text-on-variant transition hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none" aria-label={lang === 'en' ? 'Close workspaces' : 'סגור שולחנות עבודה'}><X size={20} /></button>
+          <button type="button" onClick={onClose} className="rounded-lg p-2 text-on-variant transition hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none" aria-label={lang === 'en' ? 'Close workspaces' : 'סגור שולחנות עבודה'}><X size={20} /></button>
         </header>
 
         <div className="flex shrink-0 items-center gap-2 border-b border-outline-variant px-4 py-3 md:px-6">
-          <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-outline-variant bg-surface-1 px-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-outline-variant bg-surface-1 px-3">
             <Search size={17} className="shrink-0 text-on-variant" />
             <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder={lang === 'en' ? 'Search workspaces' : 'חיפוש שולחן עבודה'} aria-label={lang === 'en' ? 'Search workspaces' : 'חיפוש שולחן עבודה'} className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none placeholder:text-on-variant/70" />
-            {query && <button type="button" onClick={() => setQuery('')} className="rounded-full p-1 text-on-variant hover:bg-surface-2" aria-label={lang === 'en' ? 'Clear search' : 'נקה חיפוש'}><X size={14} /></button>}
+            {query && <button type="button" onClick={() => setQuery('')} className="rounded-lg p-1 text-on-variant hover:bg-surface-2" aria-label={lang === 'en' ? 'Clear search' : 'נקה חיפוש'}><X size={14} /></button>}
           </div>
-          <button type="button" onClick={addWorkspace} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-white transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none"><Plus size={17} /><span className="hidden sm:inline">{lang === 'en' ? 'New workspace' : 'שולחן עבודה חדש'}</span></button>
+          <button type="button" onClick={addWorkspace} className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-semibold text-white transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none"><Plus size={17} /><span className="hidden sm:inline">{lang === 'en' ? 'New workspace' : 'שולחן עבודה חדש'}</span></button>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
           {filteredWorkspaces.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-outline-variant px-4 py-10 text-center text-sm text-on-variant">{lang === 'en' ? 'No workspaces found' : 'לא נמצאו שולחנות עבודה'}</div>
+            <div className="rounded-lg border border-dashed border-outline-variant px-4 py-10 text-center text-sm text-on-variant">{lang === 'en' ? 'No workspaces found' : 'לא נמצאו שולחנות עבודה'}</div>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {filteredWorkspaces.map((workspace) => {
                 const isActive = workspace.id === activeWorkspaceId;
                 const previewTabs = isActive ? tabs : workspace.tabs;
                 return (
-                  <article key={workspace.id} className={`flex min-w-0 flex-col rounded-xl border bg-surface-1 p-3 transition-colors motion-reduce:transition-none ${isActive ? 'border-primary ring-1 ring-primary/30' : 'border-outline-variant hover:border-primary/50'}`}>
+                  <article key={workspace.id} className={`flex min-w-0 flex-col rounded-lg border bg-surface-1 p-3 transition-colors motion-reduce:transition-none ${isActive ? 'border-primary ring-1 ring-primary/30' : 'border-outline-variant hover:border-primary/50'}`}>
                     <button type="button" onClick={() => activateWorkspace(workspace.id)} aria-current={isActive ? 'true' : undefined} className="flex min-w-0 items-start gap-3 rounded-lg p-1 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-primary"><Folder size={23} /></span>
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-primary"><Folder size={23} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2">
                           <span className="truncate font-semibold">{workspace.name}</span>
@@ -153,7 +153,7 @@ export default function WorkspaceManager({ onClose }: WorkspaceManagerProps) {
         </div>
 
         <footer className="flex shrink-0 justify-end border-t border-outline-variant px-4 py-3 md:px-6">
-          <button type="button" onClick={onClose} className="rounded-xl border border-outline-variant px-4 py-2 text-sm font-medium hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{lang === 'en' ? 'Close' : 'סגירה'}</button>
+          <button type="button" onClick={onClose} className="rounded-lg border border-outline-variant px-4 py-2 text-sm font-medium hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{lang === 'en' ? 'Close' : 'סגירה'}</button>
         </footer>
       </section>
     </div>

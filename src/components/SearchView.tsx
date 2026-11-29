@@ -513,7 +513,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
           <button
             type="button"
             onClick={() => setShowPreviewPane(!showPreviewPane)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
               showPreviewPane
                 ? 'bg-amber-800 text-white border-amber-800'
                 : isDark
@@ -559,12 +559,12 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
               : 'max-w-4xl w-full mx-auto'
           }`}>
             {/* Search Header Card */}
-            <div className={`p-5 rounded-3xl border shadow-xs flex flex-col gap-4 ${
+            <div className={`p-5 rounded-lg border shadow-xs flex flex-col gap-4 ${
               isDark ? 'bg-[#211711] border-stone-800 text-stone-100' : 'bg-white border-stone-200 text-stone-900'
             }`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2.5 bg-amber-800 text-amber-100 rounded-2xl shadow-inner">
+                  <div className="p-2.5 bg-amber-800 text-amber-100 rounded-lg shadow-inner">
                     <Search className="w-5 h-5 text-amber-200" />
                   </div>
                   <div>
@@ -577,7 +577,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                 <button
                   type="button"
                   onClick={() => setShowAdvancedOptions(!showAdvancedOptions)}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                     showAdvancedOptions
                       ? 'bg-amber-800 text-white border-amber-800'
                       : isDark
@@ -598,7 +598,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                     value={query}
                     onChange={e => setQuery(e.target.value)}
                     placeholder="הקלד מילה, פסוק או ביטוי לחיפוש..."
-                    className={`w-full rounded-2xl pr-10 pl-24 py-3 text-sm font-serif focus:outline-none focus:ring-2 focus:ring-amber-700/50 ${
+                    className={`w-full rounded-lg pr-10 pl-24 py-3 text-sm font-serif focus:outline-none focus:ring-2 focus:ring-amber-700/50 ${
                       isDark
                         ? 'bg-stone-900 border border-stone-700 text-stone-100 placeholder-stone-500'
                         : 'bg-stone-50 border border-stone-300 text-stone-900 placeholder-stone-400'
@@ -609,7 +609,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                   <button
                     type="submit"
                     disabled={isSearching}
-                    className="absolute left-1.5 bg-amber-800 hover:bg-amber-900 text-amber-50 px-4 py-1.5 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50"
+                    className="absolute left-1.5 bg-amber-800 hover:bg-amber-900 text-amber-50 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50"
                   >
                     {isSearching ? (
                       <span className="inline-block animate-spin rounded-full h-3.5 w-3.5 border-2 border-amber-100 border-t-transparent" />
@@ -681,7 +681,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
 
                 {/* Full Complete Advanced Search Options Panel */}
                 {showAdvancedOptions && (
-                  <div className={`p-3.5 rounded-2xl border mt-1 flex flex-col gap-3 text-xs ${
+                  <div className={`p-3.5 rounded-lg border mt-1 flex flex-col gap-3 text-xs ${
                     isDark ? 'bg-stone-900/90 border-stone-700' : 'bg-amber-50/90 border-amber-200'
                   }`}>
                     <div className="flex items-center gap-1 font-bold text-amber-900 dark:text-amber-300 border-b pb-1.5 dark:border-stone-800">
@@ -841,7 +841,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
 
             {/* Searching State */}
             {isSearching && (
-              <div className={`p-4 rounded-2xl border shadow-xs flex items-center gap-3 animate-pulse ${
+              <div className={`p-4 rounded-lg border shadow-xs flex items-center gap-3 animate-pulse ${
                 isDark ? 'bg-stone-900 border-amber-900/60 text-amber-200' : 'bg-amber-50 border-amber-200 text-amber-950'
               }`}>
                 <span className="inline-block animate-spin rounded-full h-5 w-5 border-2 border-amber-800 border-t-transparent" />
@@ -854,7 +854,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
               <div className="flex flex-col gap-2">
                 {/* 5,000+ Results Warning Banner */}
                 {(resultsCount > 5000 || hasMoreResults) && (
-                  <div className={`p-3 rounded-2xl border text-xs font-serif flex items-center gap-2.5 shadow-xs ${
+                  <div className={`p-3 rounded-lg border text-xs font-serif flex items-center gap-2.5 shadow-xs ${
                     isDark ? 'bg-amber-950/40 border-amber-800/80 text-amber-200' : 'bg-amber-50 border-amber-300 text-amber-950'
                   }`}>
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
@@ -865,7 +865,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                   </div>
                 )}
 
-                <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-4 py-2.5 rounded-2xl border font-serif text-xs ${
+                <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-4 py-2.5 rounded-lg border font-serif text-xs ${
                   isDark ? 'bg-stone-900 border-stone-800 text-amber-300' : 'bg-amber-100/70 border-amber-200 text-amber-950'
                 }`}>
                   <div className="flex items-center gap-1.5 font-bold">
@@ -897,7 +897,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
 
                 {/* Results Filtering & Sorting Toolbar */}
                 {(results.length > 0 || groupedBookResults.length > 0) && (
-                  <div className={`p-3 rounded-2xl border shadow-xs flex flex-col gap-2 ${
+                  <div className={`p-3 rounded-lg border shadow-xs flex flex-col gap-2 ${
                     isDark ? 'bg-[#211711] border-stone-800' : 'bg-white border-stone-200'
                   }`}>
                     {/* Filter within results by book title */}
@@ -907,7 +907,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                         value={filterBookQuery}
                         onChange={e => setFilterBookQuery(e.target.value)}
                         placeholder="סינון מתוך רשימת הספרים והתוצאות..."
-                        className={`w-full rounded-xl pr-8 pl-7 py-1.5 text-xs font-serif focus:outline-none focus:ring-1 focus:ring-amber-700/50 ${
+                        className={`w-full rounded-lg pr-8 pl-7 py-1.5 text-xs font-serif focus:outline-none focus:ring-1 focus:ring-amber-700/50 ${
                           isDark
                             ? 'bg-stone-900 border border-stone-700 text-stone-100 placeholder-stone-500'
                             : 'bg-stone-50 border border-stone-300 text-stone-900 placeholder-stone-400'
@@ -932,7 +932,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                         <span>מיון:</span>
                       </span>
 
-                      <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-900 p-0.5 rounded-xl border border-stone-200 dark:border-stone-800 text-xs font-medium">
+                      <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-900 p-0.5 rounded-lg border border-stone-200 dark:border-stone-800 text-xs font-medium">
                         <button
                           type="button"
                           onClick={() => setActiveSortOrder('relevance')}
@@ -986,7 +986,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                   <div
                     key={`${gb.bookId}_${gb.bookTitle}_${bookIdx}`}
                     onClick={() => handleSelectBook(bookIdx, gb)}
-                    className={`group p-4 rounded-2xl border shadow-xs transition-all cursor-pointer flex flex-col gap-2.5 relative ${
+                    className={`group p-4 rounded-lg border shadow-xs transition-all cursor-pointer flex flex-col gap-2.5 relative ${
                       isBookSelected
                         ? isDark
                           ? 'bg-amber-950/40 border-amber-600 text-stone-100 ring-2 ring-amber-600/50'
@@ -1055,7 +1055,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                                 setSelectedHitIndex(hitIdx);
                                 if (!showPreviewPane) setShowPreviewPane(true);
                               }}
-                              className={`px-2 py-0.5 rounded-md text-[11px] font-sans font-semibold transition-colors cursor-pointer border ${
+                              className={`px-2 py-0.5 rounded-lg text-[11px] font-sans font-semibold transition-colors cursor-pointer border ${
                                 isHitSelected
                                   ? 'bg-amber-800 text-white border-amber-800 shadow-2xs font-bold'
                                   : isDark
@@ -1073,7 +1073,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                     {/* Snippet preview of active hit or first hit */}
                     {gb.hits.length > 0 ? (
                       <p
-                        className={`text-xs font-serif leading-relaxed p-2.5 rounded-xl border ${
+                        className={`text-xs font-serif leading-relaxed p-2.5 rounded-lg border ${
                           isBookSelected
                             ? isDark
                               ? 'bg-stone-900/90 border-amber-700/50 text-stone-100'
@@ -1103,7 +1103,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
               })}
 
               {results.length > 0 && groupedBookResults.length === 0 && (
-                <div className={`p-6 text-center rounded-2xl border text-xs ${
+                <div className={`p-6 text-center rounded-lg border text-xs ${
                   isDark ? 'bg-stone-900 border-stone-800 text-stone-400' : 'bg-white border-stone-200 text-stone-500'
                 }`}>
                   לא נמצאו תוצאות התואמות את סינון שם הספר "{filterBookQuery}".
@@ -1117,7 +1117,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                     type="button"
                     onClick={handleLoadMore}
                     disabled={isLoadingMore || isSearching}
-                    className={`w-full py-2.5 px-4 rounded-2xl border text-xs font-serif font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer ${
+                    className={`w-full py-2.5 px-4 rounded-lg border text-xs font-serif font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer ${
                       isDark
                         ? 'bg-[#2A180E] hover:bg-[#3D2314] text-amber-200 border-amber-800/80'
                         : 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300'
@@ -1145,7 +1145,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
 
           {/* 2. LEFT SIDE: Preview Pane (Wide center section when showPreviewPane is true and activeBook exists) */}
           {showPreviewPane && results.length > 0 && activeBook && activeHit && (
-            <div className={`flex-1 flex flex-col rounded-3xl border shadow-sm overflow-hidden min-w-0 ${
+            <div className={`flex-1 flex flex-col rounded-lg border shadow-sm overflow-hidden min-w-0 ${
               isDark ? 'bg-[#211711] border-stone-800' : 'bg-white border-stone-200'
             }`}>
               {/* Preview Header Bar */}
@@ -1153,7 +1153,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                 isDark ? 'bg-stone-900 border-stone-800' : 'bg-amber-50/80 border-stone-200'
               }`}>
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="p-2 bg-amber-800 text-amber-100 rounded-xl shrink-0">
+                  <div className="p-2 bg-amber-800 text-amber-100 rounded-lg shrink-0">
                     <BookOpen className="w-5 h-5 text-amber-200" />
                   </div>
                   <div className="min-w-0 flex flex-col">
@@ -1190,7 +1190,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                       sysLogger.addLog('info', 'Search', `פתיחת ספר בלשונית חדשה מתוך תצוגה מקדימה: "${activeBook.bookTitle}"`);
                       onOpenBookAtLine(activeBook.bookId, activeBook.bookTitle, activeHit.lineIndex, query);
                     }}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-800 hover:bg-amber-900 text-white shadow-xs transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-amber-800 hover:bg-amber-900 text-white shadow-xs transition-colors cursor-pointer"
                   >
                     <span>פתח בלשונית חדשה</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -1200,7 +1200,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                   <button
                     type="button"
                     onClick={() => setShowPreviewPane(false)}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                    className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                       isDark
                         ? 'bg-stone-800 border-stone-700 text-stone-300 hover:bg-stone-700'
                         : 'bg-stone-100 border-stone-300 text-stone-800 hover:bg-stone-200'
@@ -1228,7 +1228,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                         <div
                           key={line.lineIndex}
                           ref={isActive ? activeLineRef : null}
-                          className={`p-3 rounded-xl border transition-all flex items-start gap-3 ${
+                          className={`p-3 rounded-lg border transition-all flex items-start gap-3 ${
                             isActive
                               ? isDark
                                 ? 'bg-amber-950/60 border-amber-700/80 text-amber-100 shadow-md ring-2 ring-amber-600/40'

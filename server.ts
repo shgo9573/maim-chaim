@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import { spawn } from 'child_process';
 import crypto from 'crypto';
 import { sysLogger } from './src/services/logger.js';
+import Database from 'better-sqlite3';
 import { runSmartSearch, backendLog } from './src/services/smartSearch.js';
 import { getCommentatorEra, getCommentatorPriority, getBookCanonicalScore } from './src/utils/generationOrder.js';
 import { buildOtzariaCatalogueOrder } from './src/utils/catalogueOrder.js';
@@ -40,6 +41,7 @@ import { validateUserBackup } from './src/utils/userBackup.js';
 import { normalizeBookmarkDescription } from './src/utils/bookmarkContextMenu.js';
 import {
   isSeforimDbAvailable,
+  getDatabasePath,
   getCatalogFromDb,
   getBookContentFromDb,
   getBookLineSnippets,
@@ -749,6 +751,158 @@ app.get('/api/books/:id/toc', async (req, res) => {
     res.json({ id: rawId, toc: [] });
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to generate TOC', message: err.message });
+  }
+});
+
+// ─── חיפוש גימטריה (GematriaSearchScreen) ─────────────────────────────────────
+// מקביל למנוע הגימטריה של התוכנה: סריקת שורות הספרייה והצגת מילים שערכן
+// שווה לערך החיפוש, עם ההקשר שלפניהן ושאחריהן.
+type GematriaResultItem = {
+  bookId: number | string;
+  bookTitle: string;
+  lineIndex: number;
+  heRef: string | null;
+  word: string;
+  value: number;
+  contextBefore: string;
+  contextAfter: string;
+};
+
+const GEMATRIA_LETTERS: Record<string, number> = {
+  'א': 1, 'ב': 2, 'ג': 3, 'ד': 4, 'ה': 5, 'ו': 6, 'ז': 7, 'ח': 8, 'ט': 9,
+  'י': 10, 'כ': 20, 'ל': 30, 'מ': 40, 'נ': 50, 'ס': 60, 'ע': 70, 'פ': 80,
+  'צ': 90, 'ק': 100, 'ר': 200, 'ש': 300, 'ת': 400,
+};
+const GEMATRIA_FINAL: Record<string, number> = { 'ך': 500, 'ם': 600, 'ן': 700, 'ף': 800, 'ץ': 900 };
+const GEMATRIA_FINAL_BASE: Record<string, number> = { 'ך': 20, 'ם': 40, 'ן': 50, 'ף': 80, 'ץ': 90 };
+
+function gematriaLetterValue(ch: string, useFinalLetters: boolean): number {
+  if (useFinalLetters && GEMATRIA_FINAL[ch]) return GEMATRIA_FINAL[ch];
+  return GEMATRIA_LETTERS[ch] ?? GEMATRIA_FINAL_BASE[ch] ?? 0;
+}
+
+function gematriaWordValue(word: string, opts: { small: boolean; finalLetters: boolean; kolel: boolean }): number {
+  let total = 0;
+  for (const ch of word) {
+    let v = gematriaLetterValue(ch, opts.finalLetters);
+    if (opts.small && v >= 10) {
+      // גימטריה קטנה: כל אות מחושבת לפי ספרה אחת (סכום הספרות)
+      while (v >= 10) v = String(v).split('').reduce((a, d) => a + Number(d), 0);
+    }
+    total += v;
+  }
+  if (opts.kolel) total += [...word].length;
+  return total;
+}
+
+const gematriaCache = new Map<string, { at: number; results: GematriaResultItem[]; total: number; value: number }>();
+const GEMATRIA_CACHE_TTL = 10 * 60 * 1000;
+
+app.get('/api/gematria', (req, res) => {
+  try {
+    const rawQ = String(req.query.q ?? '').trim();
+    if (!rawQ) return res.json({ query: '', value: null, results: [], total: 0, limited: false });
+    const wholeVerseOnly = req.query.wholeVerse === '1';
+    const torahOnly = req.query.torahOnly === '1';
+    const small = req.query.small === '1';
+    const finalLetters = req.query.finalLetters === '1';
+    const kolel = req.query.kolel === '1';
+    const filterDuplicates = req.query.filterDuplicates === '1';
+    const limit = Math.min(Math.max(parseInt(String(req.query.limit ?? '100'), 10) || 100, 1), 1000);
+
+    // ערך היעד: מספר חופשי או חישוב גימטריה של הטקסט
+    const target = /^\d+$/.test(rawQ)
+      ? parseInt(rawQ, 10)
+      : gematriaWordValue(rawQ.replace(/[\u0591-\u05C7\s]/g, ''), { small, finalLetters, kolel: false });
+
+    const cacheKey = JSON.stringify([rawQ, wholeVerseOnly, torahOnly, small, finalLetters, kolel, filterDuplicates, limit]);
+    const cached = gematriaCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < GEMATRIA_CACHE_TTL) {
+      return res.json({ query: rawQ, value: cached.value, results: cached.results, total: cached.total, limited: cached.total > cached.results.length });
+    }
+
+    if (!isSeforimDbAvailable()) {
+      return res.status(503).json({ error: 'Database not available' });
+    }
+    const dbPath = getDatabasePath();
+    if (!dbPath) return res.status(503).json({ error: 'Database not available' });
+    const db = new Database(dbPath, { readonly: true, fileMustExist: true });
+
+    // קטגוריית תורה (לפי שרשרת ההורים) — לסינון "תורה בלבד"
+    const categories = db.prepare('SELECT id, parentId, title FROM category').all() as { id: number; parentId: number | null; title: string }[];
+    const catById = new Map(categories.map((c) => [c.id, c]));
+    const torahCategoryIds = new Set<number>();
+    for (const c of categories) {
+      let cur: typeof c | undefined = c;
+      let depth = 0;
+      while (cur && depth < 20) {
+        if (cur.title === 'תורה') { torahCategoryIds.add(c.id); break; }
+        cur = cur.parentId ? catById.get(cur.parentId) : undefined;
+        depth++;
+      }
+    }
+    const bookTorah = new Map<number, boolean>();
+    for (const b of db.prepare('SELECT id, categoryId FROM book').all() as { id: number; categoryId: number }[]) {
+      bookTorah.set(b.id, torahCategoryIds.has(b.categoryId));
+    }
+
+    const stripNikud = (t: string) => t.replace(/[\u0591-\u05C7]/g, '');
+    const stripHtml = (t: string) => t
+      .replace(/<br\s*\/?>/gi, ' ')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"');
+    const opts = { small, finalLetters, kolel };
+    const results: GematriaResultItem[] = [];
+    let total = 0;
+    const seenDups = new Set<string>();
+    const rows = db.prepare(
+      `SELECT l.bookId AS bookId, b.title AS bookTitle, l.lineIndex AS lineIndex, l.heRef AS heRef, l.content AS content
+       FROM line l JOIN book b ON b.id = l.bookId ORDER BY b.id, l.lineIndex`
+    ).iterate() as Iterable<{ bookId: number; bookTitle: string; lineIndex: number; heRef: string | null; content: string }>;
+
+    for (const row of rows) {
+      if (torahOnly && !bookTorah.get(row.bookId)) continue;
+      const plain = stripNikud(stripHtml(String(row.content ?? '')));
+      if (!plain) continue;
+
+      if (wholeVerseOnly) {
+        if (gematriaWordValue(plain.replace(/[^\u05D0-\u05EA]/g, ''), opts) === target) {
+          total++;
+          const dupKey = filterDuplicates ? `${row.bookId}:${row.lineIndex}` : '';
+          if (dupKey && seenDups.has(dupKey)) continue;
+          if (dupKey) seenDups.add(dupKey);
+          results.push({ bookId: row.bookId, bookTitle: row.bookTitle, lineIndex: row.lineIndex, heRef: row.heRef, word: plain.trim(), value: target, contextBefore: '', contextAfter: '' });
+          if (results.length >= limit) break;
+        }
+        continue;
+      }
+
+      const tokens = plain.split(/\s+/).filter(Boolean);
+      for (let i = 0; i < tokens.length; i++) {
+        const word = tokens[i].replace(/[^\u05D0-\u05EA]/g, '');
+        if (!word) continue;
+        if (gematriaWordValue(word, opts) !== target) continue;
+        total++;
+        const dupKey = filterDuplicates ? `${row.bookId}:${row.lineIndex}:${word}` : '';
+        if (dupKey && seenDups.has(dupKey)) continue;
+        if (dupKey) seenDups.add(dupKey);
+        // הקשר: עד 3 מילים לפני ואחרי
+        const before = tokens.slice(Math.max(0, i - 3), i).join(' ');
+        const after = tokens.slice(i + 1, i + 4).join(' ');
+        results.push({ bookId: row.bookId, bookTitle: row.bookTitle, lineIndex: row.lineIndex, heRef: row.heRef, word, value: target, contextBefore: before, contextAfter: after });
+        if (results.length >= limit) break;
+      }
+      if (results.length >= limit) break;
+    }
+    db.close();
+    gematriaCache.set(cacheKey, { at: Date.now(), results, total, value: target });
+    res.json({ query: rawQ, value: target, results, total, limited: total > results.length });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Gematria search failed', message: err.message });
   }
 });
 

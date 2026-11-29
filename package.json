@@ -17,6 +17,7 @@
   "dependencies": {
     "@hebcal/core": "^6.14.1",
     "@hebcal/learning": "^6.12.0",
+    "@material/material-color-utilities": "^0.3.0",
     "@tailwindcss/vite": "^4.0.7",
     "@tanstack/react-virtual": "^3.14.13",
     "@toondepauw/node-zstd": "^2.0.0",

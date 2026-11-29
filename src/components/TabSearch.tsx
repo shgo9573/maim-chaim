@@ -158,7 +158,7 @@ export default function TabSearch({
           overflowY: 'auto',
           boxSizing: 'border-box',
         }}
-        className="rounded-2xl border border-outline-variant bg-surface p-3 text-on-surface shadow-2xl"
+        className="rounded-lg border border-outline-variant bg-surface p-3 text-on-surface shadow-2xl"
       >
         <label htmlFor="open-tab-query" className="mb-2 block text-sm font-semibold">
           {english ? 'Search tabs' : 'חיפוש כרטיסיות'}
@@ -174,7 +174,7 @@ export default function TabSearch({
           }}
           onKeyDown={handleInputKeyDown}
           placeholder={english ? 'Book or search...' : 'שם ספר או חיפוש...'}
-          className="w-full rounded-xl border border-outline bg-surface-1 px-3 py-2 text-sm outline-none focus:border-primary"
+          className="w-full rounded-lg border border-outline bg-surface-1 px-3 py-2 text-sm outline-none focus:border-primary"
         />
         <div ref={list} className="mt-2 max-h-80 overflow-y-auto" aria-live="polite">
           {totalMatches === 0 && (
@@ -191,7 +191,7 @@ export default function TabSearch({
             <div
               key={`open-${tab.id}`}
               data-entry-index={index}
-              className={`flex items-center gap-1 rounded-xl ${highlighted === index ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
+              className={`flex items-center gap-1 rounded-lg ${highlighted === index ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
             >
               <button
                 type="button"
@@ -209,7 +209,7 @@ export default function TabSearch({
                 onClick={() => onClose(tab.id)}
                 aria-label={english ? `Close ${tabSearchLabel(tab, language)}` : `סגור כרטיסייה: ${tabSearchLabel(tab, language)}`}
                 title={english ? 'Close tab' : 'סגור כרטיסייה'}
-                className="rounded-full p-2 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="rounded-lg p-2 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <X size={16} />
               </button>
@@ -226,7 +226,7 @@ export default function TabSearch({
                   onClick={() => { onClearRecentlyClosed(); button.current?.focus(); }}
                   title={english ? 'Clear recently closed' : 'נקה רשימה'}
                   aria-label={english ? 'Clear recently closed tabs' : 'נקה כרטיסיות שנסגרו לאחרונה'}
-                  className="rounded-full p-1 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="rounded-lg p-1 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <Eraser size={14} />
                 </button>
@@ -237,7 +237,7 @@ export default function TabSearch({
                   <div
                     key={`closed-${tab.id}`}
                     data-entry-index={entryIndex}
-                    className={`flex items-center gap-1 rounded-xl ${highlighted === entryIndex ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
+                    className={`flex items-center gap-1 rounded-lg ${highlighted === entryIndex ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
                   >
                     <button
                       type="button"
@@ -251,7 +251,7 @@ export default function TabSearch({
                       onClick={() => { onRestoreClosed(tab.id); closePopup(); button.current?.focus(); }}
                       title={english ? 'Restore tab' : 'שחזר כרטיסייה'}
                       aria-label={english ? `Restore ${tabSearchLabel(tab, language)}` : `שחזר כרטיסייה: ${tabSearchLabel(tab, language)}`}
-                      className="rounded-full p-2 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="rounded-lg p-2 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <Undo2 size={16} />
                     </button>

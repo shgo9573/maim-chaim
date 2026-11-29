@@ -6,6 +6,8 @@ import BookViewer from './BookViewer';
 import SearchTabView from './SearchTabView';
 import TabSearch from './TabSearch';
 import TzuratHaDafView from './TzuratHaDafView';
+import ToolTabView from './ToolTabView';
+import { toolMetaById } from '../utils/toolsCatalog';
 import { Btn, EmptyState } from './ui';
 import { t } from '../i18n';
 import { placeReaderContextMenu } from '../utils/readerContextMenu';
@@ -706,6 +708,7 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
                 >
                   {t.isPinned && <Pin size={14} strokeWidth={1.5} fill="currentColor" className="shrink-0 text-primary" aria-hidden="true" />}
                   {t.kind === 'search' && <SearchIcon size={14} className="shrink-0" />}
+                  {t.kind === 'tool' && <ToolTabIcon toolId={t.toolId} size={14} className="shrink-0" />}
                   <span className="min-w-0 truncate">{displayTitle}</span>
                 </button>
                 {dropTarget?.tabId === t.id && draggedTabId !== t.id && (
@@ -733,7 +736,7 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
           <button
             type="button"
             onClick={() => setConfirmCloseAll(true)}
-            className="group mx-1 inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-outline bg-surface-2 px-2 text-[11px] font-semibold text-primary shadow-sm transition duration-150 hover:bg-surface-3 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="group mx-1 inline-flex h-6 shrink-0 items-center gap-1 rounded-lg border border-outline bg-surface-2 px-2 text-[11px] font-semibold text-primary shadow-sm transition duration-150 hover:bg-surface-3 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             title={lang === 'en' ? 'Close all tabs' : 'סגור את כל הלשוניות'}
             aria-label={lang === 'en' ? 'Close all tabs' : 'סגור את כל הלשוניות'}
           >
@@ -764,7 +767,7 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
             boxSizing: 'border-box',
             zIndex: 12000,
           }}
-          className="rounded-xl border border-outline-variant bg-surface p-1.5 text-on-surface shadow-2xl"
+          className="rounded-lg border border-outline-variant bg-surface p-1.5 text-on-surface shadow-2xl"
         >
           {getTabContextMenuActions(tabs, tabMenu.tabId, lang, selectedTabIds).map((action) => (
             <div key={action.id}>
@@ -805,7 +808,7 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
                     role="menuitem"
                     onClick={() => closeTab(tab.id)}
                     aria-label={(lang === 'en' ? 'Close ' : 'סגור ') + (tab.kind === 'search' ? tab.query || (lang === 'en' ? 'search tab' : 'חיפוש') : tab.title)}
-                    className="rounded-full p-1.5 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <X size={14} />
                   </button>
@@ -853,7 +856,9 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
               ? <BookViewer tab={tab} onInitialContentReady={tab.id === active?.id ? onInitialContentReady : undefined} />
               : tab.kind === 'search'
                 ? <SearchTabView tab={tab} />
-                : (
+                : tab.kind === 'tool'
+                  ? <ToolTabView tab={tab} />
+                  : (
                   <TzuratHaDafView
                     key={tab.id}
                     bookTitle={tab.tractate}
@@ -876,10 +881,10 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
             role="dialog"
             aria-modal="true"
             aria-labelledby="close-all-tabs-title"
-            className="fade-in w-full max-w-sm overflow-hidden rounded-2xl border border-outline-variant bg-surface text-on-surface shadow-2xl"
+            className="fade-in w-full max-w-sm overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface shadow-2xl"
           >
             <div className="flex items-start gap-3 border-b border-outline-variant bg-error/5 px-5 py-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-error/10 text-error">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-error/10 text-error">
                 <X size={20} strokeWidth={2.5} />
               </div>
               <div className="min-w-0 flex-1">
@@ -902,7 +907,7 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
               <button
                 type="button"
                 onClick={() => setConfirmCloseAll(false)}
-                className="rounded-xl border border-outline-variant px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="rounded-lg border border-outline-variant px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 {lang === 'en' ? 'Cancel' : 'ביטול'}
               </button>
@@ -912,7 +917,7 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
                   setConfirmCloseAll(false);
                   closeAllTabs();
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-error px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/50"
+                className="inline-flex items-center gap-2 rounded-lg bg-error px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/50"
               >
                 <X size={15} />
                 {lang === 'en' ? (closableTabs.length === tabs.length ? 'Close all tabs' : 'Close unpinned tabs') : (closableTabs.length === tabs.length ? 'סגור את כולן' : 'סגור את הלא מוצמדות')}
@@ -923,4 +928,12 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
       )}
     </div>
   );
+}
+
+// ── אייקון לשונית לכלי מובנה (buildToolTabLeadingIcon, 14px) ──
+function ToolTabIcon({ toolId, size = 14, className = '' }: { toolId: string; size?: number; className?: string }) {
+  const meta = toolMetaById(toolId);
+  if (!meta) return null;
+  const Icon = meta.icon;
+  return <Icon size={size} strokeWidth={1.75} className={className} aria-hidden="true" />;
 }

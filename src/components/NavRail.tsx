@@ -14,7 +14,7 @@ interface Item {
 }
 
 export default function NavRail() {
-  const { screen, setScreen, openSearch } = useApp();
+  const { screen, setScreen, openSearch, toggleToolsLauncher } = useApp();
   const { usesSideNavigation, isCompact, navRailWidth, bottomNavigationBarHeight } = useWindowLayout();
   const iconSize = isCompact ? 20 : 24;
   const pillHeight = isCompact ? 24 : 25;
@@ -25,7 +25,7 @@ export default function NavRail() {
     { key: 'find', label: 'איתור', icon: <FileSearch size={iconSize} />, tip: 'Ctrl+O', selected: screen === 'find', onClick: () => setScreen('find') },
     { key: 'reading', label: 'עיון', icon: <BookOpen size={iconSize} />, tip: '', selected: screen === 'reading', onClick: () => setScreen('reading') },
     { key: 'search', label: 'חיפוש', icon: <Search size={iconSize} />, tip: 'Ctrl+Q', selected: false, onClick: () => openSearch() },
-    { key: 'tools', label: 'כלים', icon: <LayoutGrid size={iconSize} />, tip: 'Ctrl+M', selected: screen === 'more', onClick: () => setScreen('more') },
+    { key: 'tools', label: 'כלים', icon: <LayoutGrid size={iconSize} />, tip: 'Ctrl+M', selected: screen === 'more', onClick: () => { setScreen('reading'); toggleToolsLauncher(); } },
   ];
   const bottom: Item[] = [
     { key: 'settings', label: 'הגדרות', icon: <Settings size={iconSize} />, tip: 'Ctrl+,', selected: screen === 'settings', onClick: () => setScreen('settings') },

@@ -94,7 +94,7 @@ export const AnalyticsStatsView: React.FC<AnalyticsStatsViewProps> = ({ settings
         <button
           onClick={() => loadData(true)}
           disabled={isRefreshing}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
             isDark
               ? 'bg-stone-800 border-stone-700 text-stone-200 hover:bg-stone-700'
               : 'bg-white border-stone-300 text-stone-700 hover:bg-stone-50 shadow-2xs'
@@ -109,7 +109,7 @@ export const AnalyticsStatsView: React.FC<AnalyticsStatsViewProps> = ({ settings
       {/* 4 Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Card 1: Online Now */}
-        <div className={`p-4 rounded-2xl border relative overflow-hidden transition-all ${
+        <div className={`p-4 rounded-lg border relative overflow-hidden transition-all ${
           isDark
             ? 'bg-stone-900/80 border-stone-800 text-stone-100'
             : 'bg-white border-stone-200 shadow-2xs text-stone-900'
@@ -117,7 +117,7 @@ export const AnalyticsStatsView: React.FC<AnalyticsStatsViewProps> = ({ settings
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-stone-500 dark:text-stone-400">לומדים כעת באתר</span>
             <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-lg bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
             </span>
           </div>
@@ -130,7 +130,7 @@ export const AnalyticsStatsView: React.FC<AnalyticsStatsViewProps> = ({ settings
         </div>
 
         {/* Card 2: DAU */}
-        <div className={`p-4 rounded-2xl border transition-all ${
+        <div className={`p-4 rounded-lg border transition-all ${
           isDark
             ? 'bg-stone-900/80 border-stone-800 text-stone-100'
             : 'bg-white border-stone-200 shadow-2xs text-stone-900'
@@ -148,7 +148,7 @@ export const AnalyticsStatsView: React.FC<AnalyticsStatsViewProps> = ({ settings
         </div>
 
         {/* Card 3: MAU */}
-        <div className={`p-4 rounded-2xl border transition-all ${
+        <div className={`p-4 rounded-lg border transition-all ${
           isDark
             ? 'bg-stone-900/80 border-stone-800 text-stone-100'
             : 'bg-white border-stone-200 shadow-2xs text-stone-900'
@@ -166,7 +166,7 @@ export const AnalyticsStatsView: React.FC<AnalyticsStatsViewProps> = ({ settings
         </div>
 
         {/* Card 4: Total Study Time */}
-        <div className={`p-4 rounded-2xl border transition-all ${
+        <div className={`p-4 rounded-lg border transition-all ${
           isDark
             ? 'bg-stone-900/80 border-stone-800 text-stone-100'
             : 'bg-white border-stone-200 shadow-2xs text-stone-900'
@@ -187,7 +187,7 @@ export const AnalyticsStatsView: React.FC<AnalyticsStatsViewProps> = ({ settings
       {/* Top Books & Category Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Top Books */}
-        <div className={`p-4 rounded-2xl border ${
+        <div className={`p-4 rounded-lg border ${
           isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-white border-stone-200 shadow-2xs'
         }`}>
           <h4 className={`text-sm font-bold flex items-center gap-2 mb-3 ${isDark ? 'text-amber-300' : 'text-amber-900'}`}>
@@ -204,14 +204,14 @@ export const AnalyticsStatsView: React.FC<AnalyticsStatsViewProps> = ({ settings
               {s.topBooks.map((book, idx) => (
                 <div
                   key={book.title}
-                  className={`flex items-center justify-between p-2.5 rounded-xl border text-xs transition-colors ${
+                  className={`flex items-center justify-between p-2.5 rounded-lg border text-xs transition-colors ${
                     isDark
                       ? 'bg-stone-900/80 border-stone-800 hover:border-amber-700/50'
                       : 'bg-stone-50 border-stone-200/80 hover:border-amber-300'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className={`w-5 h-5 rounded-md flex items-center justify-center font-mono font-bold text-[11px] ${
+                    <span className={`w-5 h-5 rounded-lg flex items-center justify-center font-mono font-bold text-[11px] ${
                       idx === 0
                         ? 'bg-amber-800 text-white'
                         : idx === 1
@@ -248,7 +248,7 @@ export const AnalyticsStatsView: React.FC<AnalyticsStatsViewProps> = ({ settings
         </div>
 
         {/* Category Breakdown */}
-        <div className={`p-4 rounded-2xl border ${
+        <div className={`p-4 rounded-lg border ${
           isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-white border-stone-200 shadow-2xs'
         }`}>
           <h4 className={`text-sm font-bold flex items-center gap-2 mb-3 ${isDark ? 'text-amber-300' : 'text-amber-900'}`}>
@@ -286,7 +286,7 @@ export const AnalyticsStatsView: React.FC<AnalyticsStatsViewProps> = ({ settings
       </div>
 
       {/* Hourly Activity (Peak Hours) */}
-      <div className={`p-4 rounded-2xl border ${
+      <div className={`p-4 rounded-lg border ${
         isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-white border-stone-200 shadow-2xs'
       }`}>
         <h4 className={`text-sm font-bold flex items-center gap-2 mb-2 ${isDark ? 'text-amber-300' : 'text-amber-900'}`}>

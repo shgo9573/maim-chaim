@@ -127,7 +127,7 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
       <div
-        className={`w-full max-w-2xl rounded-3xl border shadow-2xl flex flex-col max-h-[85vh] overflow-hidden ${
+        className={`w-full max-w-2xl rounded-lg border shadow-2xl flex flex-col max-h-[85vh] overflow-hidden ${
           isDark ? 'bg-[#211711] border-stone-800 text-stone-100' : 'bg-white border-stone-200 text-stone-900'
         }`}
       >
@@ -138,7 +138,7 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
           }`}
         >
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-amber-800 text-amber-100 rounded-2xl shadow-xs">
+            <div className="p-2.5 bg-amber-800 text-amber-100 rounded-lg shadow-xs">
               <Calendar className="w-5 h-5 text-amber-200" />
             </div>
             <div>
@@ -148,7 +148,7 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className={`p-1.5 rounded-xl transition-colors cursor-pointer ${
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
               isDark ? 'text-stone-400 hover:text-stone-200 hover:bg-stone-800' : 'text-stone-400 hover:text-stone-800 hover:bg-stone-200/60'
             }`}
           >
@@ -160,7 +160,7 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
         <div className="flex-1 overflow-y-auto p-6 space-y-6 text-sm">
           {/* Form */}
           <div
-            className={`p-5 rounded-2xl border space-y-4 ${
+            className={`p-5 rounded-lg border space-y-4 ${
               isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50/70 border-stone-200'
             }`}
           >
@@ -177,7 +177,7 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
                   value={title}
                   onChange={e => setTitle(e.target.value)}
                   placeholder="לדוגמה: שפת אמת לפרשה / מסילת ישרים"
-                  className={`w-full p-2.5 text-xs rounded-xl border focus:outline-none focus:ring-1 focus:ring-amber-700 ${
+                  className={`w-full p-2.5 text-xs rounded-lg border focus:outline-none focus:ring-1 focus:ring-amber-700 ${
                     isDark ? 'bg-stone-950 border-stone-700 text-stone-100' : 'bg-white border-stone-300 text-stone-900'
                   }`}
                 />
@@ -194,13 +194,13 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
                       setBookSearch(e.target.value);
                     }}
                     placeholder="חפש ובחר ספר מהספרייה..."
-                    className={`w-full p-2.5 text-xs rounded-xl border focus:outline-none focus:ring-1 focus:ring-amber-700 ${
+                    className={`w-full p-2.5 text-xs rounded-lg border focus:outline-none focus:ring-1 focus:ring-amber-700 ${
                       isDark ? 'bg-stone-950 border-stone-700 text-stone-100' : 'bg-white border-stone-300 text-stone-900'
                     }`}
                   />
                   {bookSearch && filteredBooks.length > 0 && (
                     <div
-                      className={`max-h-28 overflow-y-auto rounded-xl border shadow-md p-1 text-xs space-y-1 ${
+                      className={`max-h-28 overflow-y-auto rounded-lg border shadow-md p-1 text-xs space-y-1 ${
                         isDark ? 'bg-stone-950 border-stone-700' : 'bg-white border-stone-200'
                       }`}
                     >
@@ -233,7 +233,7 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
                 <select
                   value={paceType}
                   onChange={e => setPaceType(e.target.value as any)}
-                  className={`w-full p-2.5 text-xs rounded-xl border focus:outline-none ${
+                  className={`w-full p-2.5 text-xs rounded-lg border focus:outline-none ${
                     isDark ? 'bg-stone-950 border-stone-700 text-stone-100' : 'bg-white border-stone-300 text-stone-900'
                   }`}
                 >
@@ -253,7 +253,7 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
                   max="100"
                   value={unitsPerDay}
                   onChange={e => setUnitsPerDay(Number(e.target.value))}
-                  className={`w-full p-2.5 text-xs rounded-xl border focus:outline-none ${
+                  className={`w-full p-2.5 text-xs rounded-lg border focus:outline-none ${
                     isDark ? 'bg-stone-950 border-stone-700 text-stone-100' : 'bg-white border-stone-300 text-stone-900'
                   }`}
                 />
@@ -266,7 +266,7 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
                   min="1"
                   value={currentUnit}
                   onChange={e => setCurrentUnit(Number(e.target.value))}
-                  className={`w-full p-2.5 text-xs rounded-xl border focus:outline-none ${
+                  className={`w-full p-2.5 text-xs rounded-lg border focus:outline-none ${
                     isDark ? 'bg-stone-950 border-stone-700 text-stone-100' : 'bg-white border-stone-300 text-stone-900'
                   }`}
                 />
@@ -280,7 +280,7 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
                 value={description}
                 onChange={e => setDescription(e.target.value)}
                 placeholder="הערה לתזכורת או יעד סיום..."
-                className={`w-full p-2.5 text-xs rounded-xl border focus:outline-none ${
+                className={`w-full p-2.5 text-xs rounded-lg border focus:outline-none ${
                   isDark ? 'bg-stone-950 border-stone-700 text-stone-100' : 'bg-white border-stone-300 text-stone-900'
                 }`}
               />
@@ -290,7 +290,7 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
               {editingId && (
                 <button
                   onClick={handleResetForm}
-                  className={`px-4 py-2 rounded-xl text-xs font-medium cursor-pointer ${
+                  className={`px-4 py-2 rounded-lg text-xs font-medium cursor-pointer ${
                     isDark ? 'bg-stone-800 text-stone-300 hover:bg-stone-700' : 'bg-stone-200 text-stone-700 hover:bg-stone-300'
                   }`}
                 >
@@ -299,7 +299,7 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
               )}
               <button
                 onClick={handleSave}
-                className="px-5 py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5 transition-all"
+                className="px-5 py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5 transition-all"
               >
                 <Check className="w-4 h-4" />
                 <span>{editingId ? 'שמור שינויים' : 'הוסף לימוד יומי'}</span>
@@ -315,7 +315,7 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
 
             {customStudies.length === 0 ? (
               <div
-                className={`p-6 rounded-2xl border text-center text-xs ${
+                className={`p-6 rounded-lg border text-center text-xs ${
                   isDark ? 'border-stone-800 text-stone-400 bg-stone-900/30' : 'border-stone-200 text-stone-500 bg-stone-50'
                 }`}
               >
@@ -326,7 +326,7 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
                 {customStudies.map(study => (
                   <div
                     key={study.id}
-                    className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 transition-colors ${
+                    className={`p-3.5 rounded-lg border flex items-center justify-between gap-3 transition-colors ${
                       study.active
                         ? isDark
                           ? 'bg-stone-900/80 border-stone-700'
@@ -398,7 +398,7 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
         >
           <button
             onClick={onClose}
-            className="px-5 py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-semibold cursor-pointer"
+            className="px-5 py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-xs font-semibold cursor-pointer"
           >
             סגור
           </button>

@@ -146,7 +146,7 @@ export default function ReaderLinkPreview({
             maxHeight: position?.maxHeight ?? 240,
             zIndex: 13010,
           }}
-          className="overflow-hidden rounded-xl border border-outline-variant bg-surface-1 p-3 text-on-surface shadow-lg"
+          className="overflow-hidden rounded-lg border border-outline-variant bg-surface-1 p-3 text-on-surface shadow-lg"
           onPointerEnter={() => {
             if (hideTimerRef.current !== null) {
               window.clearTimeout(hideTimerRef.current);

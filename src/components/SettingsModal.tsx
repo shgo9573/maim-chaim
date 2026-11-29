@@ -107,7 +107,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
-      <div className={`w-full max-w-3xl rounded-3xl border shadow-2xl flex flex-col h-[88vh] max-h-[760px] overflow-hidden ${
+      <div className={`w-full max-w-3xl rounded-lg border shadow-2xl flex flex-col h-[88vh] max-h-[760px] overflow-hidden ${
         isDark ? 'bg-[#211711] border-stone-800 text-stone-100' : 'bg-white border-stone-200 text-stone-900'
       }`}>
         {/* Modal Header */}
@@ -115,7 +115,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           isDark ? 'bg-[#1C140F] border-stone-800' : 'bg-stone-50/80 border-stone-200'
         }`}>
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-amber-800 text-amber-100 rounded-2xl shadow-xs">
+            <div className="p-2.5 bg-amber-800 text-amber-100 rounded-lg shadow-xs">
               <Settings className="w-5 h-5 text-amber-200" />
             </div>
             <div>
@@ -129,7 +129,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className={`p-1.5 rounded-xl transition-colors cursor-pointer ${
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
               isDark ? 'text-stone-400 hover:text-stone-200 hover:bg-stone-800' : 'text-stone-400 hover:text-stone-800 hover:bg-stone-200/60'
             }`}
           >
@@ -145,7 +145,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === t.id
                   ? 'bg-amber-800 text-white font-bold shadow-xs'
                   : isDark
@@ -165,7 +165,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {activeTab === 'text_font' && (
             <div className="space-y-6">
               {/* Live Preview Box */}
-              <div className={`p-4 rounded-2xl border ${
+              <div className={`p-4 rounded-lg border ${
                 isDark ? 'bg-stone-950/60 border-stone-800' : 'bg-amber-50/50 border-amber-200/70'
               }`}>
                 <div className="text-xs font-bold text-amber-600 dark:text-amber-400 mb-2 flex items-center justify-between">
@@ -173,7 +173,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span className="text-[11px] font-normal text-stone-500">מתעדכן בזמן אמת</span>
                 </div>
                 <div
-                  className="p-4 rounded-xl border bg-white dark:bg-[#18110D] border-stone-200 dark:border-stone-800 transition-all space-y-3"
+                  className="p-4 rounded-lg border bg-white dark:bg-[#18110D] border-stone-200 dark:border-stone-800 transition-all space-y-3"
                   style={{
                     lineHeight: settings.lineHeight || 1.8,
                     maxWidth: settings.textMaxWidth === '100%' ? '100%' : (settings.textMaxWidth || '90%'),
@@ -229,7 +229,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <select
                     value={settings.fontFamily}
                     onChange={e => onUpdateSettings({ fontFamily: e.target.value })}
-                    className={`w-full rounded-xl p-3 text-sm focus:outline-none focus:ring-1 focus:ring-amber-600 ${
+                    className={`w-full rounded-lg p-3 text-sm focus:outline-none focus:ring-1 focus:ring-amber-600 ${
                       isDark
                         ? 'bg-stone-900 border border-stone-700 text-stone-100'
                         : 'bg-stone-50 border border-stone-300 text-stone-900'
@@ -306,7 +306,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <select
                     value={settings.commentaryFontFamily || 'NotoRashiHebrew'}
                     onChange={e => onUpdateSettings({ commentaryFontFamily: e.target.value })}
-                    className={`w-full rounded-xl p-3 text-sm focus:outline-none focus:ring-1 focus:ring-amber-600 ${
+                    className={`w-full rounded-lg p-3 text-sm focus:outline-none focus:ring-1 focus:ring-amber-600 ${
                       isDark
                         ? 'bg-stone-900 border border-stone-700 text-stone-100'
                         : 'bg-stone-50 border border-stone-300 text-stone-900'
@@ -371,7 +371,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       key={val}
                       onClick={() => onUpdateSettings({ lineHeight: val })}
-                      className={`py-2 text-xs rounded-xl border font-mono transition-colors cursor-pointer ${
+                      className={`py-2 text-xs rounded-lg border font-mono transition-colors cursor-pointer ${
                         (settings.lineHeight || 1.8) === val
                           ? 'bg-amber-800 text-white font-bold border-amber-800 shadow-xs'
                           : isDark
@@ -396,7 +396,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       key={w}
                       onClick={() => onUpdateSettings({ textMaxWidth: w as any })}
-                      className={`py-2 text-xs rounded-xl border font-medium transition-colors cursor-pointer ${
+                      className={`py-2 text-xs rounded-lg border font-medium transition-colors cursor-pointer ${
                         (settings.textMaxWidth || '90%') === w
                           ? 'bg-amber-800 text-white font-bold border-amber-800 shadow-xs'
                           : isDark
@@ -411,7 +411,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Row 5: Continuous Reading Mode */}
-              <div className={`flex items-center justify-between p-3.5 rounded-2xl border ${
+              <div className={`flex items-center justify-between p-3.5 rounded-lg border ${
                 isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
               }`}>
                 <div className="flex flex-col">
@@ -431,7 +431,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Row 6: Per-Book Settings */}
-              <div className={`flex items-center justify-between p-3.5 rounded-2xl border ${
+              <div className={`flex items-center justify-between p-3.5 rounded-lg border ${
                 isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
               }`}>
                 <div className="flex flex-col">
@@ -469,7 +469,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       key={opt.id}
                       onClick={() => onUpdateSettings({ nikudPolicy: opt.id as any })}
-                      className={`p-3 text-xs rounded-xl border text-center font-medium transition-colors cursor-pointer ${
+                      className={`p-3 text-xs rounded-lg border text-center font-medium transition-colors cursor-pointer ${
                         (settings.nikudPolicy || 'all') === opt.id
                           ? 'bg-amber-800 text-white font-bold border-amber-800 shadow-xs'
                           : isDark
@@ -498,7 +498,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       key={opt.id}
                       onClick={() => onUpdateSettings({ holyNameReplacement: opt.id as any })}
-                      className={`p-3 text-xs rounded-xl border text-center font-serif font-bold transition-colors cursor-pointer ${
+                      className={`p-3 text-xs rounded-lg border text-center font-serif font-bold transition-colors cursor-pointer ${
                         (settings.holyNameReplacement || "ה'") === opt.id
                           ? 'bg-amber-800 text-white border-amber-800 shadow-xs'
                           : isDark
@@ -514,7 +514,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {/* Teamim & Punctuation Toggles */}
               <div className="space-y-3">
-                <div className={`flex items-center justify-between p-3.5 rounded-2xl border ${
+                <div className={`flex items-center justify-between p-3.5 rounded-lg border ${
                   isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
                 }`}>
                   <div className="flex flex-col">
@@ -529,7 +529,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   />
                 </div>
 
-                <div className={`flex items-center justify-between p-3.5 rounded-2xl border ${
+                <div className={`flex items-center justify-between p-3.5 rounded-lg border ${
                   isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
                 }`}>
                   <div className="flex flex-col">
@@ -544,7 +544,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   />
                 </div>
 
-                <div className={`flex items-center justify-between p-3.5 rounded-2xl border ${
+                <div className={`flex items-center justify-between p-3.5 rounded-lg border ${
                   isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
                 }`}>
                   <div className="flex flex-col">
@@ -575,7 +575,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <button
                         key={opt.id}
                         onClick={() => onUpdateSettings({ commentaryViewMode: opt.id as any })}
-                        className={`p-3 text-xs rounded-xl border text-center font-medium transition-colors cursor-pointer ${
+                        className={`p-3 text-xs rounded-lg border text-center font-medium transition-colors cursor-pointer ${
                           (settings.commentaryViewMode || 'auto') === opt.id
                             ? 'bg-amber-800 text-white font-bold border-amber-800 shadow-xs'
                             : isDark
@@ -589,7 +589,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
-                <div className={`flex items-center justify-between p-3.5 rounded-2xl border ${
+                <div className={`flex items-center justify-between p-3.5 rounded-lg border ${
                   isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
                 }`}>
                   <div className="flex flex-col">
@@ -627,7 +627,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       key={opt.id}
                       onClick={() => onUpdateSettings({ copyWithHeaders: opt.id as any })}
-                      className={`p-3 text-xs rounded-xl border text-center transition-colors cursor-pointer ${
+                      className={`p-3 text-xs rounded-lg border text-center transition-colors cursor-pointer ${
                         (settings.copyWithHeaders || 'book_and_path') === opt.id
                           ? 'bg-amber-800 text-white font-bold border-amber-800 shadow-xs'
                           : isDark
@@ -659,7 +659,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <button
                         key={opt.id}
                         onClick={() => onUpdateSettings({ copyHeaderFormat: opt.id as any })}
-                        className={`p-2.5 text-xs rounded-xl border text-right font-medium transition-colors cursor-pointer flex items-center justify-between ${
+                        className={`p-2.5 text-xs rounded-lg border text-right font-medium transition-colors cursor-pointer flex items-center justify-between ${
                           (settings.copyHeaderFormat || 'same_line_after_brackets') === opt.id
                             ? 'bg-amber-800 text-white font-bold border-amber-800 shadow-xs'
                             : isDark
@@ -696,7 +696,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       key={opt.id}
                       onClick={() => onUpdateSettings({ theme: opt.id as any })}
-                      className={`p-3 text-xs rounded-xl border text-center font-bold transition-colors cursor-pointer ${
+                      className={`p-3 text-xs rounded-lg border text-center font-bold transition-colors cursor-pointer ${
                         settings.theme === opt.id
                           ? 'bg-amber-800 text-white border-amber-800 shadow-xs'
                           : isDark
@@ -720,7 +720,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       key={c.id}
                       onClick={() => onUpdateSettings({ seedColor: c.id })}
-                      className={`p-2.5 rounded-xl border flex items-center gap-2 text-xs font-medium transition-all cursor-pointer ${
+                      className={`p-2.5 rounded-lg border flex items-center gap-2 text-xs font-medium transition-all cursor-pointer ${
                         (settings.seedColor || '#92400E') === c.id
                           ? 'ring-2 ring-amber-600 border-amber-600 font-bold shadow-xs'
                           : isDark
@@ -736,7 +736,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Compact Menu Mode */}
-              <div className={`flex items-center justify-between p-3.5 rounded-2xl border ${
+              <div className={`flex items-center justify-between p-3.5 rounded-lg border ${
                 isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
               }`}>
                 <div className="flex flex-col">
@@ -768,7 +768,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       key={opt.id}
                       onClick={() => onUpdateSettings({ readingTabsPlacement: opt.id as any })}
-                      className={`p-3 text-xs rounded-xl border text-center transition-colors cursor-pointer ${
+                      className={`p-3 text-xs rounded-lg border text-center transition-colors cursor-pointer ${
                         (settings.readingTabsPlacement || 'top') === opt.id
                           ? 'bg-amber-800 text-white font-bold border-amber-800 shadow-xs'
                           : isDark
@@ -796,7 +796,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       key={opt.id}
                       onClick={() => onUpdateSettings({ talmudBavliOpenFormat: opt.id as any })}
-                      className={`p-3 text-xs rounded-xl border text-center transition-colors cursor-pointer ${
+                      className={`p-3 text-xs rounded-lg border text-center transition-colors cursor-pointer ${
                         (settings.talmudBavliOpenFormat || 'text') === opt.id
                           ? 'bg-amber-800 text-white font-bold border-amber-800 shadow-xs'
                           : isDark
@@ -825,7 +825,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       key={opt.id}
                       onClick={() => onUpdateSettings({ sidebarMode: opt.id as any })}
-                      className={`p-2.5 text-xs rounded-xl border text-center font-medium transition-colors cursor-pointer ${
+                      className={`p-2.5 text-xs rounded-lg border text-center font-medium transition-colors cursor-pointer ${
                         (settings.sidebarMode || 'pinned') === opt.id
                           ? 'bg-amber-800 text-white font-bold border-amber-800 shadow-xs'
                           : isDark
@@ -856,7 +856,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       key={opt.id}
                       onClick={() => onUpdateSettings({ libraryViewMode: opt.id as any })}
-                      className={`p-3 text-xs rounded-xl border text-center font-medium transition-colors cursor-pointer ${
+                      className={`p-3 text-xs rounded-lg border text-center font-medium transition-colors cursor-pointer ${
                         (settings.libraryViewMode || 'grid') === opt.id
                           ? 'bg-amber-800 text-white font-bold border-amber-800 shadow-xs'
                           : isDark
@@ -870,7 +870,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              <div className={`flex items-center justify-between p-3.5 rounded-2xl border ${
+              <div className={`flex items-center justify-between p-3.5 rounded-lg border ${
                 isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
               }`}>
                 <div className="flex flex-col">
@@ -889,7 +889,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </div>
 
-              <div className={`flex items-center justify-between p-3.5 rounded-2xl border ${
+              <div className={`flex items-center justify-between p-3.5 rounded-lg border ${
                 isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
               }`}>
                 <div className="flex flex-col">
@@ -908,7 +908,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </div>
 
-              <div className={`flex items-center justify-between p-3.5 rounded-2xl border ${
+              <div className={`flex items-center justify-between p-3.5 rounded-lg border ${
                 isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
               }`}>
                 <div className="flex flex-col">
@@ -927,7 +927,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </div>
 
-              <div className={`flex items-center justify-between p-3.5 rounded-2xl border ${
+              <div className={`flex items-center justify-between p-3.5 rounded-lg border ${
                 isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
               }`}>
                 <div className="flex flex-col">
@@ -959,7 +959,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <select
                   value={settings.calendarLocation || 'ירושלים'}
                   onChange={e => onUpdateSettings({ calendarLocation: e.target.value })}
-                  className={`w-full rounded-xl p-3 font-sans text-sm focus:outline-none focus:ring-1 focus:ring-amber-600 ${
+                  className={`w-full rounded-lg p-3 font-sans text-sm focus:outline-none focus:ring-1 focus:ring-amber-600 ${
                     isDark
                       ? 'bg-stone-900 border border-stone-700 text-stone-100'
                       : 'bg-stone-50 border border-stone-300 text-stone-900'
@@ -989,7 +989,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       key={opt.id}
                       onClick={() => onUpdateSettings({ zmanimMethod: opt.id as any })}
-                      className={`p-3 text-xs rounded-xl border text-center font-medium transition-colors cursor-pointer ${
+                      className={`p-3 text-xs rounded-lg border text-center font-medium transition-colors cursor-pointer ${
                         (settings.zmanimMethod || 'gra') === opt.id
                           ? 'bg-amber-800 text-white font-bold border-amber-800 shadow-xs'
                           : isDark
@@ -1004,7 +1004,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Daily Study Schedule */}
-              <div className={`p-4 rounded-2xl border space-y-4 ${
+              <div className={`p-4 rounded-lg border space-y-4 ${
                 isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
               }`}>
                 <div className="flex items-center justify-between">
@@ -1033,7 +1033,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <select
                       value={settings.halachaYomitScheduleType || 'dirshu_mishna_berura'}
                       onChange={e => onUpdateSettings({ halachaYomitScheduleType: e.target.value as any })}
-                      className={`w-full rounded-xl p-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-amber-600 ${
+                      className={`w-full rounded-lg p-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-amber-600 ${
                         isDark ? 'bg-stone-950 border border-stone-700 text-stone-100' : 'bg-white border border-stone-300 text-stone-900'
                       }`}
                     >
@@ -1051,7 +1051,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <select
                       value={settings.chofetzChaimScheduleType || 'world_three_times'}
                       onChange={e => onUpdateSettings({ chofetzChaimScheduleType: e.target.value as any })}
-                      className={`w-full rounded-xl p-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-amber-600 ${
+                      className={`w-full rounded-lg p-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-amber-600 ${
                         isDark ? 'bg-stone-950 border border-stone-700 text-stone-100' : 'bg-white border border-stone-300 text-stone-900'
                       }`}
                     >
@@ -1064,7 +1064,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {/* Custom Study Manage Button */}
-                <div className={`p-3 rounded-xl border flex items-center justify-between ${
+                <div className={`p-3 rounded-lg border flex items-center justify-between ${
                   isDark ? 'bg-stone-950/60 border-stone-800' : 'bg-white border-stone-200'
                 }`}>
                   <div>
@@ -1105,7 +1105,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       return (
                         <label
                           key={track.key}
-                          className={`flex items-center gap-2 p-2.5 rounded-xl border transition-colors cursor-pointer select-none ${
+                          className={`flex items-center gap-2 p-2.5 rounded-lg border transition-colors cursor-pointer select-none ${
                             isChecked
                               ? isDark
                                 ? 'bg-amber-950/60 border-amber-800 text-amber-200 font-medium'
@@ -1162,7 +1162,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   return (
                     <div
                       key={item.key}
-                      className={`flex items-center justify-between p-3 rounded-xl border ${
+                      className={`flex items-center justify-between p-3 rounded-lg border ${
                         isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
                       }`}
                     >
@@ -1193,7 +1193,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {activeTab === 'system' && (
             <div className="space-y-5">
               {/* Session Persistence & Auto Restore */}
-              <div className={`flex items-center justify-between p-3.5 rounded-2xl border ${
+              <div className={`flex items-center justify-between p-3.5 rounded-lg border ${
                 isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
               }`}>
                 <div className="flex flex-col">
@@ -1213,7 +1213,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Backup & Restore */}
-              <div className={`p-5 rounded-2xl border space-y-4 ${
+              <div className={`p-5 rounded-lg border space-y-4 ${
                 isDark ? 'bg-stone-900/60 border-stone-800' : 'bg-stone-50 border-stone-200'
               }`}>
                 <div className="flex flex-col gap-1">
@@ -1226,7 +1226,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {restoreMessage && (
-                  <div className="p-3 bg-emerald-950/80 border border-emerald-700 text-emerald-200 text-xs rounded-xl font-bold">
+                  <div className="p-3 bg-emerald-950/80 border border-emerald-700 text-emerald-200 text-xs rounded-lg font-bold">
                     {restoreMessage}
                   </div>
                 )}
@@ -1234,7 +1234,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     onClick={() => downloadBackupJson()}
-                    className="p-3 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+                    className="p-3 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
                   >
                     <Download className="w-4 h-4" />
                     <span>ייצוא גיבוי לקובץ JSON</span>
@@ -1242,7 +1242,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    className={`p-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 border transition-colors cursor-pointer ${
+                    className={`p-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 border transition-colors cursor-pointer ${
                       isDark
                         ? 'bg-stone-800 hover:bg-stone-700 border-stone-700 text-stone-200'
                         : 'bg-white hover:bg-stone-100 border-stone-300 text-stone-800'
@@ -1263,7 +1263,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Reset to defaults */}
-              <div className={`p-4 rounded-2xl border flex items-center justify-between ${
+              <div className={`p-4 rounded-lg border flex items-center justify-between ${
                 isDark ? 'bg-red-950/30 border-red-900/60' : 'bg-red-50/60 border-red-200'
               }`}>
                 <div>
@@ -1281,7 +1281,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onResetSettings();
                     }
                   }}
-                  className="px-4 py-2 bg-red-800 hover:bg-red-900 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-red-800 hover:bg-red-900 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>איפוס הגדרות</span>

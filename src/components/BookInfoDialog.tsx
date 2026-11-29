@@ -64,14 +64,14 @@ export default function BookInfoDialog({
     <div className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/45 p-3 sm:p-5" role="presentation"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="book-info-title" dir="rtl"
-        className="flex max-h-[85dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-outline-variant bg-surface text-on-surface shadow-2xl">
+        className="flex max-h-[85dvh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface shadow-2xl">
         <header className="flex shrink-0 items-start gap-3 border-b border-outline-variant px-4 py-3.5 sm:px-5">
-          <div className="mt-0.5 rounded-xl bg-primary-container p-2 text-on-primary-container"><BookOpen size={21} /></div>
+          <div className="mt-0.5 rounded-lg bg-primary-container p-2 text-on-primary-container"><BookOpen size={21} /></div>
           <div className="min-w-0 flex-1">
             <h2 id="book-info-title" className="text-base font-semibold">מידע על הספר</h2>
             <p className="mt-1 break-words text-sm text-on-variant">{merged.title}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="סגור מידע על הספר" className="rounded-full p-2 text-on-variant hover:bg-surface-3"><X size={19} /></button>
+          <button type="button" onClick={onClose} aria-label="סגור מידע על הספר" className="rounded-lg p-2 text-on-variant hover:bg-surface-3"><X size={19} /></button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
           {loading && <p className="mb-3 flex items-center gap-2 text-xs text-on-variant"><LoaderCircle size={14} className="animate-spin" />טוען פרטים נוספים מהשרת...</p>}
@@ -88,7 +88,7 @@ export default function BookInfoDialog({
           {loadError && <p className="mt-3 text-xs leading-5 text-on-variant">{loadError}</p>}
         </div>
         <footer className="flex shrink-0 justify-end border-t border-outline-variant px-4 py-3">
-          <button type="button" onClick={onClose} className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:opacity-90">סגור</button>
+          <button type="button" onClick={onClose} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:opacity-90">סגור</button>
         </footer>
       </section>
     </div>

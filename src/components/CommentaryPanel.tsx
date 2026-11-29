@@ -641,18 +641,18 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
     <div className="flex h-full min-h-0 flex-col bg-surface">
       <div className="flex items-center gap-1 border-b border-outline-variant px-2 py-1.5">
         <div className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{data?.dafLabel || heRef || 'מפרשים'}</div>
-        <button onClick={() => setMode('all')} className={`rounded-full p-1.5 ${expand === 'all' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`} title="פתח הכל">
+        <button onClick={() => setMode('all')} className={`rounded-lg p-1.5 ${expand === 'all' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`} title="פתח הכל">
           <ChevronsUpDown size={16} />
         </button>
-        <button onClick={() => setMode('partial')} className={`rounded-full p-1.5 ${expand === 'partial' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`} title="פתוח חלקי">
+        <button onClick={() => setMode('partial')} className={`rounded-lg p-1.5 ${expand === 'partial' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`} title="פתוח חלקי">
           <AlignJustify size={16} />
         </button>
-        <button onClick={() => setMode('none')} className={`rounded-full p-1.5 ${expand === 'none' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`} title="סגור הכל">
+        <button onClick={() => setMode('none')} className={`rounded-lg p-1.5 ${expand === 'none' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`} title="סגור הכל">
           <ChevronsDownUp size={16} />
         </button>
         <button
           onClick={() => setShowFilter((s) => !s)}
-          className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs ${showFilter || hidden.size ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
+          className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs ${showFilter || hidden.size ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
           title="סינון מפרשים (לכל הספר)"
         >
           <Filter size={14} /> {hidden.size ? hidden.size : ''}
@@ -669,7 +669,7 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
               if (e.target.value && expand === 'all') setExpand('partial');
             }}
             placeholder="חיפוש במפרשים המוצגים"
-            className="h-8 w-full rounded-full border border-outline-variant bg-surface-1 pr-8 pl-7 text-xs outline-none focus:border-primary"
+            className="h-8 w-full rounded-lg border border-outline-variant bg-surface-1 pr-8 pl-7 text-xs outline-none focus:border-primary"
           />
           {q && (
             <button onClick={() => setQ('')} className="absolute left-2 top-1/2 -translate-y-1/2 text-on-variant">
@@ -685,7 +685,7 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
             <button
               key={c}
               onClick={() => updateBookPreference({ category: c === 'הכל' ? '*' : c })}
-              className={`shrink-0 rounded-full border px-3 py-1 text-xs transition ${
+              className={`shrink-0 rounded-lg border px-3 py-1 text-xs transition ${
                 effCat === c ? 'border-transparent bg-sec-container text-on-sec-container' : 'border-outline-variant text-on-variant hover:bg-surface-3'
               }`}
             >
@@ -709,7 +709,7 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
               <button
                 key={s}
                 onClick={() => toggleSource(s)}
-                className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                className={`rounded-lg border px-2.5 py-0.5 text-xs ${
                   hidden.has(s) ? 'border-outline-variant text-on-variant line-through opacity-60' : 'border-transparent bg-sec-container text-on-sec-container'
                 }`}
               >
@@ -723,7 +723,7 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
 
       <div ref={panelContentRef} dir="rtl" className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         {/* personal notes */}
-        <section className="mb-3 rounded-xl border border-dashed border-outline-variant bg-surface-1 px-2.5 py-1.5">
+        <section className="mb-3 rounded-lg border border-dashed border-outline-variant bg-surface-1 px-2.5 py-1.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1 text-[11px] font-medium text-on-variant">
               <PenLine size={12} /> חידושי תורה
@@ -771,7 +771,7 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
                 aria-keyshortcuts="ContextMenu Shift+F10"
                 rows={4}
                 placeholder={`חידוש על ${heRef || bookTitle}…`}
-                className="w-full rounded-xl border border-outline-variant bg-surface p-2 text-[15px] outline-none focus:border-primary"
+                className="w-full rounded-lg border border-outline-variant bg-surface p-2 text-[15px] outline-none focus:border-primary"
                 style={{ fontFamily: fontStack(settings.commentaryFontFamily) }}
               />
               <div className="mt-1 flex justify-end gap-2">
@@ -795,11 +795,11 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
                   aria-haspopup="menu"
                   aria-expanded={contextMenu?.kind === 'personal-note-editor'}
                   title="אפשרויות עריכה"
-                  className="rounded-full p-1 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="rounded-lg p-1 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <MoreVertical size={13} />
                 </button>
-                <button onClick={() => { setNoteDraft(null); setEditingId(undefined); }} className="rounded-full px-3 py-1 text-xs text-on-variant hover:bg-surface-3">ביטול</button>
+                <button onClick={() => { setNoteDraft(null); setEditingId(undefined); }} className="rounded-lg px-3 py-1 text-xs text-on-variant hover:bg-surface-3">ביטול</button>
                 <button
                   onClick={() => {
                     if (!noteDraft.trim()) return;
@@ -808,7 +808,7 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
                     setEditingId(undefined);
                     toast('החידוש נשמר');
                   }}
-                  className="flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs text-on-primary"
+                  className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1 text-xs text-on-primary"
                 >
                   <Check size={13} /> שמור
                 </button>
@@ -847,12 +847,12 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
                   aria-haspopup="menu"
                   aria-expanded={contextMenu?.itemKey === `personal-note:${n.id}`}
                   title="העתק הערה"
-                  className="rounded-full p-0.5 hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="rounded-lg p-0.5 hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <MoreVertical size={11} />
                 </button>
-                <button onClick={() => { setNoteDraft(n.text); setEditingId(n.id); }} className="rounded-full p-0.5 hover:bg-surface-3" title="ערוך"><PenLine size={11} /></button>
-                <button onClick={() => deleteNote(n.id)} className="rounded-full p-0.5 hover:bg-surface-3 hover:text-error" title="מחק"><Trash2 size={11} /></button>
+                <button onClick={() => { setNoteDraft(n.text); setEditingId(n.id); }} className="rounded-lg p-0.5 hover:bg-surface-3" title="ערוך"><PenLine size={11} /></button>
+                <button onClick={() => deleteNote(n.id)} className="rounded-lg p-0.5 hover:bg-surface-3 hover:text-error" title="מחק"><Trash2 size={11} /></button>
               </div>
             </div>
           ))}
@@ -942,7 +942,7 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
                       aria-haspopup="menu"
                       aria-expanded={contextMenu?.itemKey === k}
                       title="אפשרויות מפרש"
-                      className="absolute left-0 top-0 rounded-full p-1 text-on-variant opacity-100 hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                      className="absolute left-0 top-0 rounded-lg p-1 text-on-variant opacity-100 hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                     >
                       <MoreVertical size={14} />
                     </button>
@@ -990,7 +990,7 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
           }}
           className={isCommentaryContextMenu
             ? 'rounded-lg bg-surface-2 py-2 text-on-surface shadow-md'
-            : 'rounded-xl border border-outline-variant bg-surface p-1.5 text-on-surface shadow-2xl'}
+            : 'rounded-lg border border-outline-variant bg-surface p-1.5 text-on-surface shadow-2xl'}
         >
           {contextMenu.kind !== 'commentary' && (
             <div className="px-3 py-2 text-xs font-semibold text-on-variant">

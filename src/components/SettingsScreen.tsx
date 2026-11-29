@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Paintbrush, BookText, Library, LayoutGrid, Keyboard, Settings as SettingsIcon,
-  Users, Search, X, Info, Moon, Sun, MonitorSmartphone, Palette, Copy, Type,
+  Users, Search, X, Info, Moon, Sun, SunMedium, MonitorSmartphone, Palette, Copy, Type,
   RotateCcw, DatabaseBackup, Calculator, CalendarDays, Bell, Wifi,
+  Clock, MapPin, Filter, BookOpenText, ScrollText, Languages, StickyNote,
 } from 'lucide-react';
 import { useApp } from '../store';
 import type { ReaderSettings } from '../types';
 import { OTZARIA_FONTS } from '../utils/fontHelper';
-import { isValidHex } from '../utils/theme';
+import { isValidHex, APP_SEED_COLORS, swatchOf, DEFAULT_SEED } from '../utils/theme';
 import ReaderPaneShortcutEditor from './ReaderPaneShortcutEditor';
 import {
   DEFAULT_READER_PANE_SHORTCUTS,
@@ -49,6 +50,7 @@ const SEARCH_INDEX: SearchEntry[] = [
   { title: 'מצב ערכת נושא', subtitle: 'מעבר בין מצב בהיר למצב כהה', tab: 'design', keywords: 'ערכת נושא בהיר אפל dark מערכת' },
   { title: 'צבע בסיס', subtitle: 'צבע ראשי של ערכת הנושא', tab: 'design', keywords: 'צבע ערכת נושא seed' },
   { title: 'צפיפות ממשק', subtitle: 'הצגת פריטים קומפקטית או מרווחת', tab: 'design', keywords: 'קומפקטי צפוף צפיפות' },
+  { title: 'בהירות', subtitle: 'התאמה מדויקת של בהירות הממשק', tab: 'design', keywords: 'בהירות בהיר כהה brightness' },
   { title: 'פורמט פתיחת תלמוד בבלי', subtitle: 'פתיחת מסכתות בטקסט או בדף PDF', tab: 'design', keywords: 'תלמוד שס צורת הדף pdf דף' },
   { title: 'גודל גופן הספר', subtitle: 'גודל גופן גוף הספר בקריאה', tab: 'text', keywords: 'גודל גופן טקסט כתב' },
   { title: 'מרווח בין שורות', subtitle: 'ריווח אנכי בין שורות הטקסט', tab: 'text', keywords: 'ריווח שורות מרווח' },
@@ -58,8 +60,23 @@ const SEARCH_INDEX: SearchEntry[] = [
   { title: 'תצוגת ספרייה', subtitle: 'רשת או רשימה', tab: 'library', keywords: 'תצוגה רשת רשימה ספרייה' },
   { title: 'תצוגה מקדימה', subtitle: 'הצגת תוכן עניינים בבחירת ספר', tab: 'library', keywords: 'תצוגה מקדימה עיון מקדים' },
   { title: 'כלים מובנים', subtitle: 'הצגה או הסתרה של כלים במסך הכלים', tab: 'tools', keywords: 'כלים הסתר הצג' },
-  { title: 'לוח וזמנים', subtitle: 'שיטת זמני היום ומיקום', tab: 'tools', keywords: 'זמנים לוח קברמן מיקום' },
-  { title: 'לימוד יומי', subtitle: 'סדרי ההלכה והחופץ חיים והתראות', tab: 'tools', keywords: 'לימוד יומי הלכה חופץ התראות' },
+  { title: 'סוג לוח שנה', subtitle: 'עברי, לועזי או משולב', tab: 'tools', keywords: 'לוח שנה עברי לועזי משולב calendar' },
+  { title: 'מעבר יום', subtitle: 'השעה בה מתחלף היום בלוח השנה', tab: 'tools', keywords: 'מעבר יום שקיעה צאת הכוכבים רבינו תם' },
+  { title: 'שעון 12 שעות', subtitle: 'הצגת הזמנים בפורמט AM/PM', tab: 'tools', keywords: 'שעון 12 אמ PM זמנים' },
+  { title: 'עיר נבחרת', subtitle: 'בחירת עיר לחישובי זמני היום והלוח', tab: 'tools', keywords: 'עיר מיקום זמנים ירושלים' },
+  { title: 'התראות', subtitle: 'מצב התראות על אירועים: צליל, שקט או כבוי', tab: 'tools', keywords: 'התראות צליל שקט כבוי בדיקה' },
+  { title: 'מספר תוצאות גימטריה', subtitle: 'כמות התוצאות המקסימלית להצגה', tab: 'tools', keywords: 'גימטריה תוצאות מקסימום' },
+  { title: 'סינון תוצאות כפולות', subtitle: 'הסרת תוצאות כפולות בגימטריה', tab: 'tools', keywords: 'גימטריה כפולים סינון' },
+  { title: 'חיפוש פסוק שלם בלבד', subtitle: 'חיפוש גימטריה רק בפסוקים שלמים', tab: 'tools', keywords: 'גימטריה פסוק שלם' },
+  { title: 'חיפוש בתורה בלבד', subtitle: 'חיפוש גימטריה רק בחמישה חומשי תורה', tab: 'tools', keywords: 'גימטריה תורה חומש' },
+  { title: 'גימטריה קטנה', subtitle: 'כל אות מחושבת לפי ספרה אחת', tab: 'tools', keywords: 'גימטריה קטנה מקטנת' },
+  { title: 'אותיות סופיות שונות', subtitle: 'מנצפ"ך בערכים שונים', tab: 'tools', keywords: 'סופיות מנצפך גימטריה' },
+  { title: 'עם הכולל', subtitle: 'הוספת מספר האותיות לסכום הגימטריה', tab: 'tools', keywords: 'גימטריה כולל' },
+  { title: 'וי״ו קטיעא', subtitle: 'בתיבת שלום; בגופני סת״ם, אשורית וכתר', tab: 'tools', keywords: 'תיקון קוראים ויו קטיעא מסורת' },
+  { title: 'פתיחה בהפעלה', subtitle: 'פרשת השבוע או המיקום האחרון', tab: 'tools', keywords: 'תיקון קוראים פתיחה פרשה' },
+  { title: 'נוסח הפטרה', subtitle: 'אשכנז או ספרדי', tab: 'tools', keywords: 'תיקון קוראים הפטרה נוסח' },
+  { title: 'מנהג לקריאות חגים ומועדים', subtitle: 'ארץ ישראל או חוץ לארץ', tab: 'tools', keywords: 'תיקון קוראים מנהג חגים ארץ ישראל' },
+  { title: 'הסתרת שם השם', subtitle: 'שם השם יוצג בכינוי בתיקון קוראים', tab: 'tools', keywords: 'תיקון קוראים שם השם הסתרה' },
   { title: 'קיצורי מקשים', subtitle: 'רשימת קיצורי המקלדת', tab: 'shortcuts', keywords: 'קיצורים מקלדת shortcuts' },
   { title: 'גרסת תוכנה', subtitle: 'הגרסה המותקנת ומספר הספרים', tab: 'system', keywords: 'גרסה ספרים מערכת' },
   { title: 'גימטריה', subtitle: 'שיטת חישוב וסופיות', tab: 'system', keywords: 'גימטריה סופיות חישוב' },
@@ -76,6 +93,7 @@ function TileIcon({ children }: { children: ReactNode }) {
   );
 }
 
+// מתג M3: מסילה 52×32, ידית 16→24, כמו SwitchTheme של Flutter
 function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button
@@ -83,12 +101,16 @@ function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? 'bg-primary' : 'bg-on-surface/25'}`}
+      className={`relative h-8 w-[52px] shrink-0 rounded-full border-2 transition-colors ${
+        checked ? 'border-primary bg-primary' : 'border-outline bg-surface-4'
+      }`}
       aria-label="מתג"
     >
       <span
-        className="absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-all"
-        style={checked ? { left: 22 } : { right: 2 }}
+        className={`absolute top-1/2 -translate-y-1/2 rounded-full transition-all ${
+          checked ? 'h-6 w-6 bg-on-primary' : 'h-4 w-4 bg-outline'
+        }`}
+        style={checked ? { left: 3 } : { left: 7 }}
       />
     </button>
   );
@@ -101,14 +123,16 @@ function SwitchTile({ icon, title, subtitle, value, onChange }: {
     <div className="flex items-center gap-3 px-4 py-3">
       {icon && <TileIcon>{icon}</TileIcon>}
       <div className="min-w-0 flex-1">
-        <div className="text-[14px] text-on-surface">{title}</div>
-        {subtitle && <div className="mt-0.5 text-xs leading-snug text-on-variant">{subtitle}</div>}
+        <div className="text-[16px] text-on-surface">{title}</div>
+        {subtitle && <div className="mt-0.5 text-[13px] leading-snug text-on-variant">{subtitle}</div>}
       </div>
       <Switch checked={value} onChange={onChange} />
     </div>
   );
 }
 
+// בורר מקטעים (AppSegmentedControl): מקטע נבחר = secondaryContainer,
+// לא נבחר = surface עם onSurfaceVariant, פינות 8, תווית labelLarge 14
 function SegmentedTile<T extends string | number | boolean>({ icon, title, options, value, onChange }: {
   icon?: ReactNode;
   title: string;
@@ -120,9 +144,9 @@ function SegmentedTile<T extends string | number | boolean>({ icon, title, optio
     <div className="px-4 py-3">
       <div className="mb-2 flex items-center gap-3">
         {icon && <TileIcon>{icon}</TileIcon>}
-        <div className="text-[14px] text-on-surface">{title}</div>
+        <div className="text-[16px] text-on-surface">{title}</div>
       </div>
-      <div className="flex flex-wrap gap-1.5 rounded-lg border border-outline-variant bg-surface-2 p-1.5">
+      <div className="flex flex-wrap items-stretch gap-1.5">
         {options.map((opt) => {
           const sel = opt.value === value;
           return (
@@ -130,12 +154,14 @@ function SegmentedTile<T extends string | number | boolean>({ icon, title, optio
               key={String(opt.value)}
               type="button"
               onClick={() => onChange(opt.value)}
-              className={`min-w-[88px] flex-1 rounded-md px-3 py-2 text-center transition-colors ${
-                sel ? 'bg-sec-container text-on-sec-container shadow-sm' : 'text-on-variant hover:bg-surface-3'
+              className={`min-w-[88px] flex-1 rounded-lg border px-3 py-2.5 text-center transition-colors ${
+                sel
+                  ? 'border-transparent bg-sec-container text-on-sec-container'
+                  : 'border-outline-variant bg-surface text-on-variant hover:bg-hover'
               }`}
               title={opt.subtitle}
             >
-              <span className={`block text-[13px] ${sel ? 'font-semibold' : ''}`}>{opt.label}</span>
+              <span className={`block text-sm ${sel ? 'font-medium' : ''}`}>{opt.label}</span>
               {opt.subtitle && <span className="mt-0.5 block text-[11px] leading-tight opacity-80">{opt.subtitle}</span>}
             </button>
           );
@@ -157,8 +183,8 @@ function DropdownTile<T extends string>({ icon, title, subtitle, value, options,
     <div className="flex items-center gap-3 px-4 py-3">
       {icon && <TileIcon>{icon}</TileIcon>}
       <div className="min-w-0 flex-1">
-        <div className="text-[14px] text-on-surface">{title}</div>
-        {subtitle && <div className="mt-0.5 text-xs leading-snug text-on-variant">{subtitle}</div>}
+        <div className="text-[16px] text-on-surface">{title}</div>
+        {subtitle && <div className="mt-0.5 text-[13px] leading-snug text-on-variant">{subtitle}</div>}
       </div>
       <select
         value={value}
@@ -176,13 +202,29 @@ function DropdownTile<T extends string>({ icon, title, subtitle, value, options,
 function SliderTile({ icon, label, value, min, max, step = 1, onChange }: {
   icon?: ReactNode; label: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void;
 }) {
+  const [exact, setExact] = useState<string | null>(null);
   return (
     <div className="flex items-center gap-3 px-4 py-3">
       {icon && <TileIcon>{icon}</TileIcon>}
       <div className="min-w-0 flex-1">
-        <div className="mb-1 flex items-center justify-between">
-          <span className="text-[14px] text-on-surface">{label}</span>
-          <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs tabular-nums text-on-variant">{step < 1 ? value.toFixed(1) : value}</span>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <span className="text-[16px] text-on-surface">{label}</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min={min}
+            max={max}
+            step={step}
+            value={exact ?? String(step < 1 ? value.toFixed(1) : value)}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              setExact(e.target.value);
+              if (Number.isFinite(v)) onChange(Math.min(max, Math.max(min, v)));
+            }}
+            onBlur={() => setExact(null)}
+            className="w-16 rounded-lg bg-surface-2 px-2 py-0.5 text-end text-xs tabular-nums text-on-variant outline-none focus:bg-surface-3"
+            aria-label={`${label} — הזנה מדויקת`}
+          />
         </div>
         <input
           type="range"
@@ -190,7 +232,7 @@ function SliderTile({ icon, label, value, min, max, step = 1, onChange }: {
           max={max}
           step={step}
           value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
+          onChange={(e) => { setExact(null); onChange(Number(e.target.value)); }}
           className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-on-surface/20 accent-[var(--c-primary)]"
         />
       </div>
@@ -205,8 +247,8 @@ function TextTile({ icon, title, subtitle, action }: {
     <div className="flex items-center gap-3 px-4 py-3">
       {icon && <TileIcon>{icon}</TileIcon>}
       <div className="min-w-0 flex-1">
-        <div className="text-[14px] text-on-surface">{title}</div>
-        {subtitle && <div className="mt-0.5 text-xs leading-snug text-on-variant">{subtitle}</div>}
+        <div className="text-[16px] text-on-surface">{title}</div>
+        {subtitle && <div className="mt-0.5 text-[13px] leading-snug text-on-variant">{subtitle}</div>}
       </div>
       {action}
     </div>
@@ -219,7 +261,7 @@ function ActionBtn({ onClick, children, primary }: { onClick: () => void; childr
       type="button"
       onClick={onClick}
       className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] transition-colors ${
-        primary ? 'bg-primary text-on-primary hover:opacity-90' : 'text-on-variant hover:bg-surface-3 hover:text-on-surface'
+        primary ? 'bg-primary text-on-primary hover:opacity-90' : 'text-on-variant hover:bg-hover hover:text-on-surface'
       }`}
     >
       {children}
@@ -227,31 +269,28 @@ function ActionBtn({ onClick, children, primary }: { onClick: () => void; childr
   );
 }
 
-// ── כרטיס (SettingsCard): כותרת מקטע + גוף ממסגרת ──
+// ── כרטיס (SettingsCard): כותרת מעל הכרטיס (AppSectionLabel, titleMedium
+// בצבע primary) ואז AppCard.section — פינות 8, מסגרת outlineVariant, בלי
+// מפרידים; רווח 1.5px בין שורות (AppCard.sectionSpacing) ──
 function SettingsCard({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-[18px] border border-outline-variant bg-surface-1">
+    <section>
       {title && (
-        <div className="px-4 pb-1 pt-4">
-          <h3 className="text-[13px] font-bold uppercase tracking-wide text-primary">{title}</h3>
+        <div className="pb-3 pe-4 ps-4 pt-6">
+          <h3 className="text-[16px] font-bold leading-tight text-primary">{title}</h3>
         </div>
       )}
-      <div className="divide-y divide-outline-variant/60">{children}</div>
+      <div className="overflow-hidden rounded-lg border border-outline-variant bg-card">
+        <div className="flex flex-col gap-[1.5px]">{children}</div>
+      </div>
     </section>
   );
 }
 
-const CARD_GAP = <div className="h-4" />;
+// בין מקטעים — sectionGap 24 (AppTokens.sectionGap)
+const CARD_GAP = <div className="h-6" />;
 
-// ── ערכי ברירת מחדל של צבעי בסיס (AppSeedColors) ──
-const SEED_PRESETS: { label: string; hex: string }[] = [
-  { label: 'חום', hex: '#7a5640' },
-  { label: 'אדום', hex: '#a03a2a' },
-  { label: 'ירוק', hex: '#3e6b4f' },
-  { label: 'כחול', hex: '#3c5a78' },
-  { label: 'סגול', hex: '#5d4a78' },
-  { label: 'כתום', hex: '#9a5b23' },
-];
+// ── צבעי הבסיס הרשמיים (AppSeedColors.options, כולל swatchOf) ──
 
 function ColorPickerTile({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
   return (
@@ -259,31 +298,35 @@ function ColorPickerTile({ value, onChange }: { value: string; onChange: (hex: s
       <div className="mb-2 flex items-center gap-3">
         <TileIcon><Palette size={20} /></TileIcon>
         <div className="min-w-0 flex-1">
-          <div className="text-[14px] text-on-surface">צבע בסיס</div>
-          <div className="mt-0.5 text-xs text-on-variant">צבע ראשי של ערכת הנושא</div>
+          <div className="text-[16px] text-on-surface">צבע בסיס</div>
+          <div className="mt-0.5 text-[13px] text-on-variant">צבע ראשי של ערכת הנושא</div>
         </div>
         <input
           type="color"
-          value={isValidHex(value) ? (value.startsWith('#') ? value : `#${value}`) : '#7a5640'}
+          value={isValidHex(value) ? (value.startsWith('#') ? value : `#${value}`) : DEFAULT_SEED}
           onChange={(e) => onChange(e.target.value)}
           className="h-9 w-14 cursor-pointer rounded-lg border border-outline-variant bg-surface p-0.5"
           aria-label="בחירת צבע בסיס"
         />
       </div>
       <div className="flex flex-wrap justify-end gap-1.5 ps-11">
-        {SEED_PRESETS.map((c) => (
-          <button
-            key={c.hex}
-            type="button"
-            title={c.label}
-            aria-label={`צבע בסיס ${c.label}`}
-            onClick={() => onChange(c.hex)}
-            className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-105 ${
-              value.toLowerCase() === c.hex.toLowerCase() ? 'border-primary' : 'border-transparent'
-            }`}
-            style={{ backgroundColor: c.hex }}
-          />
-        ))}
+        {APP_SEED_COLORS.map((c) => {
+          const swatch = swatchOf(c.hex);
+          const sel = value.toUpperCase() === c.hex.toUpperCase();
+          return (
+            <button
+              key={c.hex}
+              type="button"
+              title={c.name}
+              aria-label={`צבע בסיס ${c.name}`}
+              onClick={() => onChange(c.hex)}
+              className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-105 ${
+                sel ? 'border-primary' : 'border-transparent'
+              }`}
+              style={{ backgroundColor: swatch }}
+            />
+          );
+        })}
       </div>
     </div>
   );
@@ -321,7 +364,7 @@ function FontDropdown({ label, value, bold, onBoldChange, options, onChange }: {
             title={bold ? 'ביטול הדגשה' : 'הדגשה'}
             aria-pressed={Boolean(bold)}
             className={`h-9 w-9 shrink-0 rounded-lg border text-[15px] font-bold transition-colors ${
-              bold ? 'border-primary bg-sec-container text-on-sec-container' : 'border-outline-variant bg-surface text-on-variant hover:bg-surface-3'
+              bold ? 'border-primary bg-sec-container text-on-sec-container' : 'border-outline-variant bg-surface text-on-variant hover:bg-hover'
             }`}
           >
             ד
@@ -371,7 +414,17 @@ function DesignTab({ s, set }: { s: ReaderSettings; set: <K extends keyof Reader
             }
           }}
         />
-        <ColorPickerTile value={String(s.seedColor || '#7a5640')} onChange={(hex) => set('seedColor', hex)} />
+        <ColorPickerTile value={String(s.seedColor || DEFAULT_SEED)} onChange={(hex) => set('seedColor', hex)} />
+        {/* בהירות הממשק — הזזה מדויקת של בהירות המשטחים (פיצ'ר מקומי מקורי;
+            0 = מדויק לחלוטין לפלטה של המקור) */}
+        <SliderTile
+          icon={<SunMedium size={20} />}
+          label="בהירות"
+          value={Number(s.uiBrightness ?? 0)}
+          min={0}
+          max={100}
+          onChange={(v) => set('uiBrightness', v as unknown as never)}
+        />
       </SettingsCard>
       {CARD_GAP}
       <SettingsCard title="תצוגה">
@@ -615,25 +668,63 @@ function LibraryTab({ s, set, reloadLibrary, serverUrl, bookCount }: {
 }
 
 const BUILTIN_TOOLS = [
-  { id: 'daily', label: 'לימוד יומי' },
-  { id: 'calendar', label: 'לוח וזמנים' },
-  { id: 'shamor', label: 'שמור וזכור' },
-  { id: 'measurements', label: 'מדות ושיעורים' },
-  { id: 'daf', label: 'צורת הדף' },
-  { id: 'bookmarks', label: 'סימניות' },
-  { id: 'history', label: 'היסטוריה' },
-  { id: 'notes', label: 'חידושי תורה' },
-  { id: 'gematria', label: 'מחשבון גימטריה' },
-  { id: 'backup', label: 'גיבוי ושחזור' },
-  { id: 'status', label: 'סטטוס שרת' },
-  { id: 'feedback', label: 'שליחת משוב' },
+  { id: 'builtin.calendar', label: 'לוח שנה' },
+  { id: 'builtin.shamor_zachor', label: 'שמור וזכור' },
+  { id: 'builtin.notes', label: 'הערות אישיות' },
+  { id: 'builtin.measurements', label: 'מדות ושיעורים' },
+  { id: 'builtin.tikkun_korim', label: 'תיקון קוראים' },
+  { id: 'builtin.gematria', label: 'גימטריה' },
+  { id: 'builtin.aramaic_dictionary', label: 'מילון ארמי-עברי' },
+  { id: 'builtin.acronyms_dictionary', label: 'ראשי תיבות' },
+  { id: 'builtin.biographies', label: 'ביוגרפיות' },
+];
+
+const CALENDAR_CITIES: { value: string; label: string }[] = [
+  { value: 'jerusalem', label: 'ירושלים' },
+  { value: 'telaviv', label: 'תל אביב' },
+  { value: 'haifa', label: 'חיפה' },
+  { value: 'beersheva', label: 'באר שבע' },
+  { value: 'bneibrak', label: 'בני ברק' },
+  { value: 'tsfat', label: 'צפת' },
+  { value: 'newyork', label: 'ניו יורק' },
+  { value: 'london', label: 'לונדון' },
+  { value: 'losangeles', label: 'לוס אנג׳לס' },
+  { value: 'paris', label: 'פריז' },
+];
+
+const VAV_KETIA_OPTIONS: { value: string; label: string }[] = [
+  { value: 'auto', label: 'לפי המסורת' },
+  { value: 'regular', label: 'רגילה — ללא שינוי' },
+  { value: 'small', label: 'זעירא — כל האות קטנה' },
+  { value: 'yod', label: 'כעין יו״ד' },
+  { value: 'short', label: 'ראש רגיל ורגל מקוצרת' },
+  { value: 'split', label: 'הפסק ישר באמצע' },
+  { value: 'splitDiagonal', label: 'הפסק אלכסוני' },
+  { value: 'splitHigh', label: 'הפסק גבוה' },
+  { value: 'shortTail', label: 'רגל מקוצרת וזנב' },
+  { value: 'smallTail', label: 'זעירא עם זנב' },
+  { value: 'bridge', label: 'גשר' },
+  { value: 'bridgeDiagonal', label: 'גשר אלכסוני' },
+  { value: 'insetDiagonal', label: 'אלכסון פנימי' },
 ];
 
 function ToolsTab({ s, set }: { s: ReaderSettings; set: <K extends keyof ReaderSettings>(k: K, v: ReaderSettings[K]) => void }) {
+  const { toast } = useApp();
   const hidden = Array.isArray(s.hiddenBuiltInToolIds) ? s.hiddenBuiltInToolIds as string[] : [];
   const toggle = (id: string, show: boolean) => {
     const next = show ? hidden.filter((h) => h !== id) : [...hidden, id];
     set('hiddenBuiltInToolIds', next as unknown as never);
+  };
+  const sendTestNotification = async () => {
+    try {
+      if (!('Notification' in window)) { toast('התראות אינן נתמכות בדפדפן זה'); return; }
+      const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (perm !== 'granted') { toast('נדרש אישור התראות בדפדפן'); return; }
+      new Notification('אוצריא', { body: 'זוהי התראת בדיקה מלוח השנה' });
+      toast('התראת בדיקה נשלחה');
+    } catch {
+      toast('שליחת התראת הבדיקה נכשלה');
+    }
   };
   return (
     <>
@@ -649,48 +740,171 @@ function ToolsTab({ s, set }: { s: ReaderSettings; set: <K extends keyof ReaderS
         ))}
       </SettingsCard>
       {CARD_GAP}
-      <SettingsCard title="לוח וזמנים">
-        <DropdownTile
-          icon={<CalendarDays size={20} />}
-          title="שיטת זמני היום"
-          subtitle="חישוב זמני היום לפי דעה אחת או שתיים"
-          value={String(s.zmanimMethod || 'gra')}
+      <SettingsCard title="לוח שנה">
+        <SegmentedTile
+          title="סוג לוח שנה"
           options={[
-            { value: 'gra', label: 'הגר״א' },
-            { value: 'mga', label: 'מגן אברהם' },
-            { value: 'baal_hatanya', label: 'בעל התניא' },
+            { value: 'hebrew', label: 'עברי', subtitle: 'יוצג לוח השנה העברי בלבד' },
+            { value: 'combined', label: 'משולב', subtitle: 'יוצגו תאריכים מהלוח העברי והלועזי יחד' },
+            { value: 'gregorian', label: 'לועזי', subtitle: 'יוצג לוח השנה הלועזי בלבד' },
           ]}
-          onChange={(v) => set('zmanimMethod', v as ReaderSettings['zmanimMethod'])}
+          value={String(s.calendarType || 'hebrew')}
+          onChange={(v) => set('calendarType', v as ReaderSettings['calendarType'])}
+        />
+        <DropdownTile
+          icon={<Clock size={20} />}
+          title="מעבר יום"
+          subtitle="בחירת השעה בה מתחלף היום בלוח השנה"
+          value={String(s.calendarDayTransition || 'sunset')}
+          options={[
+            { value: 'sunset', label: 'שקיעה' },
+            { value: 'tzais', label: 'צאה"כ' },
+            { value: 'rabbeinuTam', label: 'רבינו תם' },
+            { value: 'midnight', label: '12 בלילה' },
+          ]}
+          onChange={(v) => set('calendarDayTransition', v as ReaderSettings['calendarDayTransition'])}
+        />
+        <SwitchTile
+          icon={<Clock size={20} />}
+          title="שעון 12 שעות"
+          subtitle="הצגת הזמנים בפורמט AM/PM"
+          value={Boolean(s.calendarTwelveHour)}
+          onChange={(v) => set('calendarTwelveHour', v)}
+        />
+        <DropdownTile
+          icon={<MapPin size={20} />}
+          title="עיר נבחרת"
+          subtitle="בחירת עיר לחישובי זמני היום והלוח"
+          value={String(s.calendarLocation || 'jerusalem')}
+          options={CALENDAR_CITIES}
+          onChange={(v) => set('calendarLocation', v as ReaderSettings['calendarLocation'])}
         />
       </SettingsCard>
       {CARD_GAP}
-      <SettingsCard title="לימוד יומי">
-        <DropdownTile
-          title="סדר ההלכה יומית"
-          value={String(s.halachaYomitScheduleType || 'dirshu_mishna_berura')}
+      <SettingsCard title="אירועים ותזכורות">
+        <SegmentedTile
+          title="התראות"
           options={[
-            { value: 'dirshu_mishna_berura', label: 'דרשו משנה ברורה' },
-            { value: 'shulchan_aruch', label: 'שולחן ערוך' },
-            { value: 'kitzur_shulchan_aruch', label: 'קיצור שולחן ערוך' },
-            { value: 'rambam_halacha', label: 'רמב״ם הלכות' },
+            { value: 'sound', label: 'צליל', subtitle: 'הצג התראות על המסך והשמע את צליל המערכת' },
+            { value: 'silent', label: 'שקט', subtitle: 'הצג התראות על המסך ללא השמעת צליל' },
+            { value: 'off', label: 'כבוי', subtitle: 'אל תציג התראות עבור אירועים בלוח השנה' },
           ]}
-          onChange={(v) => set('halachaYomitScheduleType', v as ReaderSettings['halachaYomitScheduleType'])}
+          value={String(s.calendarNotificationMode || 'sound')}
+          onChange={(v) => set('calendarNotificationMode', v as ReaderSettings['calendarNotificationMode'])}
         />
+        <TextTile
+          icon={<Bell size={20} />}
+          title="בדיקת התראות"
+          subtitle="שליחת התראת ניסיון כדי לוודא שהתראות המערכת פועלות"
+          action={<ActionBtn onClick={() => { void sendTestNotification(); }}>שלח התראת בדיקה</ActionBtn>}
+        />
+      </SettingsCard>
+      {CARD_GAP}
+      <SettingsCard title="חיפוש גימטריה">
         <DropdownTile
-          title="סדר חופץ חיים"
-          value={String(s.chofetzChaimScheduleType || 'world_three_times')}
+          icon={<Calculator size={20} />}
+          title="מספר תוצאות"
+          subtitle="כמות התוצאות המקסימלית להצגה"
+          value={String(s.gematriaMaxResults ?? 100)}
           options={[
-            { value: 'world_three_times', label: 'תיקון עולם — שלוש פעמים בשנה' },
-            { value: 'world_biannual', label: 'תיקון עולם — פעמיים בשנה' },
+            { value: '50', label: '50' },
+            { value: '100', label: '100' },
+            { value: '200', label: '200' },
+            { value: '500', label: '500' },
+            { value: '1000', label: '1000' },
           ]}
-          onChange={(v) => set('chofetzChaimScheduleType', v as ReaderSettings['chofetzChaimScheduleType'])}
+          onChange={(v) => set('gematriaMaxResults', Number(v) as unknown as never)}
         />
         <SwitchTile
-          icon={<Bell size={20} />}
-          title="התראות לימוד יומי"
-          subtitle={s.dailyNotificationsEnabled ? 'תוצג התראה יומית על הלימוד' : 'ללא התראות יומיות'}
-          value={Boolean(s.dailyNotificationsEnabled)}
-          onChange={(v) => set('dailyNotificationsEnabled', v)}
+          icon={<Filter size={20} />}
+          title="סינון תוצאות כפולות"
+          subtitle={s.gematriaFilterDuplicates ? 'תוצאות זהות יוצגו פעם אחת בלבד' : 'כל התוצאות יוצגו'}
+          value={Boolean(s.gematriaFilterDuplicates)}
+          onChange={(v) => set('gematriaFilterDuplicates', v)}
+        />
+        <SwitchTile
+          title="חיפוש פסוק שלם בלבד"
+          subtitle={s.gematriaWholeVerseOnly ? 'חיפוש רק בפסוקים שלמים' : 'חיפוש גם בחלקי פסוקים'}
+          value={Boolean(s.gematriaWholeVerseOnly)}
+          onChange={(v) => set('gematriaWholeVerseOnly', v)}
+        />
+        <SwitchTile
+          title="חיפוש בתורה בלבד"
+          subtitle={s.gematriaTorahOnly ? 'חיפוש רק בחמישה חומשי תורה' : 'חיפוש בכל הספרים'}
+          value={Boolean(s.gematriaTorahOnly)}
+          onChange={(v) => set('gematriaTorahOnly', v)}
+        />
+      </SettingsCard>
+      {CARD_GAP}
+      <SettingsCard title="שיטת חישוב גימטריה">
+        <SwitchTile
+          title="גימטריה קטנה"
+          subtitle="כל אות מחושבת לפי ספרה אחת"
+          value={Boolean(s.gematriaUseSmall)}
+          onChange={(v) => {
+            set('gematriaUseSmall', v);
+            if (v) set('gematriaIncludeSofiyot', false);
+          }}
+        />
+        <SwitchTile
+          title="אותיות סופיות שונות"
+          subtitle={'מנצפ"ך בערכים שונים'}
+          value={Boolean(s.gematriaIncludeSofiyot)}
+          onChange={(v) => {
+            set('gematriaIncludeSofiyot', v);
+            if (v) set('gematriaUseSmall', false);
+          }}
+        />
+        <SwitchTile
+          title="עם הכולל"
+          subtitle="הוספת מספר האותיות לסכום"
+          value={Boolean(s.gematriaUseKolel)}
+          onChange={(v) => set('gematriaUseKolel', v)}
+        />
+      </SettingsCard>
+      {CARD_GAP}
+      <SettingsCard title="תיקון קוראים">
+        <DropdownTile
+          title="וי״ו קטיעא"
+          subtitle="בתיבת שלום; בגופני סת״ם, אשורית וכתר"
+          value={String(s.tikkunVavKetia || 'auto')}
+          options={VAV_KETIA_OPTIONS}
+          onChange={(v) => set('tikkunVavKetia', v)}
+        />
+        <SegmentedTile
+          icon={<BookOpenText size={20} />}
+          title="פתיחה בהפעלה"
+          options={[
+            { value: 'parasha', label: 'פרשת השבוע' },
+            { value: 'lastPosition', label: 'מיקום אחרון' },
+          ]}
+          value={String(s.tikkunStartupMode || 'parasha')}
+          onChange={(v) => set('tikkunStartupMode', v as ReaderSettings['tikkunStartupMode'])}
+        />
+        <SegmentedTile
+          icon={<ScrollText size={20} />}
+          title="נוסח הפטרה"
+          options={[
+            { value: 'ashkenaz', label: 'אשכנז' },
+            { value: 'sephard', label: 'ספרדי' },
+          ]}
+          value={String(s.tikkunNusach || 'ashkenaz')}
+          onChange={(v) => set('tikkunNusach', v as ReaderSettings['tikkunNusach'])}
+        />
+        <SegmentedTile
+          title="מנהג לקריאות חגים ומועדים"
+          options={[
+            { value: 'israel', label: 'ארץ ישראל' },
+            { value: 'diaspora', label: 'חוץ לארץ' },
+          ]}
+          value={String(s.tikkunNusachLand || 'israel')}
+          onChange={(v) => set('tikkunNusachLand', v as ReaderSettings['tikkunNusachLand'])}
+        />
+        <SwitchTile
+          title="הסתרת שם השם"
+          subtitle={s.tikkunHideDivineName ? 'י-ה-ו-ה יוצג כ-י-ק-ו-ק' : 'שם השם יוצג ככתבו'}
+          value={Boolean(s.tikkunHideDivineName)}
+          onChange={(v) => set('tikkunHideDivineName', v)}
         />
       </SettingsCard>
     </>
@@ -861,7 +1075,7 @@ function AboutTab({ version, bookCount }: { version: string; bookCount: number |
       <SettingsCard title="אודות">
         <div className="px-4 py-4">
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-3xl font-black text-on-primary">מ</div>
+            <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-primary text-3xl font-black text-on-primary">מ</div>
             <div>
               <div className="text-xl font-bold text-on-surface">מיים חיים</div>
               <div className="text-sm text-on-variant">מאגר ספרים תורני מקוון – מבוסס על אוצריא</div>
@@ -939,7 +1153,7 @@ export default function SettingsScreen() {
       type="button"
       onClick={() => { setSelected(selected); setSearchQuery(''); }}
       className={`flex w-full items-center gap-2.5 rounded-lg px-[14px] py-2.5 text-start text-[14px] transition-colors ${
-        false ? 'bg-sec-container font-bold text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
+        false ? 'bg-sec-container font-bold text-on-sec-container' : 'text-on-variant hover:bg-hover'
       }`}
     />
   );
@@ -950,17 +1164,17 @@ export default function SettingsScreen() {
     if (!mobileMenuOpen) {
       return (
         <div className="flex h-full min-h-0 flex-col bg-panel">
-          <div className="flex shrink-0 items-center gap-2 bg-surface px-4 py-3">
-            <button type="button" onClick={() => setMobileMenuOpen(true)} className="rounded-lg p-2 text-on-variant hover:bg-surface-3" aria-label="חזור">
+          <div className="flex shrink-0 items-center gap-2 bg-panel px-4 py-3">
+            <button type="button" onClick={() => setMobileMenuOpen(true)} className="rounded-lg p-2 text-on-variant hover:bg-hover" aria-label="חזור">
               <X size={20} className="rotate-180" />
             </button>
             <h1 className="text-[18px] font-bold text-on-surface">{activeLabel}</h1>
           </div>
           <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto p-3">
-            <div className="mx-auto flex flex-col gap-4" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
+            <div className="mx-auto flex flex-col gap-6" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
               {searchQuery.trim() ? (
                 searchResults.length ? searchResults.map((r) => (
-                  <button key={r.title} type="button" onClick={() => { setSelected(r.tab); setSearchQuery(''); }} className="rounded-lg px-3 py-2 text-start hover:bg-surface-3">
+                  <button key={r.title} type="button" onClick={() => { setSelected(r.tab); setSearchQuery(''); }} className="rounded-lg px-3 py-2 text-start hover:bg-hover">
                     <div className="text-[14px] text-on-surface">{r.title}</div>
                     <div className="text-xs text-on-variant">{r.subtitle}</div>
                   </button>
@@ -978,7 +1192,7 @@ export default function SettingsScreen() {
           {MOBILE_GROUPS.map((group) => (
             <div key={group.label} className="mb-5">
               <div className="mb-1.5 text-[13px] font-bold text-on-variant">{group.label}</div>
-              <div className="overflow-hidden rounded-[18px] border border-outline-variant bg-surface-1">
+              <div className="overflow-hidden rounded-lg border border-outline-variant bg-card">
                 {group.keys.map((key) => {
                   const tab = TABS.find((t) => t.key === key)!;
                   return (
@@ -986,7 +1200,7 @@ export default function SettingsScreen() {
                       key={key}
                       type="button"
                       onClick={() => { setSelected(key); setMobileMenuOpen(false); setSearchQuery(''); }}
-                      className="flex w-full items-center gap-3 border-b border-outline-variant/60 px-4 py-3 text-start text-[14px] text-on-surface last:border-b-0 hover:bg-surface-3"
+                      className="flex w-full items-center gap-3 px-4 py-3 text-start text-[14px] text-on-surface last:border-b-0 hover:bg-hover"
                     >
                       <span className="text-on-variant">{tab.icon}</span>
                       <span className="flex-1">{tab.label}</span>
@@ -1003,7 +1217,7 @@ export default function SettingsScreen() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="חיפוש בהגדרות"
-                className="h-11 w-full rounded-full border border-outline-variant bg-surface ps-10 pe-4 text-sm outline-none focus:border-primary"
+                className="h-11 w-full rounded-lg border border-outline-variant bg-surface ps-10 pe-4 text-sm outline-none focus:border-primary"
               />
             </div>
           </div>
@@ -1015,13 +1229,13 @@ export default function SettingsScreen() {
   // ── דסקטופ ──
   return (
     <div className="flex h-full min-h-0" dir="rtl">
-      {/* Sidebar */}
+      {/* Sidebar — 210, ריפוד 10/28, כותרת headlineSmall bold, SidebarNavItem */}
       <aside
         className="flex w-[210px] shrink-0 flex-col overflow-y-auto bg-panel"
         style={{ padding: '28px 10px' }}
       >
-        <h1 className="mb-5 px-3 text-2xl font-bold leading-tight text-on-surface">הגדרות</h1>
-        <div className="flex flex-col gap-1">
+        <h1 className="mb-5 px-3 text-[22px] font-bold leading-tight text-on-surface">הגדרות</h1>
+        <div className="flex flex-col gap-0.5">
           {TABS.map((tab) => {
             const sel = !searchQuery.trim() && selected === tab.key;
             return (
@@ -1031,7 +1245,9 @@ export default function SettingsScreen() {
                 onClick={() => { setSelected(tab.key); setSearchQuery(''); }}
                 aria-current={sel ? 'page' : undefined}
                 className={`flex items-center gap-2.5 rounded-lg px-[14px] py-2.5 text-start text-[14px] transition-colors ${
-                  sel ? 'bg-sec-container font-bold text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
+                  sel
+                    ? 'bg-sec-container font-bold text-on-sec-container'
+                    : 'text-on-variant hover:bg-hover'
                 }`}
               >
                 <span className={sel ? 'text-on-sec-container' : 'text-on-variant'}>{tab.icon}</span>
@@ -1042,27 +1258,27 @@ export default function SettingsScreen() {
         </div>
       </aside>
 
-      {/* אזור תוכן */}
+      {/* אזור תוכן — כותרת headlineMedium bold + שדה חיפוש 260, תוכן עד 860 */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-panel">
-        <div className="flex shrink-0 items-center gap-3 border-b border-outline-variant/60 px-5 py-3">
-          <h2 className="text-[18px] font-bold text-on-surface">{activeLabel}</h2>
+        <div className="mx-auto flex w-full shrink-0 items-center gap-3 px-4 pb-1 pt-7" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
+          <h2 className="flex-1 text-[28px] font-bold leading-tight text-on-surface">{activeLabel}</h2>
           <div className="relative ms-auto w-full max-w-[260px]">
-            <Search size={15} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-on-variant" />
+            <Search size={15} className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-on-variant" />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="חיפוש בהגדרות"
-              className="h-9 w-full rounded-full border border-outline-variant bg-surface ps-9 pe-8 text-[13px] outline-none focus:border-primary"
+              className="h-9 w-full rounded-lg border-none bg-[var(--c-hover)] ps-9 pe-8 text-[13px] text-on-surface outline-none placeholder:text-on-variant focus:bg-primary/10"
             />
             {searchQuery && (
-              <button type="button" onClick={() => setSearchQuery('')} aria-label="נקה" className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-on-variant hover:bg-surface-3">
+              <button type="button" onClick={() => setSearchQuery('')} aria-label="נקה" className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-on-variant hover:bg-hover">
                 <X size={14} />
               </button>
             )}
           </div>
         </div>
-        <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto p-4">
-          <div className="mx-auto flex flex-col gap-4" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
+        <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto flex flex-col gap-6 px-4 pb-6" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
             {searchQuery.trim() ? (
               searchResults.length ? (
                 <SettingsCard title="תוצאות חיפוש">
@@ -1071,7 +1287,7 @@ export default function SettingsScreen() {
                       key={r.title + r.tab}
                       type="button"
                       onClick={() => { setSelected(r.tab); setSearchQuery(''); }}
-                      className="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-surface-3"
+                      className="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-hover"
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block text-[14px] text-on-surface">{r.title}</span>

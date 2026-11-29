@@ -30,7 +30,7 @@ export function Modal({
         {title && (
           <div className="flex items-center justify-between px-6 pt-5 pb-2">
             <h2 className="text-xl font-medium">{title}</h2>
-            <button onClick={onClose} className="rounded-full p-1.5 text-on-variant hover:bg-surface-3" aria-label="סגור">
+            <button onClick={onClose} className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3" aria-label="סגור">
               <X size={20} />
             </button>
           </div>
@@ -122,13 +122,16 @@ export function Btn({
       onClick={onClick}
       title={title}
       aria-label={ariaLabel}
-      className={`inline-flex items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-medium transition disabled:opacity-40 ${styles} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2 text-sm font-medium transition disabled:opacity-40 ${styles} ${className}`}
     >
       {children}
     </button>
   );
 }
 
+// כפתור אייקון (BarButton.icon): מינימום 40×40, פינות 8, אייקון 20,
+// לא נבחר = onSurfaceVariant + ריחוף 8% onSurface, נבחר = מילוי 12% onSurface
+// עם onSecondaryContainer (AppSurfaces.barButtonSelected)
 export function IconBtn({
   children,
   onClick,
@@ -147,8 +150,8 @@ export function IconBtn({
       onClick={onClick}
       title={title}
       aria-label={title}
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition ${
-        active ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition ${
+        active ? 'bg-bar-selected text-on-sec-container' : 'text-on-variant hover:bg-hover'
       } ${className}`}
     >
       {children}

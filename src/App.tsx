@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { AppProvider, useApp } from './store';
 import NavRail from './components/NavRail';
 import LibraryBrowser from './components/LibraryBrowser';
@@ -7,6 +7,7 @@ import MoreScreen from './components/MoreScreen';
 import SettingsScreen from './components/SettingsScreen';
 import FindScreen from './components/FindScreen';
 import AdminStats from './components/AdminStats';
+import ToolsLauncher from './components/ToolsLauncher';
 import { AboutDialog } from './components/Dialogs';
 import AppTitleBar from './components/AppTitleBar';
 import { Bookmarks, HistoryView } from './components/MoreScreen';
@@ -20,7 +21,7 @@ import StartupScreen from './components/StartupScreen';
 import { shouldShowStartupScreen } from './utils/startupScreen';
 
 function Shell() {
-  const { screen, dialog, toastMsg, setScreen, setDialog, library, libraryLoading, tabs, activeTabId } = useApp();
+  const { screen, dialog, toastMsg, setScreen, setDialog, toolsLauncherOpen, library, libraryLoading, tabs, activeTabId } = useApp();
   const [initialReaderTabId] = useState<string | null>(() => {
     if (screen !== 'reading') return null;
     return tabs.find((tab) => tab.id === activeTabId)?.id ?? tabs[0]?.id ?? null;
@@ -67,6 +68,48 @@ function Shell() {
 
   // keep screens mounted so state (scroll positions, search text) is preserved
   const show = (s: string) => (screen === s ? 'h-full' : 'hidden');
+  // ── מעברי מסך (PageView slide) — AppMotion: animPanelSlide 300ms easeInOut ──
+  // במנוחה המסך הפעיל סטטי והשאר display:none; בזמן מעבר בלבד שני המסכים
+  // מותקנים אבסולוטיים ומחליקים (בכיוון RTL: אינדקס גבוה נכנס משמאל).
+  const SCREEN_ORDER: Record<string, number> = { library: 0, find: 1, reading: 2, more: 3, settings: 4 };
+  const currentIdx = SCREEN_ORDER[screen] ?? 0;
+  const [slide, setSlide] = useState<{ from: string; fromIdx: number } | null>(null);
+  const prevScreenRef = useRef(screen);
+  useEffect(() => {
+    if (prevScreenRef.current !== screen) {
+      const from = prevScreenRef.current;
+      prevScreenRef.current = screen;
+      setSlide({ from, fromIdx: SCREEN_ORDER[from] ?? 0 });
+      const t = window.setTimeout(() => setSlide(null), 320);
+      return () => window.clearTimeout(t);
+    }
+  }, [screen]);
+  const screenSlide = (s: string): { style?: CSSProperties; className: string } => {
+    const idx = SCREEN_ORDER[s];
+    if (idx === undefined) return { className: show(s) };
+    if (!slide) return { className: screen === s ? 'h-full' : 'hidden' };
+    if (s === screen) {
+      return {
+        className: 'absolute inset-0',
+        style: { transform: idx > slide.fromIdx ? 'translateX(-100%)' : 'translateX(100%)', transition: 'none' },
+      };
+    }
+    if (s === slide.from) {
+      return {
+        className: 'absolute inset-0 z-10',
+        style: {
+          transform: slide.fromIdx > idx ? 'translateX(-100%)' : 'translateX(100%)',
+          transition: 'transform 300ms ease',
+        },
+      };
+    }
+    return { className: 'hidden' };
+  };
+  const slLibrary = screenSlide('library');
+  const slReading = screenSlide('reading');
+  const slFind = screenSlide('find');
+  const slMore = screenSlide('more');
+  const slSettings = screenSlide('settings');
   return (
     <div className="flex h-full flex-col bg-surface text-on-surface">
       <DailyNotifications />
@@ -74,16 +117,23 @@ function Shell() {
       <div className={`flex min-h-0 flex-1 ${usesSideNavigation ? 'flex-row' : 'flex-col-reverse'}`}>
       {screen !== 'admin' && <NavRail />}
       <main className="relative min-h-0 min-w-0 flex-1">
-        <div className={show('library')}>
+        <div style={slLibrary.style} className={slLibrary.className}>
           <LibraryBrowser />
         </div>
-        <div className={show('reading')}>
+        <div style={slReading.style} className={slReading.className}>
           <ReadingScreen onInitialContentReady={onInitialContentReady} />
         </div>
-        <div className={show('find')}>{screen === 'find' && <FindScreen />}</div>
-        <div className={show('more')}>{screen === 'more' && <MoreScreen />}</div>
-        <div className={show('settings')}>{screen === 'settings' && <SettingsScreen />}</div>
+        <div style={slFind.style} className={slFind.className}>
+          <FindScreen />
+        </div>
+        <div style={slMore.style} className={slMore.className}>
+          <MoreScreen />
+        </div>
+        <div style={slSettings.style} className={slSettings.className}>
+          <SettingsScreen />
+        </div>
         <div className={show('admin')}>{screen === 'admin' && <AdminStats />}</div>
+        {toolsLauncherOpen && <ToolsLauncher />}
       </main>
       </div>
       {dialog === 'about' && <AboutDialog />}
@@ -99,7 +149,7 @@ function Shell() {
       )}
       {dialog === 'workspace' && <WorkspaceManager onClose={() => setDialog(null)} />}
       {toastMsg && (
-        <div className="fade-in fixed bottom-20 right-1/2 z-[60] translate-x-1/2 rounded-xl bg-on-surface px-5 py-3 text-sm text-surface shadow-lg md:bottom-6">
+        <div className="fade-in fixed bottom-20 right-1/2 z-[60] translate-x-1/2 rounded-lg bg-on-surface px-5 py-3 text-sm text-surface shadow-lg md:bottom-6">
           {toastMsg}
         </div>
       )}
@@ -116,7 +166,7 @@ function Shell() {
       <button
         type="button"
         onClick={() => setShowFeedback(true)}
-        className="fixed bottom-3 left-3 z-[65] inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-white shadow-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+        className="fixed bottom-3 left-3 z-[65] inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white shadow-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
         aria-label="שליחת משוב"
         dir="rtl"
       >
@@ -125,10 +175,10 @@ function Shell() {
       {showStartupScreen && <StartupScreen />}
       {showFeedback && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-3" role="dialog" aria-modal="true" aria-label="שליחת משוב" dir="rtl">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-surface p-4 shadow-2xl md:p-6">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-surface p-4 shadow-2xl md:p-6">
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">שליחת משוב</h2>
-              <button type="button" onClick={() => setShowFeedback(false)} className="rounded-full px-3 py-2 text-sm hover:bg-surface-2" aria-label="סגירה">סגירה ✕</button>
+              <button type="button" onClick={() => setShowFeedback(false)} className="rounded-lg px-3 py-2 text-sm hover:bg-surface-2" aria-label="סגירה">סגירה ✕</button>
             </div>
             <Feedback />
           </div>

@@ -65,7 +65,7 @@ function IdleState({ onApply }: { onApply: (s: string) => void }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-8 text-center">
-      <span className="flex h-[52px] w-[52px] items-center justify-center rounded-xl bg-sec-container text-on-sec-container">
+      <span className="flex h-[52px] w-[52px] items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
         <FileSearch size={28} />
       </span>
       <div className="mt-3.5 text-[17px] font-semibold text-on-surface">איתור מקור מדויק</div>
@@ -153,7 +153,7 @@ function ResultTile({
       data-find-ref-tile
       onClick={onOpen}
       aria-current={selected}
-      className={`mb-1.5 flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-start transition-colors ${
+      className={`mb-1.5 flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-start transition-colors ${
         selected
           ? 'border-primary bg-sec-container/60'
           : 'border-outline-variant bg-surface hover:bg-surface-1'
@@ -291,7 +291,7 @@ export default function FindScreen() {
       {/* ── כותרת (_buildHeader) ── */}
       <div className="shrink-0 bg-surface px-6 pb-3.5 pt-4">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-container text-on-primary-container">
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-container text-on-primary-container">
             <FileSearch size={22} />
           </span>
           <div className="min-w-0 flex-1">
@@ -312,7 +312,7 @@ export default function FindScreen() {
 
       {/* ── כרטיס ההקלדה (_buildQueryCard) ── */}
       <div className="shrink-0 px-4 pb-2 pt-1">
-        <div className="mx-auto max-w-4xl rounded-xl border border-outline-variant bg-surface p-4">
+        <div className="mx-auto max-w-4xl rounded-lg border border-outline-variant bg-surface p-4">
           <div className="mb-2 text-sm font-medium text-on-surface">מה לאתר</div>
           <div className="relative">
             <Search size={18} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-on-variant" />

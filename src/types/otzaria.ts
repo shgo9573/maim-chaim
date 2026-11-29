@@ -244,8 +244,8 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   commentaryFontFamily: 'NotoRashiHebrew',
   commentaryFontBold: false,
   commentaryFontSize: 18,
-  theme: 'sepia',
-  seedColor: '#92400E', // ענבר/חום תורני
+  theme: 'light',
+  seedColor: '#2C1B02', // חום זהבהב (AppSeedColors.defaultLight)
   lineHeight: 1.8,
   textMaxWidth: '90%',
   continuousReadingMode: false,
