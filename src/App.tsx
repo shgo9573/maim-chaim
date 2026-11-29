@@ -16,9 +16,12 @@ import DailyNotifications from './components/DailyNotifications';
 import { Feedback } from './components/MoreScreen';
 import { useWindowLayout } from './hooks/useWindowLayout';
 import TzuratHaDafPage from './components/TzuratHaDafPage';
+import StartupScreen from './components/StartupScreen';
+import { shouldShowStartupScreen } from './utils/startupScreen';
 
 function Shell() {
-  const { screen, dialog, toastMsg, setScreen, setDialog } = useApp();
+  const { screen, dialog, toastMsg, setScreen, setDialog, library, libraryLoading } = useApp();
+  const showStartupScreen = shouldShowStartupScreen({ screen, libraryLoading, hasLibrary: Boolean(library) });
   const { usesSideNavigation } = useWindowLayout();
   const [showDevNotice, setShowDevNotice] = useState(true);
   const [showFeedback, setShowFeedback] = useState(false);
@@ -104,6 +107,7 @@ function Shell() {
       >
         משוב
       </button>
+      {showStartupScreen && <StartupScreen />}
       {showFeedback && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-3" role="dialog" aria-modal="true" aria-label="שליחת משוב" dir="rtl">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-surface p-4 shadow-2xl md:p-6">
