@@ -16,9 +16,12 @@
   },
   "dependencies": {
     "@hebcal/core": "^6.14.1",
+    "@hebcal/learning": "^6.12.0",
     "@tailwindcss/vite": "^4.0.7",
     "@tanstack/react-virtual": "^3.14.13",
-    "better-sqlite3": "^11.8.6",
+    "@toondepauw/node-zstd": "^2.0.0",
+    "better-sqlite3": "^12.11.1",
+    "clsx": "2.1.1",
     "compression": "^1.8.2",
     "cors": "^2.8.5",
     "dompurify": "^3.4.16",
@@ -31,13 +34,11 @@
     "pdfjs-dist": "^4.4.168",
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "tsx": "^4.19.2",
-    "@toondepauw/node-zstd": "^2.0.0",
-    "@hebcal/learning": "^6.12.0",
-    "clsx": "2.1.1",
-    "tailwind-merge": "3.4.0"
+    "tailwind-merge": "3.4.0",
+    "tsx": "^4.19.2"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "4.1.17",
     "@types/better-sqlite3": "^9.6.0",
     "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.17",
@@ -54,7 +55,6 @@
     "tsx": "^4.19.2",
     "typescript": "5.9.3",
     "vite": "7.3.2",
-    "@tailwindcss/vite": "4.1.17",
     "vite-plugin-singlefile": "2.3.0"
   }
 }

@@ -2,6 +2,7 @@ import { EXCLUDED_BOOK_NOTICE, isExcludedBook, rememberExcludedBookId } from './
 import type {
   BookmarkItem,
   BookItem,
+  FindRefResult,
   CatalogData,
   ContentResponse,
   ID,
@@ -96,6 +97,10 @@ export const api = {
   content: (id: ID, start: number, end: number) => {
     if (isExcludedBook({ id })) return Promise.reject(new Error(EXCLUDED_BOOK_NOTICE));
     return request<ContentResponse>(`/books/${enc(id)}/content?start=${start}&end=${end}`);
+  },
+  findRef: async (q: string): Promise<FindRefResult[]> => {
+    const r = await request<{ results: FindRefResult[] }>(`/find-ref?q=${encodeURIComponent(q)}`);
+    return r.results;
   },
   toc: async (id: ID): Promise<TocEntry[]> => {
     if (isExcludedBook({ id })) throw new Error(EXCLUDED_BOOK_NOTICE);

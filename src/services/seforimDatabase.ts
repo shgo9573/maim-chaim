@@ -1997,3 +1997,240 @@ export function searchBookLinesInDb(
     return [];
   }
 }
+
+// ─── איתור מקורות (FindRef) ─────────────────────────────────────────────────────
+// פורט מקוצר של מנוע האיתור המקורי (lib/find_ref/repository/find_ref_repository.dart):
+// התאמת צירוף-מוביל לשם הספר (כותרת/ראשי-תיבות), והשאילתה הנותרת מול ערכי
+// התוכן-עניינים (כולל גימטריה). הדירוג: דיוק ההתאמה ואז סדר הספרייה.
+
+import { normalizeBookSearchText } from '../utils/bookSearch.js';
+
+/// גימטריה: ערך מילה באותיות עבריות בלבד; null אם המילה אינה עברית טהורה.
+function gematriaValue(word: string): number | null {
+  if (!/^[אבגדהוזחטיכלמנסעפצקרשתךםןףץ]+$/u.test(word)) return null;
+  let sum = 0;
+  for (const c of word) {
+    sum += {
+      א: 1, ב: 2, ג: 3, ד: 4, ה: 5, ו: 6, ז: 7, ח: 8, ט: 9,
+      י: 10, כ: 20, ך: 20, ל: 30, מ: 40, ם: 40, נ: 50, ן: 50,
+      ס: 60, ע: 70, פ: 80, ף: 80, צ: 90, ץ: 90, ק: 100, ר: 200,
+      ש: 300, ת: 400,
+    }[c] ?? 0;
+  }
+  return sum;
+}
+
+interface RefBookRow {
+  id: number;
+  title: string;
+  orderIndex: number;
+  categoryPath: string;
+}
+
+interface RefBook extends RefBookRow {
+  normTitle: string;
+  titleTokens: string[];
+  acronym: string;
+}
+
+interface TocRow {
+  text: string;
+  lineIndex: number;
+  level: number;
+}
+
+const refTocCache = new Map<number, TocRow[]>();
+
+/// ראשי-תיבות של כותרת: האות הראשונה של כל מילה (אחרי הסרת תחיליות נפוצות
+/// של ספרים פרשניים), כדי ש"רמב"ם" ימצא את "משנה תורה" דרך ראשי-התיבות
+/// המוכרים שמתווספים ידנית למפה למטה.
+const CURATED_ACRONYMS: Array<[string, string]> = [
+  ['משנה תורה', 'רמבם'],
+  ['שולחן ערוך', 'שוע'],
+  ['תלמוד בבלי', 'שס'],
+  ['תלמוד ירושלמי', 'תי'],
+  ['משנה ברורה', 'מב'],
+];
+
+function buildAcronym(title: string, tokens: string[]): string {
+  // ראשי-תיבות מעוצבים: המפתח הארוך ביותר שמתחיל את הכותרת קובע
+  const curated = CURATED_ACRONYMS
+    .sort((a, b) => b[0].length - a[0].length)
+    .find(([key]) => title.startsWith(key));
+  if (curated) return curated[1];
+  return tokens
+    .filter((w) => !['על', 'ל', 'ה', 'ב', 'של', 'ו', 'כ'].includes(w))
+    .map((w) => w[0])
+    .join('');
+}
+
+/// דירוג התאמת צירוף לספר (0 = מדויק ביותר, 5 = מופיע בתוך).
+function bookMatchRank(book: RefBook, phrase: string, phraseTokens: string[]): number {
+  if (book.normTitle === phrase) return 0;
+  if (book.normTitle.startsWith(phrase + ' ') || book.normTitle.startsWith(phrase)) return 1;
+  // רצף רציף של מילות הצירוף בתוך מילות הכותרת
+  const joined = book.titleTokens.join('\u0001');
+  if (joined.includes(phraseTokens.join('\u0001'))) return 2;
+  if (book.acronym === phrase) return 3;
+  if (book.acronym.startsWith(phrase)) return 4;
+  if (book.acronym.includes(phrase) || joined.includes(phrase)) return 5;
+  return -1;
+}
+
+/// התאמת טוקן שאר-השאילתה לטקסט ערך-תוכן-עניינים (הכלה או גימטריה).
+function tocTokenMatches(text: string, textTokens: string[], token: string): boolean {
+  if (text.includes(token)) return true;
+  const target = gematriaValue(token);
+  if (target === null) return false;
+  return textTokens.some((w) => gematriaValue(w) === target);
+}
+
+const refBooksCache = new Map<string, { books: RefBook[]; loadedAt: number }>();
+
+export interface FindRefResultItem {
+  title: string;
+  reference: string;
+  segment: number;
+  bookId: number;
+  bookPath: string;
+  tocLevel: number;
+}
+
+export function findRefsInDb(
+  rawQuery: string,
+  options: { limit?: number } = {},
+): FindRefResultItem[] {
+  if (!isSeforimDbAvailable()) return [];
+  const limit = options.limit ?? 40;
+
+  const cleanedQuery = normalizeBookSearchText(rawQuery).trim();
+  if (!cleanedQuery) return [];
+  const queryTokens = cleanedQuery.split(/\s+/).filter(Boolean);
+  if (queryTokens.length === 0) return [];
+
+  // ספריית האיתור: כל הספרים עם נתיב הקטגוריות (מטמון)
+  const catalog = getCatalogFromDb();
+  if (!catalog) return [];
+  const books: RefBook[] = catalog.books.map((b) => {
+    const normTitle = normalizeBookSearchText(b.title).trim();
+    const titleTokens = normTitle.split(' ').filter(Boolean);
+    return {
+      id: Number(b.id),
+      title: b.title,
+      orderIndex: typeof b.order === 'number' ? b.order : 0,
+      categoryPath: b.categoryPath,
+      normTitle,
+      titleTokens,
+      acronym: buildAcronym(normTitle, titleTokens),
+    };
+  });
+
+  // שלב 1 — איתור הספר לפי הצירוף המוביל (עד 3 מילים, כמו במקור)
+  const maxPhraseTokens = Math.min(3, queryTokens.length);
+  const bookSearchLimit = queryTokens.length >= 2 ? 1000 : 200;
+  let bookQueryTokenCount = 0;
+  let primaryHits: Array<{ book: RefBook; rank: number }> = [];
+  const secondaryHits: Array<{ book: RefBook; rank: number }> = [];
+
+  for (let n = maxPhraseTokens; n >= 1; n--) {
+    const phraseTokens = queryTokens.slice(0, n);
+    const phrase = phraseTokens.join(' ');
+    const hits: Array<{ book: RefBook; rank: number }> = [];
+    for (const book of books) {
+      const rank = bookMatchRank(book, phrase, phraseTokens);
+      if (rank < 0) continue;
+      (rank === 2 || rank >= 4 ? secondaryHits : hits).push({ book, rank });
+      if (hits.length >= bookSearchLimit) break;
+    }
+    if (hits.length > 0) {
+      primaryHits = hits;
+      bookQueryTokenCount = n;
+      break;
+    }
+  }
+  if (bookQueryTokenCount === 0 && secondaryHits.length === 0) return [];
+
+  const matched = [...primaryHits, ...secondaryHits].slice(0, 60);
+  const remainingTokens = queryTokens.slice(bookQueryTokenCount);
+
+  // שלב 2 — פתרון שאר השאילתה מול ערכי התוכן-עניינים של כל ספר
+  interface Scored {
+    book: RefBook;
+    rank: number;
+    toc: TocRow | null;
+  }
+  const scored: Scored[] = [];
+  for (const { book, rank } of matched) {
+    if (remainingTokens.length === 0) {
+      scored.push({ book, rank, toc: null });
+      continue;
+    }
+    let tocRows = refTocCache.get(book.id);
+    if (!tocRows) {
+      tocRows = queryAll<TocRow>(
+        'SELECT text, lineIndex, level FROM toc WHERE bookId = ? ORDER BY lineIndex ASC, id ASC',
+        [book.id],
+      ).filter((r) => (r.text || '').trim().length > 0);
+      refTocCache.set(book.id, tocRows);
+    }
+
+    const normRowTokens = (row: TocRow) => {
+      const norm = normalizeBookSearchText(row.text);
+      return { norm, tokens: norm.split(' ').filter(Boolean) };
+    };
+
+    // פתרון היררכי של שאר השאילתה:
+    // 1) ערך יחיד שכל מילות ההמשך פוגעות בו — מעדיפים את העמוק ביותר (רמה גבוהה).
+    let best: TocRow | null = null;
+    for (const row of tocRows) {
+      const { norm, tokens } = normRowTokens(row);
+      if (remainingTokens.every((tok) => tocTokenMatches(norm, tokens, tok))) {
+        if (!best || row.level > best.level) best = row;
+      }
+    }
+    // 2) בהיעדר ערך כזה — פתרון רצף: כל טוקן נפתר בערך אחרי הקודם
+    //    (למשל 'תפילה ב' → ההלכות, ואז 'הלכה ב' בתוכן).
+    if (!best) {
+      const matched: TocRow[] = [];
+      let cursor = 0;
+      for (const tok of remainingTokens) {
+        let foundIdx = -1;
+        for (let i = cursor; i < tocRows.length; i++) {
+          const { norm, tokens } = normRowTokens(tocRows[i]);
+          if (tocTokenMatches(norm, tokens, tok)) { foundIdx = i; break; }
+        }
+        if (foundIdx < 0) break;
+        matched.push(tocRows[foundIdx]);
+        cursor = foundIdx + 1;
+      }
+      if (matched.length > 0) best = matched[matched.length - 1];
+    }
+    if (best) scored.push({ book, rank, toc: best });
+  }
+
+  scored.sort((a, b) => {
+    if (a.rank !== b.rank) return a.rank - b.rank;
+    if (a.book.orderIndex !== b.book.orderIndex) return a.book.orderIndex - b.book.orderIndex;
+    return a.book.id - b.book.id;
+  });
+
+  const out: FindRefResultItem[] = [];
+  const seen = new Set<string>();
+  for (const { book, toc } of scored) {
+    const tocText = toc && toc.text.trim() !== book.title ? toc.text.trim() : '';
+    const reference = tocText ? `${book.title}, ${tocText}` : book.title;
+    const key = `${book.id}:${toc?.lineIndex ?? 0}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      title: book.title,
+      reference,
+      segment: toc ? toc.lineIndex : 1,
+      bookId: book.id,
+      bookPath: book.categoryPath.split('/').join(', '),
+      tocLevel: toc ? toc.level : 1,
+    });
+    if (out.length >= limit) break;
+  }
+  return out;
+}

@@ -257,7 +257,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   commentaryViewMode: 'auto',
   copyIncludeHeader: 'never',
   copyHeaderFormat: 'title_and_ref',
-  libraryViewMode: 'list',
+  libraryViewMode: 'grid',
   showBookPreview: true,
   gematriaMethod: 'standard',
   gematriaIncludeSofiyot: false,
@@ -365,3 +365,13 @@ export interface Workspace {
 }
 
 export type Screen = 'library' | 'find' | 'reading' | 'more' | 'settings' | 'admin';
+
+/** תוצאת איתור מקורות (DbReferenceResult במקור) */
+export interface FindRefResult {
+  title: string;
+  reference: string;
+  segment: number;
+  bookId: number;
+  bookPath: string;
+  tocLevel: number;
+}

@@ -1,18 +1,55 @@
-import { useMemo, useRef, useState, useEffect, useLayoutEffect, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useMemo, useRef, useState, useEffect, useLayoutEffect, useCallback, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, BookOpen, BookText, Check, ChevronLeft, Folder, Info, LayoutGrid, List, MoreVertical, Plus, RefreshCw, Search, X, Home } from 'lucide-react';
+import {
+  ArrowUp, RotateCw, RefreshCw, House, Search, X, Eye, EyeOff, Settings as SettingsIcon, FileSearch,
+  CalendarDays, BookText, Folder, FolderOpen, Info, MoreVertical, ChevronLeft, BookOpen, List as ListIcon,
+} from 'lucide-react';
 import { useApp } from '../store';
-import { Btn, EmptyState, IconBtn, Spinner } from './ui';
+import { Btn, EmptyState, Spinner } from './ui';
 import { normalizeHe } from '../utils/text';
+import { filterBookSearchEntries, normalizeBookSearchText, type BookSearchEntry } from '../utils/bookSearch';
 import { api } from '../api';
 import type { TocEntry } from '../types';
 import { findShasTractate, parseDafString } from './TzuratHaDafModal';
-import { DailyStudyStrip } from './DailyStudy';
 import { t } from '../i18n';
 import { placeReaderContextMenu } from '../utils/readerContextMenu';
 import { getLibraryBookContextMenuAction, reconcileLibraryBookSelection, selectLibraryBookRange, shouldOfferTextOpenContextAction, toggleLibraryBookSelection } from '../utils/libraryContextMenu';
-import type { BookItem } from '../types';
+import type { BookItem, CategoryNode } from '../types';
 import BookInfoDialog from './BookInfoDialog';
+import { calculateDafYomi, getHebrewDateString } from '../utils/hebrewCalendar';
+
+// ─── קבועים מתוך עיצוב אוצריא המקורי (lib/library/view) ────────────────────────
+
+/// ריווח אחיד בין כרטיסי הרשת (kLibraryGridSpacing)
+const GRID_SPACING = 14;
+/// שולי רשת: 30 בצדדים ולמטה, 24 למעלה (_kGridPadding / _kGridTopPadding)
+const GRID_PADDING_X = 30;
+const GRID_PADDING_TOP = 24;
+const GRID_PADDING_BOTTOM = 30;
+/// גובה מינימלי לכרטיס בתצוגה צרה (kNarrowGridCardMinHeight)
+const NARROW_CARD_MIN_HEIGHT = 112;
+/// מכסת ספרים מוצגים לקטגוריה (_kCategoryBooksCap)
+const CATEGORY_BOOKS_CAP = 500;
+
+/// רשימת נושאי הסינון הקבועה (בסדר המקור) — הצ'יפים מוצגים בחיפוש בלבד.
+const CATEGORY_TOPICS = ['תנך', 'מדרש', 'משנה', 'תלמוד בבלי', 'תלמוד ירושלמי', 'הלכה', 'משנה תורה', 'שולחן ערוך', 'חסידות', 'קבלה', 'ספרי מוסר', 'שות', 'ראשונים', 'אחרונים', 'מחברי זמננו'];
+
+/// שטוח של כל התיקיות בעץ (לתוצאות איתור של תיקיות).
+function allCategories(nodes: CategoryNode[], out: CategoryNode[] = []): CategoryNode[] {
+  for (const n of nodes) {
+    if (n.path) out.push(n);
+    if (n.children?.length) allCategories(n.children, out);
+  }
+  return out;
+}
+/// רוחב מינימלי להצגת דף-יומי בשורה הראשית (_kDafYomiInlineMinWidth)
+const DAF_YOMI_INLINE_MIN_WIDTH = 820;
+/// גבהים (AppDensity.topBarHeight / AppInputTokens.regularHeight)
+const TOP_BAR_HEIGHT = 56;
+const SEARCH_FIELD_HEIGHT = 48;
+const SEARCH_FIELD_MAX_WIDTH = 400;
+/// גובה השורה השנייה (kSecondaryRowMaxH)
+const SECONDARY_ROW_HEIGHT = 52;
 
 interface TocNode {
   entry: TocEntry;
@@ -23,6 +60,13 @@ interface BookContextMenuState {
   bookId: string;
   x: number;
   y: number;
+}
+
+interface LibraryCategoryNode {
+  path: string;
+  name: string;
+  children: LibraryCategoryNode[];
+  books: BookItem[];
 }
 
 function buildTocTree(entries: TocEntry[], bookTitle: string): TocNode[] {
@@ -47,6 +91,488 @@ function tocLabel(nodes: TocNode[]): string {
   return match ? labels[match[1]] || 'חלקים' : 'חלקים';
 }
 
+// ─── חישוב רשת (MyGridView) ────────────────────────────────────────────────────
+
+function gridColumns(width: number): number {
+  return Math.max(1, Math.min(Math.floor(width / 250), 5));
+}
+
+function gridAspectRatio(width: number, columns: number): number {
+  if (width < 800) {
+    const gridWidth = width - 2 * GRID_PADDING_X;
+    const cellWidth = (gridWidth - GRID_SPACING * (columns - 1)) / columns;
+    const halfHeight = cellWidth / (2 * 1.65);
+    return cellWidth / Math.max(NARROW_CARD_MIN_HEIGHT, halfHeight);
+  }
+  const ratio = width >= 1400 ? 2.1 : width >= 1100 ? 1.95 : 1.8;
+  return Math.min(2.15, Math.max(1.45, ratio));
+}
+
+function useWindowWidth(): number {
+  const [w, setW] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1280));
+  useEffect(() => {
+    const onResize = () => setW(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return w;
+}
+
+// ─── אייקוני ביקורת ────────────────────────────────────────────────────────────
+
+function CheckIcon({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+// ─── כפתורי סרגל (BarButton) ───────────────────────────────────────────────────
+
+function BarIconBtn({ title, onClick, disabled, selected, children }: {
+  title: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  selected?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={title}
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors ${
+        selected
+          ? 'bg-sec-container text-on-sec-container'
+          : disabled
+            ? 'text-on-variant/35'
+            : 'text-on-variant hover:bg-surface-3 hover:text-on-surface'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function BarTextBtn({ text, icon, onClick, title }: { text: string; icon: ReactNode; onClick?: () => void; title: string }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      onClick={onClick}
+      className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface"
+    >
+      {icon}
+      <span className="max-w-[180px] truncate">{text}</span>
+    </button>
+  );
+}
+
+// ─── ווידג'ט דף-יומי (LibraryDafYomi) ──────────────────────────────────────────
+
+function LibraryDafYomi({ onOpenDaf }: { onOpenDaf: () => void }) {
+  const [today, setToday] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const daf = useMemo(() => calculateDafYomi(today), [today]);
+  const dateText = useMemo(() => getHebrewDateString(today), [today]);
+  return (
+    <div className="flex items-center gap-0.5">
+      <BarTextBtn text={dateText} icon={<CalendarDays size={15} />} title="לוח שנה" />
+      <BarTextBtn text={`${daf.masechet} ${daf.dafHebrew}`} icon={<BookText size={15} />} title="פתח דף יומי" onClick={onOpenDaf} />
+    </div>
+  );
+}
+
+// ─── כרטיס קטגוריה ברשת (CategoryGridItem) ─────────────────────────────────────
+
+/// צ'יפי סינון נושאים בתוצאות האיתור (FilterChipsSelector במקור):
+/// עוטף ממורכז, ריווח (8,4), צ'יפ M3 — גובה 32, רדיוס 8, תווית labelSmall.
+function TopicChips({ items, selected, onToggle }: { items: string[]; selected: string[]; onToggle: (topic: string) => void }) {
+  return (
+    <div className="flex flex-wrap justify-center" style={{ padding: '4px 8px' }}>
+      {items.map((topic) => {
+        const isSel = selected.includes(topic);
+        return (
+          <button
+            key={topic}
+            type="button"
+            onClick={() => onToggle(topic)}
+            aria-pressed={isSel}
+            className="mx-[3px] my-[2px] flex h-8 items-center rounded-lg border px-3 text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            style={
+              isSel
+                ? { backgroundColor: 'var(--c-secondary)', borderColor: 'transparent', color: 'var(--c-on-secondary)' }
+                : { borderColor: 'var(--c-outline-variant)', color: 'var(--c-on-surface)' }
+            }
+          >
+            {topic}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/// שורת תיקייה בתוצאות האיתור (רשימה) — לחיצה מנווטת לקטגוריה.
+function CategorySearchListRow({ name, onOpen }: { name: string; onOpen: () => void }) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
+      className="my-[2px] flex w-full cursor-pointer items-center gap-[9px] rounded-lg py-2 text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+      style={{ paddingRight: 12, paddingLeft: 12 }}
+    >
+      <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
+        <Folder size={14} />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-[16px] font-bold leading-tight text-on-surface">{name}</span>
+    </div>
+  );
+}
+
+function CategoryGridCard({ name, onOpen }: { name: string; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      data-grid-card
+      onClick={onOpen}
+      title={name}
+      className="flex h-full w-full items-center gap-[18px] rounded-lg border border-outline-variant bg-surface px-[14px] py-[10px] text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+    >
+      <span className="min-w-0 flex-1 line-clamp-2 text-[16px] font-bold leading-tight text-on-surface">{name}</span>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
+        <Folder size={16} />
+      </span>
+    </button>
+  );
+}
+
+// ─── כרטיס ספר ברשת (BookGridItem) ─────────────────────────────────────────────
+
+function BookGridCard({ b, showTopics, selected, onCardClick, onCardDoubleClick, onInfo, onMore, interactionProps }: {
+  b: BookItem;
+  showTopics?: boolean;
+  selected: boolean;
+  onCardClick: (e: ReactMouseEvent<HTMLButtonElement>) => void;
+  onCardDoubleClick: (e: ReactMouseEvent<HTMLButtonElement>) => void;
+  onInfo: () => void;
+  onMore: (x: number, y: number, el: HTMLElement | null) => void;
+  interactionProps: Record<string, unknown>;
+}) {
+  const onContextMenuKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    onMore(Math.max(8, rect.right - 220), rect.bottom, event.currentTarget);
+  };
+  // role="button" — כפתורים מקוננים אינם תקינים ב-HTML (כפתורי המידע/אפשרויות בפנים)
+  const activate = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onCardClick(event as unknown as ReactMouseEvent<HTMLButtonElement>);
+  };
+  return (
+    <div className={`relative min-w-0 ${selected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface' : ''}`} {...interactionProps}>
+      <div
+        role="button"
+        tabIndex={0}
+        data-book-primary
+        data-grid-card
+        aria-pressed={selected}
+        aria-keyshortcuts="ContextMenu Shift+F10"
+        onClick={onCardClick as unknown as React.MouseEventHandler<HTMLDivElement>}
+        onDoubleClick={onCardDoubleClick as unknown as React.MouseEventHandler<HTMLDivElement>}
+        onKeyDown={(e) => { onContextMenuKey(e); activate(e); }}
+        className="flex h-full w-full cursor-pointer flex-col rounded-lg border border-outline-variant bg-surface text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        <div className="flex min-h-0 flex-1 items-stretch gap-[18px] px-[14px] py-[10px]">
+          <span className="flex min-w-0 flex-1 flex-col items-stretch">
+            <span className="line-clamp-2 text-[16px] font-bold leading-[1.25] text-on-surface">{b.title}</span>
+            {b.author && <span className="mt-[3px] line-clamp-2 text-xs leading-snug text-on-sec-container">{b.author}</span>}
+            {showTopics && b.categoryPath && <span className="mt-auto line-clamp-2 pt-1 text-xs text-primary/80">{b.categoryPath}</span>}
+          </span>
+          <span className="flex w-8 shrink-0 flex-col items-center justify-evenly">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
+              <BookText size={16} />
+            </span>
+            <button
+              type="button"
+              data-book-action
+              onClick={(e) => { e.stopPropagation(); onInfo(); }}
+              title="מידע על הספר"
+              aria-label={`מידע על הספר ${b.title}`}
+              className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-3 text-on-variant transition-colors hover:text-on-surface"
+            >
+              <Info size={15} />
+            </button>
+            <button
+              type="button"
+              data-book-action
+              onClick={(e) => { e.stopPropagation(); onMore(e.clientX, e.clientY, e.currentTarget); }}
+              aria-label={`אפשרויות לספר ${b.title}`}
+              aria-haspopup="menu"
+              title="אפשרויות נוספות"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-primary/70 transition-colors hover:bg-surface-3 hover:text-primary"
+            >
+              <MoreVertical size={15} />
+            </button>
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── שורות רשימה (List view) ───────────────────────────────────────────────────
+
+function ListIconBox({ open }: { open?: boolean }) {
+  return (
+    <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
+      {open ? <FolderOpen size={14} /> : <Folder size={14} />}
+    </span>
+  );
+}
+
+function BookListIconBox() {
+  return (
+    <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
+      <BookText size={14} />
+    </span>
+  );
+}
+
+function RowDivider() {
+  return <div className="h-[1.5px] w-full shrink-0 bg-panel" />;
+}
+
+function ExpandingChevron({ expanded }: { expanded: boolean }) {
+  return (
+    <ChevronLeft
+      size={18}
+      className={`shrink-0 text-on-sec-container transition-transform duration-200 ${expanded ? '-rotate-90' : ''}`}
+    />
+  );
+}
+
+function CategoryHeaderRow({ title, level, expanded, onToggle }: {
+  title: string;
+  level: number;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className="flex w-full items-center gap-[9px] py-2 pl-3 text-start transition-colors hover:bg-surface-1"
+      style={{ paddingRight: 12 + level * 18 }}
+    >
+      <ListIconBox open={expanded} />
+      <span className={`min-w-0 flex-1 truncate text-[16px] ${level === 0 ? 'font-bold' : 'font-semibold'} leading-tight text-on-surface`}>{title}</span>
+      <ExpandingChevron expanded={expanded} />
+    </button>
+  );
+}
+
+function BookListRow({ b, level, style, selected, showPath, onRowClick, onRowDoubleClick, onInfo, onMore, interactionProps }: {
+  b: BookItem;
+  level: number;
+  style: 'root' | 'grouped' | 'search';
+  selected: boolean;
+  showPath?: boolean;
+  onRowClick: (e: ReactMouseEvent<HTMLButtonElement>) => void;
+  onRowDoubleClick: (e: ReactMouseEvent<HTMLButtonElement>) => void;
+  onInfo: () => void;
+  onMore: (x: number, y: number, el: HTMLElement | null) => void;
+  interactionProps: Record<string, unknown>;
+}) {
+  const grouped = style === 'grouped';
+  const isSearch = style === 'search';
+  const horizontal = isSearch ? 8 : 12;
+  const onContextMenuKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    onMore(Math.max(8, rect.right - 220), rect.bottom, event.currentTarget);
+  };
+  const activate = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onRowClick(event as unknown as ReactMouseEvent<HTMLButtonElement>);
+  };
+  const inner = (
+    <div
+      role="button"
+      tabIndex={0}
+      data-book-primary
+      aria-pressed={selected}
+      aria-keyshortcuts="ContextMenu Shift+F10"
+      onClick={onRowClick as unknown as React.MouseEventHandler<HTMLDivElement>}
+      onDoubleClick={onRowDoubleClick as unknown as React.MouseEventHandler<HTMLDivElement>}
+      onKeyDown={(e) => { onContextMenuKey(e); activate(e); }}
+      className={`flex w-full cursor-pointer items-center gap-[9px] py-2 text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
+        selected ? 'bg-sec-container/30' : ''
+      }`}
+      style={{ paddingRight: horizontal + (grouped ? level * 18 : level * 24), paddingLeft: horizontal }}
+    >
+      <BookListIconBox />
+      <span className="min-w-0 flex-1">
+        <span className={`block truncate text-[14px] ${grouped ? 'font-semibold' : 'font-bold'} text-on-surface`}>{b.title}</span>
+        {b.author && <span className="block truncate text-[13px] text-on-sec-container">{b.author}</span>}
+        {showPath && b.categoryPath && <span className="block truncate text-[13px] text-primary/80">{b.categoryPath}</span>}
+      </span>
+      <button
+        type="button"
+        data-book-action
+        onClick={(e) => { e.stopPropagation(); onInfo(); }}
+        title="מידע על הספר"
+        aria-label={`מידע על הספר ${b.title}`}
+        className="shrink-0 rounded-lg p-1.5 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface"
+      >
+        <Info size={15} />
+      </button>
+      <button
+        type="button"
+        data-book-action
+        onClick={(e) => { e.stopPropagation(); onMore(e.clientX, e.clientY, e.currentTarget); }}
+        aria-label={`אפשרויות לספר ${b.title}`}
+        aria-haspopup="menu"
+        title="אפשרויות נוספות"
+        className="shrink-0 rounded-lg p-1.5 text-primary/70 transition-colors hover:bg-surface-3 hover:text-primary"
+      >
+        <MoreVertical size={15} />
+      </button>
+    </div>
+  );
+  if (style === 'root') {
+    return (
+      <div className={`my-[2px] rounded-lg border border-outline-variant bg-surface ${selected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface' : ''}`} {...interactionProps}>
+        {inner}
+      </div>
+    );
+  }
+  return (
+    <div className={selected ? 'ring-1 ring-primary' : ''} {...interactionProps}>
+      {inner}
+    </div>
+  );
+}
+
+// ─── עץ רשימה מקונן (ExpandableCard) ───────────────────────────────────────────
+
+function ExpandableCategory({ node, level, expandedPaths, togglePath, bookRowProps, isFirstInGroup }: {
+  node: LibraryCategoryNode;
+  level: number;
+  expandedPaths: Set<string>;
+  togglePath: (p: string) => void;
+  bookRowProps: (b: BookItem, style: 'root' | 'grouped' | 'search', showPath?: boolean) => ReactNode;
+  isFirstInGroup?: boolean;
+}) {
+  const expanded = expandedPaths.has(node.path);
+
+  // ילדי הקטגוריה: תתי-קטגוריות ואחריהם ספרים, עם מפריד בין שורות (AppCard.sectionDivider)
+  const childRows: ReactNode[] = [];
+  if (expanded) {
+    node.children.forEach((child) => {
+      childRows.push(
+        <ExpandableCategory
+          key={child.path}
+          node={child}
+          level={level + 1}
+          expandedPaths={expandedPaths}
+          togglePath={togglePath}
+          bookRowProps={bookRowProps}
+          isFirstInGroup={childRows.length === 0}
+        />,
+      );
+    });
+    for (let i = 0; i < node.books.length && i < CATEGORY_BOOKS_CAP; i++) {
+      if (childRows.length > 0) childRows.push(<RowDivider key={`d-b-${node.books[i].id}`} />);
+      childRows.push(<div key={`b-${node.books[i].id}`}>{bookRowProps(node.books[i], 'grouped')}</div>);
+    }
+    if (node.books.length > CATEGORY_BOOKS_CAP) {
+      childRows.push(
+        <div
+          key="show-more"
+          className="cursor-pointer py-2.5 text-sm text-primary"
+          style={{ paddingRight: 16 + (level + 1) * 18, paddingLeft: 16 }}
+        >
+          הצג עוד {node.books.length - CATEGORY_BOOKS_CAP} פריטים
+        </div>,
+      );
+    }
+  }
+
+  if (level === 0) {
+    return (
+      <div className="my-[2px] overflow-hidden rounded-lg border border-outline-variant bg-surface">
+        <CategoryHeaderRow title={node.name} level={0} expanded={expanded} onToggle={() => togglePath(node.path)} />
+        {expanded && childRows}
+      </div>
+    );
+  }
+  return (
+    <div>
+      {!isFirstInGroup && <RowDivider />}
+      <CategoryHeaderRow title={node.name} level={level} expanded={expanded} onToggle={() => togglePath(node.path)} />
+      {expanded && childRows}
+    </div>
+  );
+}
+
+// ─── פירורי לחם (LibraryBreadcrumbBar) ─────────────────────────────────────────
+
+function BreadcrumbBar({ crumbs, onNavigate, onHome }: { crumbs: string[]; onNavigate: (i: number) => void; onHome: () => void }) {
+  const maxVisible = 4;
+  const segments = crumbs.length <= maxVisible
+    ? crumbs.map((c, i) => ({ title: c, index: i }))
+    : [
+        { title: crumbs[0], index: 0 },
+        { title: '…', index: -1 },
+        { title: crumbs[crumbs.length - 2], index: crumbs.length - 2 },
+        { title: crumbs[crumbs.length - 1], index: crumbs.length - 1 },
+      ];
+  return (
+    <div className="flex items-center overflow-x-auto whitespace-nowrap px-3 pt-1">
+      <button type="button" onClick={onHome} title="חזרה לתיקיה הראשית" className="rounded-md p-1.5 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface">
+        <House size={16} />
+      </button>
+      {segments.map((seg) => (
+        <span key={`${seg.index}`} className="flex items-center">
+          <ChevronLeft size={13} className="text-outline" />
+          {seg.index < 0 ? (
+            <span className="px-1.5 py-1 text-xs text-on-variant">…</span>
+          ) : seg.index === crumbs.length - 1 ? (
+            <span className="px-1.5 py-1 text-xs font-semibold text-primary">{seg.title}</span>
+          ) : (
+            <button type="button" onClick={() => onNavigate(seg.index)} className="rounded-md px-1.5 py-1 text-xs text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface">
+              {seg.title}
+            </button>
+          )}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// ─── תצוגת פרקים בתצוגה המקדימה ───────────────────────────────────────────────
+
 function ChapterGrid({ label, nodes, selectedIndex, onPick, onOpen }: { label: string; nodes: TocNode[]; selectedIndex: number | null; onPick: (node: TocNode) => void; onOpen: (node: TocNode) => void }) {
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? nodes : nodes.slice(0, 250);
@@ -60,7 +586,7 @@ function ChapterGrid({ label, nodes, selectedIndex, onPick, onOpen }: { label: s
             type="button"
             onClick={() => onPick(item)}
             onDoubleClick={() => onOpen(item)}
-            className={`min-h-12 rounded-xl border px-2 py-2 text-sm transition ${selectedIndex === item.entry.index ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant bg-surface hover:bg-surface-3'}`}
+            className={`min-h-12 rounded-lg border px-2 py-2 text-sm transition ${selectedIndex === item.entry.index ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant bg-surface hover:bg-surface-3'}`}
             title={`שורה ${item.entry.index}`}
           >
             <span className="line-clamp-2">{item.entry.title.replace(/^(פרק|סימן|דף|הלכה|משנה|פסוק|סעיף)\s+/u, '')}</span>
@@ -72,10 +598,42 @@ function ChapterGrid({ label, nodes, selectedIndex, onPick, onOpen }: { label: s
   );
 }
 
+// ─── רשת הספרייה (MyGridView) ──────────────────────────────────────────────────
+
+function LibraryGrid({ cols, aspect, items }: {
+  cols: number;
+  aspect: number;
+  items: ReactNode[];
+}) {
+  return (
+    <div className="w-full" style={{ padding: `${GRID_PADDING_TOP}px ${GRID_PADDING_X}px ${GRID_PADDING_BOTTOM}px` }}>
+      <div
+        className="grid"
+        style={{
+          gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+          gap: `${GRID_SPACING}px`,
+        }}
+      >
+        {items.map((item, i) => (
+          <div key={i} className="min-w-0" style={{ aspectRatio: `${aspect}`, minHeight: 112 }}>
+            {item}
+          </div>
+        ))}
+      </div>
+      {items.length === 0 && (
+        <EmptyState icon={<Folder size={52} />} title="התיקייה ריקה" />
+      )}
+    </div>
+  );
+}
+
+// ─── המסך הראשי ────────────────────────────────────────────────────────────────
+
 export default function LibraryBrowser() {
-  const { library, libraryLoading, libraryError, reloadLibrary, settings, updateSettings, openBook, openBooksInReadingTabs, openTzuratHaDaf, history, screen, removeHistoryItem, clearHistory, setScreen } = useApp();
+  const { library, libraryLoading, libraryError, reloadLibrary, settings, updateSettings, openBook, openBooksInReadingTabs, openTzuratHaDaf, screen, setScreen, toast } = useApp();
   const [path, setPath] = useState('');
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [infoBook, setInfoBook] = useState<BookItem | null>(null);
   const [previewBook, setPreviewBook] = useState<BookItem | null>(null);
   const [toc, setToc] = useState<TocEntry[]>([]);
@@ -86,6 +644,8 @@ export default function LibraryBrowser() {
   const [selectionAnchorId, setSelectionAnchorId] = useState<string | null>(null);
   const [bookContextMenu, setBookContextMenu] = useState<BookContextMenuState | null>(null);
   const [bookContextMenuPosition, setBookContextMenuPosition] = useState<{ left: number; top: number; maxWidth: number; maxHeight: number } | null>(null);
+  const [expandedPaths, setExpandedPaths] = useState<Set<string>>(new Set());
+  const [secondaryRowVisible, setSecondaryRowVisible] = useState(true);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const bookContextMenuRef = useRef<HTMLDivElement>(null);
@@ -95,6 +655,196 @@ export default function LibraryBrowser() {
   const bookTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const longPressTriggeredRef = useRef(false);
   const selectionGestureRef = useRef(false);
+  const searchDebounceRef = useRef<number | null>(null);
+  const scrollDebounceRef = useRef<number | null>(null);
+
+  // ── רשת: מדידת רוחב אזור התוכן ──
+  const [contentWidth, setContentWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const measure = () => setContentWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const cols = gridColumns(contentWidth || 1000);
+  const aspect = gridAspectRatio(contentWidth || 1000, cols);
+
+
+  const windowWidth = useWindowWidth();
+  const dafYomiInline = windowWidth >= DAF_YOMI_INLINE_MIN_WIDTH;
+  // ResponsiveActionBar: מספר כפתורי הניווט המוצגים לפי רוחב המסך (כמו במקור)
+  const maxNavButtons = windowWidth < 400 ? 2 : windowWidth < 600 ? 3 : windowWidth < 800 ? 4 : 5;
+  const grid = settings.libraryViewMode === 'grid';
+  const lang = settings.interfaceLanguage;
+
+  // ── חיפוש עם דיבאונס (250ms כמו במקור) ──
+  useEffect(() => {
+    if (searchDebounceRef.current !== null) window.clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = window.setTimeout(() => setDebouncedQuery(query), 250);
+    return () => {
+      if (searchDebounceRef.current !== null) window.clearTimeout(searchDebounceRef.current);
+    };
+  }, [query]);
+
+  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const atTop = e.currentTarget.scrollTop <= 8;
+    if (scrollDebounceRef.current !== null) window.clearTimeout(scrollDebounceRef.current);
+    scrollDebounceRef.current = window.setTimeout(() => setSecondaryRowVisible(atTop), 100);
+  }, []);
+
+  const node = library?.nodes.get(path) ?? library?.root;
+  const categoryName = path ? path.split('/').slice(-1)[0] : '';
+
+  const results = useMemo(() => {
+    const raw = debouncedQuery.trim();
+    // במקור: שאילתה קצרה מ-3 תווים אינה מריצה חיפוש כלל
+    if (raw.length < 3 || !library) return null;
+    const words = normalizeBookSearchText(raw).split(/\s+/).filter(Boolean);
+    if (!words.length) return null;
+    const normalizedQuery = words.join(' ');
+
+    const categoryNodes: CategoryNode[] = [...library.nodes.values()]
+      .filter((n) => n.path)
+      .map((n) => ({ id: n.path, name: n.name, path: n.path }));
+    const entries: BookSearchEntry[] = [
+      ...library.books.map((b, i) => ({
+        index: i,
+        title: b.title,
+        author: b.author || '',
+        categoryPath: b.categoryPath,
+        topics: b.categoryPath.split('/').filter(Boolean).join(', '),
+      })),
+      ...categoryNodes.map((c, i) => ({
+        index: library.books.length + i,
+        title: c.name,
+        author: '',
+        categoryPath: c.path.split('/').slice(0, -1).join('/'),
+        topics: '',
+      })),
+    ];
+    const scored = filterBookSearchEntries(entries, words, normalizedQuery);
+    const books: BookItem[] = [];
+    const categories: CategoryNode[] = [];
+    for (const r of scored) {
+      if (r.index < library.books.length) books.push(library.books[r.index]);
+      else categories.push(categoryNodes[r.index - library.books.length]);
+    }
+    return { books, categories };
+  }, [debouncedQuery, library]);
+
+  const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
+
+  // צ'יפים: החיתוך של רשימת הקטגוריות הקבועה עם הנושאים הקיימים בתוצאות
+  const topicChips = useMemo(() => {
+    if (!results) return [];
+    const allTopics = new Set<string>();
+    for (const b of results.books) for (const seg of b.categoryPath.split('/')) {
+      const t = seg.trim();
+      if (t) allTopics.add(t);
+    }
+    return CATEGORY_TOPICS.filter((t) => allTopics.has(t));
+  }, [results]);
+
+  // סינון מקומי (OR) של התוצאות לפי הנושאים שנבחרו — בלי חיפוש מחדש
+  const filteredBooks = useMemo(() => {
+    if (!results) return null;
+    if (!selectedTopics.length) return results.books;
+    return results.books.filter((b) =>
+      selectedTopics.some((t) => b.categoryPath.split('/').map((s) => s.trim()).includes(t)));
+  }, [results, selectedTopics]);
+
+  // במקור: סינון נושאים פעיל מסתיר את קבוצת התיקיות
+  const displayCategories = selectedTopics.length ? [] : (results?.categories ?? []);
+
+  const goUp = useCallback(() => {
+    setPath((p) => {
+      if (!p) return p;
+      inputRef.current?.focus();
+      return p.split('/').slice(0, -1).join('/');
+    });
+  }, []);
+
+  const goHome = useCallback(() => {
+    setPath('');
+    setQuery('');
+    setPreviewBook(null);
+    setExpandedPaths(new Set());
+    listRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    inputRef.current?.focus();
+  }, []);
+
+  const togglePath = useCallback((p: string) => {
+    setExpandedPaths((prev) => {
+      const next = new Set(prev);
+      if (next.has(p)) next.delete(p);
+      else next.add(p);
+      return next;
+    });
+  }, []);
+
+  // ── LibraryGridKeyNavigator: חיצים בין כרטיסי הרשת, Backspace = עלייה תיקייה ──
+  const handleLibraryKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    const isEditable = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
+
+    if (event.key === 'Backspace') {
+      if (isEditable) {
+        // בשדה החיפוש כשהוא ריק — עלייה תיקייה (resolveLibraryBackspaceAction)
+        if (target === inputRef.current && !query) {
+          event.preventDefault();
+          goUp();
+        }
+        return;
+      }
+      event.preventDefault();
+      if (query) {
+        setQuery('');
+        inputRef.current?.focus();
+      } else {
+        goUp();
+      }
+      return;
+    }
+
+    if (!grid) return;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    if (isEditable) return;
+
+    const cards = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-grid-card]') ?? []);
+    if (cards.length === 0) return;
+    const idx = cards.findIndex((c) => c === target || c.contains(target));
+    if (idx < 0) return; // הפוקוס על כפתור אחר במסך — לא מפריעים
+    event.preventDefault();
+
+    // RTL: חץ-שמאלה מתקדם, חץ-ימינה חוזר (כמו במקור: isRtl ? 1 : -1)
+    let delta = 0;
+    if (event.key === 'ArrowLeft') delta = 1;
+    else if (event.key === 'ArrowRight') delta = -1;
+    else if (event.key === 'ArrowDown') delta = cols;
+    else delta = -cols;
+
+    let next = idx + delta;
+    if (Math.abs(delta) === 1) next = Math.max(0, Math.min(cards.length - 1, next));
+    if (next < 0) {
+      // חץ-מעלה מהשורה הראשונה: חזרה לשדה האיתור (onExitTop)
+      inputRef.current?.focus();
+      inputRef.current?.select();
+      return;
+    }
+    if (next >= cards.length || next === idx) return;
+    const el = cards[next];
+    el.focus();
+    el.scrollIntoView({ block: 'nearest' });
+  }, [grid, cols, query, goUp]);
+
+  useEffect(() => {
+    if (screen === 'library') inputRef.current?.focus();
+  }, [screen]);
+
+  // ── תצוגה מקדימה: תוכן עניינים ──
   useEffect(() => {
     let cancelled = false;
     setTocPath([]);
@@ -148,22 +898,24 @@ export default function LibraryBrowser() {
     openBook(previewBook, line);
   };
 
-  const goHome = () => {
-    setPath('');
-    setQuery('');
-    setPreviewBook(null);
-    listRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-    inputRef.current?.focus();
+  const openDafYomiToday = () => {
+    if (!library) return;
+    const daf = calculateDafYomi(new Date());
+    const book = library.books.find((b) =>
+      b.title.includes(daf.masechet)
+      && (b.categoryPath.includes('תלמוד בבלי') || b.categoryPath.includes('תלמוד'))
+      && !b.categoryPath.includes('מפרשים')
+      && !b.categoryPath.includes('אחרונים')
+      && !b.title.includes('על'),
+    );
+    if (!book) {
+      toast(`לא נמצאה המסכת ${daf.masechet} בספרייה`);
+      return;
+    }
+    openTzuratHaDaf(book, daf.dafNumber, 'a', 'reuse');
   };
 
-  useEffect(() => {
-    if (screen === 'library') inputRef.current?.focus();
-  }, [screen]);
-
-  const node = library?.nodes.get(path) ?? library?.root;
-  const grid = settings.libraryViewMode === 'grid';
-  const lang = settings.interfaceLanguage;
-
+  // ── בחירה מרובה ──
   const selectedBooks = useMemo(
     () => selectedBookIds
       .map((id) => library?.books.find((book) => String(book.id) === id))
@@ -206,13 +958,13 @@ export default function LibraryBrowser() {
     }
   };
 
-  const openBookContextMenu = (book: BookItem, x: number, y: number, returnFocus: HTMLElement | null) => {
+  const openBookContextMenu = useCallback((book: BookItem, x: number, y: number, returnFocus: HTMLElement | null) => {
     bookMenuReturnFocusRef.current = returnFocus;
     setBookContextMenuPosition(null);
     setBookContextMenu({ bookId: String(book.id), x, y });
-  };
+  }, []);
 
-  const getVisibleBookIds = () => (results ?? node?.books ?? []).map((book) => String(book.id));
+  const getVisibleBookIds = () => (filteredBooks ?? node?.books ?? []).map((book) => String(book.id));
 
   useLayoutEffect(() => {
     if (!bookContextMenu || !bookContextMenuRef.current) return;
@@ -327,7 +1079,8 @@ export default function LibraryBrowser() {
       return;
     }
     selectionGestureRef.current = false;
-    setPreviewBook(book);
+    if (settings.showBookPreview) setPreviewBook(book);
+    else openBook(book);
   };
 
   const handleBookDoubleClick = (book: BookItem, event: ReactMouseEvent<HTMLButtonElement>) => {
@@ -338,14 +1091,7 @@ export default function LibraryBrowser() {
     openBook(book);
   };
 
-  const handleBookKeyDown = (book: BookItem, event: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
-    event.preventDefault();
-    const rect = event.currentTarget.getBoundingClientRect();
-    openBookContextMenu(book, Math.max(8, rect.right - 220), rect.bottom, event.currentTarget);
-  };
-
-  const bookInteractionProps = (book: BookItem) => ({
+  const bookInteractionProps = (book: BookItem): Record<string, unknown> => ({
     onContextMenu: (event: ReactMouseEvent<HTMLDivElement>) => handleBookContextMenu(book, event),
     onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => handleBookPointerDown(book, event),
     onPointerMove: handleBookPointerMove,
@@ -366,353 +1112,340 @@ export default function LibraryBrowser() {
     openBooksInReadingTabs(booksToOpen);
   };
 
-  const results = useMemo(() => {
-    const q = normalizeHe(query.trim());
-    if (!q || !library) return null;
-    const words = q.split(/\s+/);
-    const out: BookItem[] = [];
-    for (const b of library.books) {
-      const hay = normalizeHe(b.title + ' ' + (b.author || '') + ' ' + b.categoryPath);
-      if (words.every((w) => hay.includes(w))) {
-        out.push(b);
-        if (out.length >= 300) break;
-      }
-    }
-    // title matches first
-    out.sort((a, b) => {
-      const at = normalizeHe(a.title).includes(q) ? 0 : 1;
-      const bt = normalizeHe(b.title).includes(q) ? 0 : 1;
-      return at - bt;
-    });
-    return out;
-  }, [query, library]);
-
   const crumbs = path ? path.split('/') : [];
 
-  const recent = useMemo(() => history.slice(0, 10), [history]);
+  const emptyMessage = debouncedQuery.trim()
+    ? `אין תוצאות עבור "${debouncedQuery.trim()}"`
+    : 'אין פריטים להצגה בתיקייה זו';
 
-  const BookRow = ({ b, showPath }: { b: BookItem; showPath?: boolean }) =>
-    grid ? (
-      <div className={`relative min-w-0 rounded-2xl ${selectedBookIds.includes(String(b.id)) ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface' : ''}`} {...bookInteractionProps(b)}>
-        <button
-          type="button"
-          data-book-primary
-          aria-pressed={selectedBookIds.includes(String(b.id))}
-          aria-keyshortcuts="ContextMenu Shift+F10"
-          onClick={(event) => handleBookClick(b, event)}
-          onDoubleClick={(event) => handleBookDoubleClick(b, event)}
-          onKeyDown={(event) => handleBookKeyDown(b, event)}
-          title={settings.showBookPreview ? [b.author, b.heDesc].filter(Boolean).join(' – ') : undefined}
-          className={`flex h-28 w-full flex-col items-center justify-center gap-2 rounded-2xl border p-3 pt-8 text-center transition hover:bg-surface-3 ${selectedBookIds.includes(String(b.id)) ? 'border-primary bg-primary-container/35' : 'border-outline-variant bg-surface-1'}`}
-        >
-          <BookText size={26} className="text-primary" />
-          <span className="line-clamp-2 text-sm leading-tight">{b.title}</span>
-          {selectedBookIds.includes(String(b.id)) && <span className="absolute bottom-2 right-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-on-primary"><Check size={13} /></span>}
-        </button>
-        <button
-          type="button"
-          data-book-action
-          onClick={() => setInfoBook(b)}
-          title="מידע על הספר"
-          aria-label={`מידע על הספר ${b.title}`}
-          className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-1 text-xs text-primary hover:bg-surface-3"
-        >
-          <Info size={14} /><span>מידע</span>
-        </button>
-        <button
-          type="button"
-          data-book-action
-          onClick={(event) => {
-            event.stopPropagation();
-            const rect = event.currentTarget.getBoundingClientRect();
-            openBookContextMenu(b, Math.max(8, rect.right - 220), rect.bottom, event.currentTarget);
-          }}
-          aria-label={lang === 'en' ? `Options for ${b.title}` : `אפשרויות לספר ${b.title}`}
-          aria-haspopup="menu"
-          aria-expanded={bookContextMenu?.bookId === String(b.id)}
-          title={lang === 'en' ? 'Book options' : 'אפשרויות ספר'}
-          className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-surface-2 text-on-variant hover:bg-surface-3 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <MoreVertical size={15} />
-        </button>
-      </div>
-    ) : (
-      <div className={`flex w-full items-center gap-1 rounded-xl transition hover:bg-surface-3 ${selectedBookIds.includes(String(b.id)) ? 'bg-primary-container/25 ring-1 ring-primary' : ''}`} {...bookInteractionProps(b)}>
-        <button
-          type="button"
-          data-book-primary
-          aria-pressed={selectedBookIds.includes(String(b.id))}
-          aria-keyshortcuts="ContextMenu Shift+F10"
-          onClick={(event) => handleBookClick(b, event)}
-          onDoubleClick={(event) => handleBookDoubleClick(b, event)}
-          onKeyDown={(event) => handleBookKeyDown(b, event)}
-          title={settings.showBookPreview ? b.heDesc || undefined : undefined}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-4 py-2.5 text-start"
-        >
-          <BookText size={22} className="shrink-0 text-primary" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[17px]">{b.title}</span>
-            {(showPath || b.author) && (
-              <span className="block truncate text-xs text-on-variant">
-                {showPath ? b.categoryPath : ''}
-                {showPath && b.author ? ' • ' : ''}
-                {b.author}
-              </span>
-            )}
-          </span>
-          {selectedBookIds.includes(String(b.id)) && <Check size={16} className="shrink-0 text-primary" />}
-        </button>
-        <button
-          type="button"
-          data-book-action
-          onClick={() => setInfoBook(b)}
-          title="מידע על הספר"
-          aria-label={`מידע על הספר ${b.title}`}
-          className="mr-1 shrink-0 rounded-full p-2 text-on-variant hover:bg-surface-2 hover:text-primary"
-        >
-          <Info size={18} />
-        </button>
-        <button
-          type="button"
-          data-book-action
-          onClick={(event) => {
-            event.stopPropagation();
-            const rect = event.currentTarget.getBoundingClientRect();
-            openBookContextMenu(b, Math.max(8, rect.right - 220), rect.bottom, event.currentTarget);
-          }}
-          aria-label={lang === 'en' ? `Options for ${b.title}` : `אפשרויות לספר ${b.title}`}
-          aria-haspopup="menu"
-          aria-expanded={bookContextMenu?.bookId === String(b.id)}
-          title={lang === 'en' ? 'Book options' : 'אפשרויות ספר'}
-          className="mr-1 shrink-0 rounded-full p-2 text-on-variant hover:bg-surface-2 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <MoreVertical size={17} />
-        </button>
-      </div>
-    );
+  const bookRowPropsFor = (b: BookItem, style: 'root' | 'grouped' | 'search', showPath?: boolean): ReactNode => (
+    <BookListRow
+      b={b}
+      level={0}
+      style={style}
+      showPath={showPath}
+      selected={selectedBookIds.includes(String(b.id))}
+      onRowClick={(e) => handleBookClick(b, e)}
+      onRowDoubleClick={(e) => handleBookDoubleClick(b, e)}
+      onInfo={() => setInfoBook(b)}
+      onMore={(x, y, el) => openBookContextMenu(b, x, y, el)}
+      interactionProps={bookInteractionProps(b)}
+    />
+  );
 
   return (
-    <div className="flex h-full flex-col bg-surface">
-      {/* top bar */}
-      <div className="flex items-center gap-2 border-b border-outline-variant px-3 py-2.5 md:px-5">
-        {path && !query ? (
-          <IconBtn title="חזרה" onClick={() => setPath(path.split('/').slice(0, -1).join('/'))}>
-            <ArrowRight size={22} />
-          </IconBtn>
-        ) : (
-          <IconBtn title="לראש הספרייה" onClick={goHome}>
-            <Home size={20} />
-          </IconBtn>
-        )}
-        <div className="relative max-w-2xl flex-1">
-          <Search size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-on-variant" />
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => {
-              const v = e.target.value;
-              // hidden admin entry: typing /admin jumps to the admin screen
-              if (v.trim() === '/admin') {
-                setQuery('');
-                setScreen('admin');
-                return;
-              }
-              setQuery(v);
-            }}
-            placeholder={t('איתור ספר בספרייה', lang)}
-            className="h-11 w-full rounded-full border border-outline-variant bg-surface-2 pr-11 pl-10 text-[15px] outline-none transition focus:border-primary focus:bg-surface"
-          />
-          {query && (
-            <button onClick={() => setQuery('')} className="absolute left-3 top-1/2 -translate-y-1/2 text-on-variant">
-              <X size={18} />
-            </button>
+    <div className="relative flex h-full flex-col bg-panel">
+      {/* ── הסרגל העליון הצף (AppTopBar) ── */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
+        <div className="pointer-events-auto bg-surface-2 shadow-[0_1px_3px_rgba(0,0,0,0.13)]">
+          <div className="flex h-14 items-center gap-2 px-2">
+            {/* פעולות ניווט (right in RTL) — מצטמצמות ברוחב צר (ResponsiveActionBar) */}
+            <div className="flex shrink-0 items-center gap-0.5 pl-1">
+              <BarIconBtn title="חזרה לתיקיה הקודמת" onClick={goUp} disabled={!path || Boolean(debouncedQuery.trim())}>
+                <ArrowUp size={20} />
+              </BarIconBtn>
+              {maxNavButtons > 1 && (
+                <BarIconBtn title="עדכון ספרייה" onClick={reloadLibrary}>
+                  <RotateCw size={20} />
+                </BarIconBtn>
+              )}
+              {maxNavButtons > 2 && (
+                <BarIconBtn title="חזרה לתיקיה הראשית" onClick={goHome} disabled={!path && !query}>
+                  <House size={20} />
+                </BarIconBtn>
+              )}
+              {maxNavButtons > 3 && (
+                <BarIconBtn title="טעינה מחדש" onClick={reloadLibrary}>
+                  <RefreshCw size={20} />
+                </BarIconBtn>
+              )}
+            </div>
+
+            {/* שדה האיתור במרכז */}
+            <div className="flex min-w-0 flex-1 justify-center">
+              <div className="relative w-full" style={{ maxWidth: SEARCH_FIELD_MAX_WIDTH }}>
+                <Search size={20} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-on-variant" />
+                <input
+                  ref={inputRef}
+                  value={query}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    // hidden admin entry: typing /admin jumps to the admin screen
+                    if (v.trim() === '/admin') {
+                      setQuery('');
+                      setScreen('admin');
+                      return;
+                    }
+                    setQuery(v);
+                  }}
+                  placeholder={categoryName ? `איתור ספר או מחבר ב${categoryName}` : t('איתור ספר או מחבר', lang)}
+                  className="w-full rounded-lg bg-on-surface/[0.07] pr-10 pl-10 text-[15px] text-on-surface outline-none transition-colors placeholder:text-on-variant focus:bg-primary/[0.12]"
+                  style={{ height: SEARCH_FIELD_HEIGHT }}
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery('')}
+                    title="נקה"
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface"
+                  >
+                    <X size={18} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* פריטי סיום (left in RTL) */}
+            <div className="flex shrink-0 items-center gap-0.5 pr-1">
+              {dafYomiInline && <LibraryDafYomi onOpenDaf={openDafYomiToday} />}
+              <span className="mx-1 h-6 w-px bg-outline-variant/70" />
+              <BarIconBtn
+                title={grid ? 'תצוגת רשימה' : 'תצוגת רשת'}
+                onClick={() => updateSettings({ libraryViewMode: grid ? 'list' : 'grid' })}
+              >
+                {grid ? <ListIcon size={20} /> : <Folder size={20} />}
+              </BarIconBtn>
+              <BarIconBtn
+                title={settings.showBookPreview ? 'הסתר תצוגה מקדימה' : 'הצג תצוגה מקדימה'}
+                selected={settings.showBookPreview}
+                onClick={() => updateSettings({ showBookPreview: !settings.showBookPreview })}
+              >
+                {settings.showBookPreview ? <Eye size={20} /> : <EyeOff size={20} />}
+              </BarIconBtn>
+              <BarIconBtn title="הגדרות" onClick={() => setScreen('settings')}>
+                <SettingsIcon size={20} />
+              </BarIconBtn>
+            </div>
+          </div>
+          {/* השורה השנייה: דף יומי ברוחב צר */}
+          {!dafYomiInline && (
+            <div
+              className={`overflow-hidden transition-all duration-200 ${secondaryRowVisible ? 'max-h-14 opacity-100' : 'max-h-0 opacity-0'}`}
+            >
+              <div className="h-px w-full bg-outline-variant/40" />
+              <div className="flex items-center justify-center" style={{ height: SECONDARY_ROW_HEIGHT }}>
+                <LibraryDafYomi onOpenDaf={openDafYomiToday} />
+              </div>
+            </div>
           )}
-        </div>
-        <div className="mr-auto flex items-center gap-1">
-          <IconBtn title={grid ? 'תצוגת רשימה' : 'תצוגת רשת'} onClick={() => updateSettings({ libraryViewMode: grid ? 'list' : 'grid' })}>
-            {grid ? <List size={20} /> : <LayoutGrid size={20} />}
-          </IconBtn>
-          <IconBtn title="רענן ספרייה" onClick={reloadLibrary}>
-            <RefreshCw size={19} />
-          </IconBtn>
         </div>
       </div>
 
-      {/* breadcrumbs */}
-      {!query && (
-        <div className="flex items-center gap-1 overflow-x-auto px-4 py-2 text-sm text-on-variant md:px-6">
-          <button onClick={() => setPath('')} className={`rounded px-1.5 py-0.5 hover:bg-surface-3 ${!path ? 'font-medium text-on-surface' : ''}`}>
-            {t('ספרייה', lang)}
-          </button>
-          {crumbs.map((c, i) => (
-            <span key={i} className="flex items-center gap-1 whitespace-nowrap">
-              <ChevronLeft size={14} />
-              <button
-                onClick={() => setPath(crumbs.slice(0, i + 1).join('/'))}
-                className={`rounded px-1.5 py-0.5 hover:bg-surface-3 ${i === crumbs.length - 1 ? 'font-medium text-on-surface' : ''}`}
-              >
-                {c}
-              </button>
-            </span>
-          ))}
+      {/* ── פירורי לחם ── */}
+      {path && !debouncedQuery && (
+        <div className="absolute inset-x-0 z-20 bg-panel" style={{ top: TOP_BAR_HEIGHT }}>
+          <BreadcrumbBar crumbs={crumbs} onNavigate={(i) => setPath(crumbs.slice(0, i + 1).join('/'))} onHome={goHome} />
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 overflow-hidden flex-col lg:flex-row">
-      <div ref={listRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-2 pb-6 md:px-5">
-        {libraryLoading && !library && <Spinner label="טוען את הספרייה..." />}
-        {libraryError && !library && (
-          <EmptyState icon={<BookText size={56} />} title="לא ניתן לטעון את הספרייה" hint={libraryError}>
-            <Btn variant="filled" onClick={reloadLibrary}>
-              <RefreshCw size={16} /> נסה שוב
-            </Btn>
-          </EmptyState>
-        )}
+      {/* ── גוף התוכן ── */}
+      <div
+        className="min-h-0 flex-1 overflow-hidden"
+        style={{
+          paddingTop: TOP_BAR_HEIGHT + (!dafYomiInline && secondaryRowVisible ? SECONDARY_ROW_HEIGHT : 0) + (path && !debouncedQuery ? 40 : 0),
+          transition: 'padding-top 200ms ease',
+        }}
+      >
+        <div className="flex h-full flex-col lg:flex-row">
+          <div ref={listRef} onScroll={handleScroll} onKeyDown={handleLibraryKeyDown} className="min-h-0 min-w-0 flex-1 overflow-y-auto pb-6">
+            {libraryLoading && !library && <Spinner label="טוען את הספרייה..." />}
+            {libraryError && !library && (
+              <EmptyState icon={<BookText size={56} />} title="לא ניתן לטעון את הספרייה" hint={libraryError}>
+                <Btn variant="filled" onClick={reloadLibrary}>
+                  <RefreshCw size={16} /> נסה שוב
+                </Btn>
+              </EmptyState>
+            )}
 
-        {library && results && (
-          <div className="fade-in mx-auto max-w-5xl">
-            <div className="px-3 py-2 text-sm text-on-variant">
-              {results.length === 0 ? 'לא נמצאו ספרים' : `נמצאו ${results.length}${results.length >= 300 ? '+' : ''} ספרים`}
-            </div>
-            <div className={grid ? 'grid grid-cols-2 gap-3 p-2 sm:grid-cols-3 lg:grid-cols-5' : ''}>
-              {results.map((b) => (
-                <BookRow key={String(b.id)} b={b} showPath />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {library && !results && node && (
-          <div className="fade-in mx-auto max-w-5xl">
-            {!path && <DailyStudyStrip />}
-            {!path && recent.length > 0 && (
-              <div className="mb-4 px-2 pt-1">
-                <div className="mb-2 flex items-center justify-between px-1 text-sm text-on-variant">
-                  <span>{t('המשך קריאה', lang)}</span>
-                  <button onClick={() => { if (confirm('למחוק את כל היסטוריית הקריאה?')) clearHistory(); }} className="text-xs text-primary hover:underline">
-                    {t('נקה היסטוריה', lang)}
-                  </button>
-                </div>
-                <div className="flex gap-2 overflow-x-auto pb-1">
-                  {recent.map((h) => (
-                    <div key={h.id} className="group relative min-w-[160px] max-w-[210px] shrink-0 rounded-2xl bg-sec-container text-on-sec-container transition hover:brightness-95">
-                      <button onClick={() => openBook({ id: h.bookId, title: h.bookTitle, categoryPath: h.category }, h.lastPosition)} className="w-full px-4 py-2.5 pl-8 text-start">
-                        <div className="truncate text-sm font-medium">{h.bookTitle}</div>
-                        <div className="truncate text-xs opacity-70">{h.lastSection || `שורה ${h.lastPosition ?? 1}`}</div>
-                      </button>
-                      <button
-                        onClick={() => removeHistoryItem(h)}
-                        className="absolute left-1.5 top-1.5 rounded-full p-1 opacity-50 hover:bg-surface/50 hover:opacity-100"
-                        title="הסר מההיסטוריה"
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+            {library && results && (
+              <div className="fade-in">
+                {filteredBooks!.length === 0 && displayCategories.length === 0 ? (
+                  <div className="flex min-h-[420px] flex-col items-center justify-center">
+                    <EmptyState
+                      title={emptyMessage}
+                      icon={<FileSearch size={64} />}
+                    >
+                      <div className="mt-1 flex items-center gap-2">
+                        <Btn onClick={goUp}>
+                          <ArrowUp size={18} /> חזור
+                        </Btn>
+                        <Btn onClick={goHome}>
+                          <House size={18} /> בית
+                        </Btn>
+                      </div>
+                    </EmptyState>
+                  </div>
+                ) : (
+                  <>
+                    {topicChips.length > 0 && (
+                      <TopicChips
+                        items={topicChips}
+                        selected={selectedTopics}
+                        onToggle={(topic) => {
+                          setSelectedTopics((prev) => (prev.includes(topic) ? prev.filter((t) => t !== topic) : [...prev, topic]));
+                          requestAnimationFrame(() => inputRef.current?.focus());
+                        }}
+                      />
+                    )}
+                    {grid ? (
+                      <LibraryGrid
+                        cols={cols}
+                        aspect={aspect}
+                        items={[
+                          // במקור: בתצוגת רשת מוצגים עד 100 תוצאות
+                          ...filteredBooks!.slice(0, 100).map((b) => (
+                            <BookGridCard
+                              key={String(b.id)}
+                              b={b}
+                              showTopics
+                              selected={selectedBookIds.includes(String(b.id))}
+                              onCardClick={(e) => handleBookClick(b, e)}
+                              onCardDoubleClick={(e) => handleBookDoubleClick(b, e)}
+                              onInfo={() => setInfoBook(b)}
+                              onMore={(x, y, el) => openBookContextMenu(b, x, y, el)}
+                              interactionProps={bookInteractionProps(b)}
+                            />
+                          )),
+                          ...displayCategories.map((c) => (
+                            <CategoryGridCard
+                              key={c.path}
+                              name={c.name}
+                              onOpen={() => { setPath(c.path); setSelectedTopics([]); requestAnimationFrame(() => inputRef.current?.focus()); }}
+                            />
+                          )),
+                        ]}
+                      />
+                    ) : (
+                      <div className="px-4 py-2">
+                        {filteredBooks!.map((b) => (
+                          <div key={String(b.id)}>{bookRowPropsFor(b, 'search', true)}</div>
+                        ))}
+                        {displayCategories.map((c) => (
+                          <CategorySearchListRow key={c.path} name={c.name} onOpen={() => { setPath(c.path); setSelectedTopics([]); requestAnimationFrame(() => inputRef.current?.focus()); }} />
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             )}
 
-            <div className={grid ? 'grid grid-cols-2 gap-3 p-2 sm:grid-cols-3 lg:grid-cols-5' : ''}>
-              {node.children.map((c) =>
-                grid ? (
-                  <button
-                    key={c.path}
-                    onClick={() => setPath(c.path)}
-                    className="flex h-28 flex-col items-center justify-center gap-2 rounded-2xl bg-sec-container p-3 text-center text-on-sec-container transition hover:brightness-95"
-                  >
-                    <Folder size={28} />
-                    <span className="line-clamp-2 text-sm font-medium leading-tight">{c.name}</span>
-                    <span className="text-[11px] opacity-70">{c.count} ספרים</span>
-                  </button>
+            {library && !results && node && (
+              <div className="fade-in">
+                {grid ? (
+                  <LibraryGrid
+                    cols={cols}
+                    aspect={aspect}
+                    items={[
+                      ...node.children.map((c) => (
+                        <CategoryGridCard key={c.path} name={c.name} onOpen={() => { setPath(c.path); requestAnimationFrame(() => inputRef.current?.focus()); }} />
+                      )),
+                      ...node.books.map((b) => (
+                        <BookGridCard
+                          key={String(b.id)}
+                          b={b}
+                          selected={selectedBookIds.includes(String(b.id))}
+                          onCardClick={(e) => handleBookClick(b, e)}
+                          onCardDoubleClick={(e) => handleBookDoubleClick(b, e)}
+                          onInfo={() => setInfoBook(b)}
+                          onMore={(x, y, el) => openBookContextMenu(b, x, y, el)}
+                          interactionProps={bookInteractionProps(b)}
+                        />
+                      )),
+                    ]}
+                  />
                 ) : (
+                  <div className="px-4 py-2">
+                    {node.children.map((c) => (
+                      <ExpandableCategory
+                        key={c.path}
+                        node={c as unknown as LibraryCategoryNode}
+                        level={0}
+                        expandedPaths={expandedPaths}
+                        togglePath={togglePath}
+                        bookRowProps={bookRowPropsFor}
+                      />
+                    ))}
+                    {node.books.map((b) => bookRowPropsFor(b, 'root'))}
+                    {node.children.length === 0 && node.books.length === 0 && (
+                      <EmptyState icon={<Folder size={52} />} title="התיקייה ריקה" />
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {selectedBooks.length > 0 && (
+              <div className="sticky bottom-0 z-20 mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant bg-surface-2/95 px-4 py-3 shadow-[0_-4px_14px_rgba(0,0,0,0.08)] backdrop-blur motion-reduce:transition-none">
+                <span role="status" aria-live="polite" className="text-sm font-medium text-on-surface">
+                  {lang === 'en' ? `${selectedBooks.length} books selected` : `${selectedBooks.length} ספרים נבחרו`}
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
                   <button
-                    key={c.path}
-                    onClick={() => setPath(c.path)}
-                    className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-start transition hover:bg-surface-3"
+                    type="button"
+                    onClick={() => {
+                      setSelectedBookIds([]);
+                      setSelectionAnchorId(null);
+                      selectionGestureRef.current = false;
+                    }}
+                    className="rounded-lg px-3 py-2 text-sm text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
-                    <Folder size={22} className="shrink-0 text-primary" fill="currentColor" fillOpacity={0.15} />
-                    <span className="flex-1 truncate text-[17px] font-medium">{c.name}</span>
-                    <span className="text-xs text-on-variant">{c.count}</span>
-                    <ChevronLeft size={16} className="text-on-variant" />
+                    {lang === 'en' ? 'Clear selection' : 'ביטול בחירה'}
                   </button>
-                ),
-              )}
-              {node.books.map((b) => (
-                <BookRow key={String(b.id)} b={b} />
-              ))}
-            </div>
-            {node.children.length === 0 && node.books.length === 0 && (
-              <EmptyState icon={<Folder size={52} />} title="התיקייה ריקה" />
+                  <button
+                    type="button"
+                    onClick={handleOpenSelectedBooks}
+                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                  >
+                    <BookOpen size={16} />
+                    {lang === 'en' ? 'Open selected' : 'פתח נבחרים'}
+                  </button>
+                </div>
+              </div>
             )}
           </div>
-        )}
-        {selectedBooks.length > 0 && (
-          <div className="sticky bottom-0 z-20 mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant bg-surface-2/95 px-4 py-3 shadow-[0_-4px_14px_rgba(0,0,0,0.08)] backdrop-blur motion-reduce:transition-none">
-            <span role="status" aria-live="polite" className="text-sm font-medium text-on-surface">
-              {lang === 'en' ? `${selectedBooks.length} books selected` : `${selectedBooks.length} ספרים נבחרו`}
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedBookIds([]);
-                  setSelectionAnchorId(null);
-                  selectionGestureRef.current = false;
-                }}
-                className="rounded-lg px-3 py-2 text-sm text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                {lang === 'en' ? 'Clear selection' : 'ביטול בחירה'}
-              </button>
-              <button
-                type="button"
-                onClick={handleOpenSelectedBooks}
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-              >
-                <BookOpen size={16} />
-                {lang === 'en' ? 'Open selected' : 'פתח נבחרים'}
-              </button>
-            </div>
-          </div>
-        )}
+
+          {/* ── חלונית תצוגה מקדימה ── */}
+          {previewBook && settings.showBookPreview && (
+            <aside className="flex max-h-[45vh] min-h-0 w-full max-w-none shrink-0 flex-col border-t border-outline-variant bg-surface lg:max-h-none lg:w-[390px] lg:max-w-[390px] lg:border-t-0 lg:border-r">
+              <div className="flex items-center gap-3 border-b border-outline-variant p-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container"><BookText size={20} /></div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-base font-bold text-on-surface">{previewBook.title}</h2>
+                  <p className="truncate text-xs text-on-variant">{[previewBook.author, previewBook.categoryPath].filter(Boolean).join(' · ')}</p>
+                </div>
+                <button type="button" onClick={() => setPreviewBook(null)} className="rounded-full p-2 text-on-variant hover:bg-surface-3 hover:text-on-surface" title="סגור"><X size={18} /></button>
+              </div>
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+                {tocLoading && <Spinner label="טוען תוכן עניינים..." />}
+                {!tocLoading && tocLevels.length === 0 && <p className="text-xs text-on-variant">אין תוכן עניינים לספר זה.</p>}
+                {tocLevels.map((level, depth) => (
+                  <ChapterGrid
+                    key={depth}
+                    label={level.label}
+                    nodes={level.nodes}
+                    selectedIndex={tocPath[depth]?.entry.index ?? null}
+                    onPick={(item) => pickTocNode(depth, item)}
+                    onOpen={(item) => openPreviewAt(item.entry.index)}
+                  />
+                ))}
+                {toc.length > 0 && (
+                  <label className="block text-xs text-on-variant">
+                    מספר שורה
+                    <input type="number" min={1} value={selectedLine} onChange={(event) => setSelectedLine(Math.max(1, Number(event.target.value) || 1))} className="mt-1 h-9 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm outline-none focus:border-primary" />
+                  </label>
+                )}
+              </div>
+              <div className="border-t border-outline-variant p-3">
+                <Btn variant="filled" className="w-full" onClick={() => openPreviewAt(selectedLine)}>פתח {tocPath.length ? tocPath[tocPath.length - 1].entry.title : 'ספר'}</Btn>
+                <p className="mt-1 text-center text-[11px] text-on-variant">לחיצה אחת מציגה ראשי פרקים נוספים; לחיצה כפולה פותחת בפרק הנבחר</p>
+              </div>
+            </aside>
+          )}
+        </div>
       </div>
-      {previewBook && (
-        <aside className="flex max-h-[45vh] min-h-0 w-full max-w-none shrink-0 flex-col border-t border-outline-variant bg-surface-1 lg:max-h-none lg:w-[390px] lg:max-w-[390px] lg:border-t-0 lg:border-r">
-          <div className="flex items-center gap-3 border-b border-outline-variant p-4">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-container text-on-primary-container"><BookOpen size={21} /></div>
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate text-base font-medium">{previewBook.title}</h2>
-              <p className="truncate text-xs text-on-variant">{previewBook.categoryPath}</p>
-            </div>
-            <button type="button" onClick={() => setPreviewBook(null)} className="rounded-full p-2 text-on-variant hover:bg-surface-3" title="סגור"><X size={18} /></button>
-          </div>
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-            {tocLoading && <Spinner label="טוען תוכן עניינים..." />}
-            {!tocLoading && tocLevels.length === 0 && <p className="text-xs text-on-variant">אין תוכן עניינים לספר זה.</p>}
-            {tocLevels.map((level, depth) => (
-              <ChapterGrid
-                key={depth}
-                label={level.label}
-                nodes={level.nodes}
-                selectedIndex={tocPath[depth]?.entry.index ?? null}
-                onPick={(item) => pickTocNode(depth, item)}
-                onOpen={(item) => openPreviewAt(item.entry.index)}
-              />
-            ))}
-            {toc.length > 0 && (
-              <label className="block text-xs text-on-variant">
-                מספר שורה
-                <input type="number" min={1} value={selectedLine} onChange={(event) => setSelectedLine(Math.max(1, Number(event.target.value) || 1))} className="mt-1 h-9 w-full rounded-xl border border-outline-variant bg-surface px-3 text-sm outline-none focus:border-primary" />
-              </label>
-            )}
-          </div>
-          <div className="border-t border-outline-variant p-3">
-            <Btn variant="filled" className="w-full" onClick={() => openPreviewAt(selectedLine)}>פתח {tocPath.length ? tocPath[tocPath.length - 1].entry.title : 'ספר'}</Btn>
-            <p className="mt-1 text-center text-[11px] text-on-variant">לחיצה אחת מציגה ראשי פרקים נוספים; לחיצה כפולה פותחת בפרק הנבחר</p>
-          </div>
-        </aside>
-      )}
-      </div>
+
+      {/* ── תפריט הקשר לספר ── */}
       {bookContextMenu && library && (() => {
         const contextBook = library.books.find((book) => String(book.id) === bookContextMenu.bookId);
         if (!contextBook) return null;
@@ -731,7 +1464,7 @@ export default function LibraryBrowser() {
               role="menu"
               aria-label={lang === 'en' ? 'Book options' : 'אפשרויות ספר'}
               dir={lang === 'en' ? 'ltr' : 'rtl'}
-              className="fixed z-[121] min-w-[190px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-outline-variant bg-surface-2 p-1.5 text-sm text-on-surface shadow-2xl motion-reduce:transition-none"
+              className="fixed z-[121] min-w-[190px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-outline-variant bg-surface-2 p-1.5 text-sm text-on-surface shadow-2xl motion-reduce:transition-none"
               style={{
                 left: bookContextMenuPosition?.left ?? bookContextMenu.x,
                 top: bookContextMenuPosition?.top ?? bookContextMenu.y,
@@ -753,7 +1486,7 @@ export default function LibraryBrowser() {
                   closeBookContextMenu(true);
                 }}
               >
-                {isSelected ? <Check size={16} /> : <Plus size={16} />}
+                {isSelected ? <CheckIcon size={16} /> : <PlusIcon />}
                 <span>{action.label}</span>
               </button>
               {shouldOfferTextOpenContextAction(contextBook) && (
