@@ -60,6 +60,10 @@ test('physical key codes preserve Latin shortcuts under Hebrew keyboard layouts'
     getReaderPaneShortcutFromEvent(keyEvent({ key: 'כ', code: 'KeyL' })),
     'ctrl+shift+l',
   );
+  assert.equal(
+    getReaderPaneShortcutFromEvent(keyEvent({ key: ' ', code: 'Space' })),
+    'ctrl+shift+space',
+  );
 });
 
 test('modifier combinations must match exactly', () => {
@@ -76,6 +80,7 @@ test('malformed and unmodified shortcuts are rejected', () => {
   assert.equal(normalizeReaderPaneShortcut('ctrl+ctrl+l'), null);
   assert.equal(normalizeReaderPaneShortcut('ctrl+shift+l+x'), null);
   assert.equal(normalizeReaderPaneShortcut('ctrl+shift+כ'), null);
+  assert.equal(normalizeReaderPaneShortcut('ctrl++l'), null);
   assert.equal(normalizeReaderPaneShortcut(''), '');
   assert.equal(normalizeReaderPaneShortcut('meta+shift+l'), 'ctrl+shift+l');
 });
