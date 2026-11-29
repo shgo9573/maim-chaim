@@ -5,7 +5,7 @@
 // columns = floor(width/88).clamp(2,5), רווח 8, קוביית AppCard ריבועית —
 // אייקון עד 36 + תווית 11px בשתי שורות; סימון ✓ לכלי שנפתח.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutGrid, X, ArrowUpDown, Search } from 'lucide-react';
+import { LayoutGrid, X, ArrowUpDown } from 'lucide-react';
 import { useApp } from '../store';
 import { AVAILABLE_TOOL_IDS, orderedBuiltInTools, type BuiltInToolMeta } from '../utils/toolsCatalog';
 
@@ -20,7 +20,6 @@ export const kBuiltInToolsGroupLabel = 'כלים';
 
 export default function ToolsLauncher() {
   const { settings, tabs, openToolTab, closeToolsLauncher, toast } = useApp();
-  const [query, setQuery] = useState('');
   const [sortMode, setSortMode] = useState<'personal' | 'alphabetical'>('personal');
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -42,13 +41,11 @@ export default function ToolsLauncher() {
 
   const tools = useMemo(() => {
     let list = orderedBuiltInTools().filter((t) => !hidden.includes(t.toolId));
-    const nq = query.trim().toLowerCase();
-    if (nq) list = list.filter((t) => t.label.toLowerCase().includes(nq));
     if (sortMode === 'alphabetical') {
       list = [...list].sort((a, b) => a.label.localeCompare(b.label, 'he'));
     }
     return list;
-  }, [hidden, query, sortMode]);
+  }, [hidden, sortMode]);
 
   const [cols, setCols] = useState(4);
 
@@ -102,19 +99,9 @@ export default function ToolsLauncher() {
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col p-3">
-          {/* חיפוש + סדר */}
+          {/* סדר (החיפוש הוסר — אין תוספים, 9 כלים בלבד) */}
           <div className="flex items-center gap-1">
-            <div className="relative flex-1">
-              <Search size={15} className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-on-variant" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="חיפוש כלי או תוסף"
-                autoFocus
-                className="h-9 w-full rounded-lg border-none bg-[var(--c-hover)] ps-8 pe-3 text-[13px] text-on-surface outline-none placeholder:text-on-variant focus:bg-primary/10"
-              />
-            </div>
-            <div className="relative">
+            <div className="relative ms-auto">
               <button
                 type="button"
                 onClick={() => setSortMenuOpen((o) => !o)}
@@ -152,12 +139,7 @@ export default function ToolsLauncher() {
 
           {/* הרשת */}
           <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-[14px] scrollbar-thin" style={{ scrollbarGutter: 'stable' }}>
-            {tools.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-                <Search size={64} className="text-on-surface/30" />
-                <div className="text-[18px] text-on-surface/60">לא נמצאו תוצאות</div>
-              </div>
-            ) : (
+            {(
               <>
                 <div className="pb-2 pe-0 pt-2 text-[14px] font-bold text-secondary">{kBuiltInToolsGroupLabel}</div>
                 <div

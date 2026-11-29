@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, useEffect, useLayoutEffect, useCallback, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowUp, RotateCw, RefreshCw, House, Search, X, Eye, EyeOff, Settings as SettingsIcon, FileSearch,
+  ArrowUp, RefreshCw, House, Search, X, Eye, EyeOff, Settings as SettingsIcon, FileSearch,
   CalendarDays, BookText, Folder, FolderOpen, Info, MoreVertical, ChevronLeft, BookOpen, List as ListIcon,
 } from 'lucide-react';
 import { useApp } from '../store';
@@ -1144,19 +1144,9 @@ export default function LibraryBrowser() {
               <BarIconBtn title="חזרה לתיקיה הקודמת" onClick={goUp} disabled={!path || Boolean(debouncedQuery.trim())}>
                 <ArrowUp size={20} />
               </BarIconBtn>
-              {maxNavButtons > 1 && (
-                <BarIconBtn title="עדכון ספרייה" onClick={reloadLibrary}>
-                  <RotateCw size={20} />
-                </BarIconBtn>
-              )}
               {maxNavButtons > 2 && (
                 <BarIconBtn title="חזרה לתיקיה הראשית" onClick={goHome} disabled={!path && !query}>
                   <House size={20} />
-                </BarIconBtn>
-              )}
-              {maxNavButtons > 3 && (
-                <BarIconBtn title="טעינה מחדש" onClick={reloadLibrary}>
-                  <RefreshCw size={20} />
                 </BarIconBtn>
               )}
             </div>

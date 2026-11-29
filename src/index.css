@@ -388,3 +388,10 @@ mark.hl {
 @media (prefers-reduced-motion: reduce) {
   .slide-panel, .menu-panel { animation: none; }
 }
+
+/* תוצאות חיפוש: דילוג על פריסה/ציור של שורות מחוץ לתצוגה — מקטין דרמטית את זמן
+   הרינדור בין קבלת התשובה מהמנוע להצגתה (רנדור של ~100 שורות נעשה בהדרגה בזמן גלילה). */
+.search-result-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 118px;
+}

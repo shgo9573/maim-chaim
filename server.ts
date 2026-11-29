@@ -2118,8 +2118,13 @@ app.post('/api/search', searchRateLimiter, requireSearchToken, async (req, res) 
     const categoryBookIds = getBookIdsForCategory(category);
     if (categoryBookIds && categoryBookIds.length > 0) {
       if (Array.isArray(searchPayload.book_ids) && searchPayload.book_ids.length > 0) {
-        const catSet = new Set(categoryBookIds);
-        searchPayload.book_ids = searchPayload.book_ids.filter((id: number) => catSet.has(id));
+        // The client selected whole categories (facets tree) AND individual books:
+        // their union defines the search scope (the intersection would empty it).
+        const merged = new Set<number>([
+          ...searchPayload.book_ids.map((id: number | string) => Number(id)),
+          ...categoryBookIds,
+        ]);
+        searchPayload.book_ids = Array.from(merged);
       } else {
         searchPayload.book_ids = categoryBookIds;
       }
