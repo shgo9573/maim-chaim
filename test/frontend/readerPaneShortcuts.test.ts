@@ -77,6 +77,7 @@ test('malformed and unmodified shortcuts are rejected', () => {
   assert.equal(normalizeReaderPaneShortcut('ctrl+shift+l+x'), null);
   assert.equal(normalizeReaderPaneShortcut('ctrl+shift+כ'), null);
   assert.equal(normalizeReaderPaneShortcut(''), '');
+  assert.equal(normalizeReaderPaneShortcut('meta+shift+l'), 'ctrl+shift+l');
 });
 
 test('conflicts are detected after normalization and disabled shortcuts do not conflict', () => {
