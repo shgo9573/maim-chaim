@@ -86,9 +86,7 @@ export function normalizeReaderPaneShortcut(value: string): string | null {
   const modifiers = new Set<string>();
   let mainKey: string | null = null;
   for (const token of raw.split('+').map((part) => part.trim()).filter(Boolean)) {
-    const alias = token === 'control' || token === 'cmd' || token === 'command'
-      ? 'ctrl'
-      : token;
+    const alias = ['control', 'cmd', 'command', 'meta'].includes(token) ? 'ctrl' : token;
     if (['ctrl', 'meta', 'alt', 'shift'].includes(alias)) {
       if (modifiers.has(alias)) return null;
       modifiers.add(alias);
