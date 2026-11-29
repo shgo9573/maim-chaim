@@ -14,10 +14,12 @@ import WorkspaceManager from './components/WorkspaceManager';
 import { Modal } from './components/ui';
 import DailyNotifications from './components/DailyNotifications';
 import { Feedback } from './components/MoreScreen';
+import { useWindowLayout } from './hooks/useWindowLayout';
 import TzuratHaDafPage from './components/TzuratHaDafPage';
 
 function Shell() {
   const { screen, dialog, toastMsg, setScreen, setDialog } = useApp();
+  const { usesSideNavigation } = useWindowLayout();
   const [showDevNotice, setShowDevNotice] = useState(true);
   const [showFeedback, setShowFeedback] = useState(false);
 
@@ -51,7 +53,7 @@ function Shell() {
     <div className="flex h-full flex-col bg-surface text-on-surface">
       <DailyNotifications />
       {screen !== 'admin' && <AppTitleBar />}
-      <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
+      <div className={`flex min-h-0 flex-1 ${usesSideNavigation ? 'flex-row' : 'flex-col-reverse'}`}>
       {screen !== 'admin' && <NavRail />}
       <main className="relative min-h-0 min-w-0 flex-1">
         <div className={show('library')}>
