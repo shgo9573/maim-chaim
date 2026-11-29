@@ -31,3 +31,4 @@ __pycache__/
 
 # image search scratch
 image-search/
+tsconfig.*.tsbuildinfo
