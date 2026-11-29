@@ -900,7 +900,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
         anchor.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
         return;
       }
-      const targetLine = findReaderLinkTocLine(toc, plan.target.headings);
+      const targetLine = findReaderLinkTocLine(toc ?? [], plan.target.headings);
       if (targetLine !== undefined) {
         goTo(targetLine);
         return;
