@@ -112,8 +112,8 @@ interface Ctx {
 
   toast: (msg: string) => void;
   toastMsg: string;
-  dialog: null | 'about';
-  setDialog: (d: null | 'about') => void;
+  dialog: null | 'about' | 'history' | 'bookmarks' | 'workspace';
+  setDialog: (d: null | 'about' | 'history' | 'bookmarks' | 'workspace') => void;
 }
 
 const AppCtx = createContext<Ctx>(null as unknown as Ctx);
@@ -226,7 +226,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [recentSearches, setRecentSearches] = useState<RecentSearchItem[]>(() => load(recentSearchKey, []));
   const [toastMsg, setToastMsg] = useState('');
   const [account, setAccount] = useState<Account | null>(() => currentAccount());
-  const [dialog, setDialog] = useState<null | 'about'>(null);
+  const [dialog, setDialog] = useState<null | 'about' | 'history' | 'bookmarks' | 'workspace'>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const saveTimer = useRef<number | undefined>(undefined);
   const histRef = useRef<ReadingHistoryItem[]>([]);

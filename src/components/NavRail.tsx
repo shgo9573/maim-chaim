@@ -1,9 +1,13 @@
-import { Library, FileSearch, BookOpen, Search, LayoutGrid, Settings, Info, Languages, PanelsTopLeft } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Library, FileSearch, BookOpen, Search, LayoutGrid, Settings } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useApp } from '../store';
-import { t } from '../i18n';
-import TabSearch from './TabSearch';
-import WorkspaceManager from './WorkspaceManager';
+
+// ─── סרגל הניווט הצדי — שחזור NavRailItem/NavRailColumn (lib/widgets/navigation) ───
+// רוחב 74 (navRailWidth); פריט: ריפוד אנכי 4 (spaceXS), אינדיקטור-pill בגובה
+// 25 ורוחב מינימלי 56 עם פינות 8 שנצבע secondaryContainer כשנבחר, אייקון 24
+// (onSecondaryContainer נבחר / onSurfaceVariant), רווח 2 ותווית labelSmall
+// (11px) מתחת. למעלה: ספרייה, איתור, עיון, חיפוש, כלים; למטה (Spacer):
+// הגדרות בלבד — כמו במקור.
 
 interface Item {
   key: string;
@@ -14,113 +18,95 @@ interface Item {
   onClick: () => void;
 }
 
+const ICON_SIZE = 24;
+const PILL_HEIGHT = 25;
+const PILL_MIN_WIDTH = 56;
+const RAIL_WIDTH = 74;
+
 export default function NavRail() {
-  const { screen, setScreen, tabs, activeTabId, setActiveTab, closeTab, recentlyClosedTabs, restoreClosedTab, clearRecentlyClosedTabs, openSearch, setDialog, settings, updateSettings } = useApp();
-  const [workspacesOpen, setWorkspacesOpen] = useState(false);
-  const lang = settings.interfaceLanguage || 'he';
-  const isBetaDeployment = typeof window !== 'undefined' && (window.location.pathname === '/beta' || window.location.pathname.startsWith('/beta/'));
-  const activeTab = tabs.find((t) => t.id === activeTabId);
-  const searchActive = screen === 'reading' && activeTab?.kind === 'search';
+  const { screen, setScreen, openSearch } = useApp();
 
   const top: Item[] = [
-    { key: 'library', label: 'ספרייה', icon: <Library size={24} />, tip: 'CTRL+L', selected: screen === 'library', onClick: () => setScreen('library') },
-    { key: 'find', label: 'איתור', icon: <FileSearch size={24} />, tip: 'CTRL+O', selected: screen === 'find', onClick: () => setScreen('find') },
-    { key: 'reading', label: 'עיון', icon: <BookOpen size={24} />, tip: '', selected: screen === 'reading' && !searchActive, onClick: () => setScreen('reading') },
-    { key: 'search', label: 'חיפוש', icon: <Search size={24} />, tip: 'CTRL+Q', selected: searchActive, onClick: () => openSearch() },
-    { key: 'workspaces', label: 'שולחנות עבודה', icon: <PanelsTopLeft size={24} />, tip: '', selected: false, onClick: () => setWorkspacesOpen(true) },
-    { key: 'more', label: 'כלים', icon: <LayoutGrid size={24} />, tip: 'CTRL+M', selected: screen === 'more', onClick: () => setScreen('more') },
+    { key: 'library', label: 'ספרייה', icon: <Library size={ICON_SIZE} />, tip: 'Ctrl+L', selected: screen === 'library', onClick: () => setScreen('library') },
+    { key: 'find', label: 'איתור', icon: <FileSearch size={ICON_SIZE} />, tip: 'Ctrl+O', selected: screen === 'find', onClick: () => setScreen('find') },
+    { key: 'reading', label: 'עיון', icon: <BookOpen size={ICON_SIZE} />, tip: '', selected: screen === 'reading', onClick: () => setScreen('reading') },
+    { key: 'search', label: 'חיפוש', icon: <Search size={ICON_SIZE} />, tip: 'Ctrl+Q', selected: false, onClick: () => openSearch() },
+    { key: 'tools', label: 'כלים', icon: <LayoutGrid size={ICON_SIZE} />, tip: 'Ctrl+M', selected: screen === 'more', onClick: () => setScreen('more') },
   ];
   const bottom: Item[] = [
-    { key: 'settings', label: 'הגדרות', icon: <Settings size={24} />, tip: 'CTRL+,', selected: screen === 'settings', onClick: () => setScreen('settings') },
-    { key: 'about', label: 'אודות', icon: <Info size={24} />, tip: '', selected: false, onClick: () => setDialog('about') },
+    { key: 'settings', label: 'הגדרות', icon: <Settings size={ICON_SIZE} />, tip: 'Ctrl+,', selected: screen === 'settings', onClick: () => setScreen('settings') },
   ];
 
   const render = (it: Item) => (
     <button
       key={it.key}
       onClick={it.onClick}
-      title={it.tip}
-      className="group flex w-full flex-col items-center gap-1 py-1.5 md:w-20"
+      title={it.tip || undefined}
+      aria-label={it.label}
+      aria-current={it.selected ? 'page' : undefined}
+      className="flex w-full flex-col items-center"
+      style={{ padding: `4px 0`, width: RAIL_WIDTH }}
     >
+      {/* אינדיקטור הבחירה (ה-pill) */}
       <span
-        className={`flex h-8 w-16 items-center justify-center rounded-2xl transition-colors ${
-          it.selected ? 'bg-sec-container text-on-sec-container' : 'text-on-variant group-hover:bg-surface-3'
+        className={`flex items-center justify-center rounded-lg transition-colors ${
+          it.selected ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-on-surface/10'
         }`}
+        style={{ height: PILL_HEIGHT, minWidth: PILL_MIN_WIDTH }}
       >
         {it.icon}
       </span>
-      <span className={`text-xs ${it.selected ? 'font-medium text-on-sec-container' : 'text-on-variant'}`}>{t(it.label, lang)}</span>
+      {/* תווית מתחת לאייקון */}
+      <span
+        className={`mt-0.5 truncate text-center text-[11px] leading-[14px] ${
+          it.selected ? 'text-on-sec-container' : 'text-on-variant'
+        }`}
+        style={{ maxWidth: RAIL_WIDTH - 8 }}
+      >
+        {it.label}
+      </span>
     </button>
   );
 
   return (
     <>
-      <nav className="flex shrink-0 flex-row items-center justify-between overflow-x-auto border-t border-outline-variant bg-surface px-1 md:w-20 md:flex-col md:justify-start md:overflow-y-auto md:border-t-0 md:border-l md:px-0 md:py-3">
-      <button
-        onClick={() => setScreen('library')}
-        className="hidden w-20 flex-col items-center gap-1 pb-3 pt-1 text-center text-[15px] font-bold leading-tight text-primary md:flex"
-        title="מיים חיים"
-        aria-label={lang === 'en' ? 'Mayim Chaim home' : 'דף הבית מיים חיים'}
+      {/* מובייל: סרגל תחתון אופקי (NavigationBar) */}
+      <nav
+        className="flex shrink-0 flex-row items-center justify-around overflow-x-auto border-t border-outline-variant bg-surface-2 px-1 py-1 md:hidden"
+        aria-label="ניווט ראשי"
       >
-        <img src="./icon.svg?v=20261012-goldbook" alt="" className="h-10 w-10 rounded-xl object-contain" />
-        <span>{lang === 'en' ? 'Mayim Chaim' : 'מיים חיים'}</span>
-        {isBetaDeployment && (
-          <span
-            title="גרסת בטא — סביבת בדיקה"
-            aria-label="גרסת בטא — סביבת בדיקה"
-            className="rounded-full border border-amber-500/50 bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+        {[...top, ...bottom].map((it) => (
+          <button
+            key={it.key}
+            onClick={it.onClick}
+            title={it.tip || undefined}
+            aria-label={it.label}
+            className="flex min-w-[56px] flex-col items-center px-1 py-1"
           >
-            BETA
-          </span>
-        )}
-      </button>
-      {isBetaDeployment && (
-        <span
-          title="גרסת בטא — סביבת בדיקה"
-          aria-label="גרסת בטא — סביבת בדיקה"
-          className="fixed left-3 top-3 z-[70] rounded-full border border-amber-500/50 bg-amber-100 px-2.5 py-1 text-[10px] font-extrabold tracking-wider text-amber-900 shadow-sm md:hidden dark:bg-amber-950 dark:text-amber-200"
-        >
-          BETA
-        </span>
-      )}
-      {screen !== 'reading' && recentlyClosedTabs.length > 0 && (
-        <div className="flex w-full justify-center md:pb-2">
-          <TabSearch
-            tabs={tabs}
-            recentlyClosedTabs={recentlyClosedTabs}
-            activeTabId={activeTabId}
-            language={lang}
-            onSelect={setActiveTab}
-            onClose={closeTab}
-            onRestoreClosed={restoreClosedTab}
-            onClearRecentlyClosed={clearRecentlyClosedTabs}
-          />
-        </div>
-      )}
-      <div className="flex flex-row md:flex-col md:items-center">{top.map(render)}</div>
-      <div className="hidden md:block md:flex-1" />
-      <button
-        onClick={() => updateSettings({ interfaceLanguage: lang === 'he' ? 'en' : 'he' })}
-        className="group flex w-full flex-col items-center gap-1 py-1 text-on-variant hover:text-primary md:w-20"
-        title={lang === 'he' ? 'Switch interface to English' : 'החלף ממשק לעברית'}
-      >
-        <span className="flex h-8 w-16 items-center justify-center gap-1 rounded-2xl group-hover:bg-surface-3"><Languages size={20} /><span className="text-xs font-semibold">{lang === 'he' ? 'EN' : 'עב'}</span></span>
-        <span className="text-xs">{lang === 'he' ? 'English' : 'עברית'}</span>
-      </button>
-      <a
-        href="https://otzaria.org/"
-        target="_blank"
-        rel="noreferrer"
-        title="האתר מבוסס על תוכנת אוצריא"
-        className="hidden w-20 px-1 pb-1 text-center text-[10px] leading-tight text-on-variant hover:text-primary hover:underline md:block"
-      >
-        {t('מבוסס על', lang)}
-        <br />
-        אוצריא
-      </a>
-      <div className="flex flex-row md:flex-col md:items-center">{bottom.map(render)}</div>
+            <span
+              className={`flex h-[25px] w-[56px] items-center justify-center rounded-lg ${
+                it.selected ? 'bg-sec-container text-on-sec-container' : 'text-on-variant'
+              }`}
+            >
+              {it.icon}
+            </span>
+            <span className={`mt-0.5 text-[11px] leading-[14px] ${it.selected ? 'text-on-sec-container' : 'text-on-variant'}`}>
+              {it.label}
+            </span>
+          </button>
+        ))}
       </nav>
-      {workspacesOpen && <WorkspaceManager onClose={() => setWorkspacesOpen(false)} />}
+
+      {/* דסקטופ: עמודת סרגל צדדית (NavRailColumn: items, Spacer, settings) */}
+      <nav
+        className="hidden shrink-0 flex-col items-center overflow-y-auto bg-surface-2 py-1 md:flex"
+        style={{ width: RAIL_WIDTH, borderInlineEnd: '1px solid color-mix(in srgb, var(--c-outline-variant) 70%, transparent)' }}
+        aria-label="ניווט ראשי"
+      >
+        {top.map(render)}
+        <div className="flex-1" />
+        {bottom.map(render)}
+      </nav>
     </>
   );
 }

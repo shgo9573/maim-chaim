@@ -8,12 +8,16 @@ import SettingsScreen from './components/SettingsScreen';
 import FindScreen from './components/FindScreen';
 import AdminStats from './components/AdminStats';
 import { AboutDialog } from './components/Dialogs';
+import AppTitleBar from './components/AppTitleBar';
+import { Bookmarks, HistoryView } from './components/MoreScreen';
+import WorkspaceManager from './components/WorkspaceManager';
+import { Modal } from './components/ui';
 import DailyNotifications from './components/DailyNotifications';
 import { Feedback } from './components/MoreScreen';
 import TzuratHaDafPage from './components/TzuratHaDafPage';
 
 function Shell() {
-  const { screen, dialog, toastMsg, setScreen } = useApp();
+  const { screen, dialog, toastMsg, setScreen, setDialog } = useApp();
   const [showDevNotice, setShowDevNotice] = useState(true);
   const [showFeedback, setShowFeedback] = useState(false);
 
@@ -44,8 +48,10 @@ function Shell() {
   // keep screens mounted so state (scroll positions, search text) is preserved
   const show = (s: string) => (screen === s ? 'h-full' : 'hidden');
   return (
-    <div className="flex h-full flex-col-reverse bg-surface text-on-surface md:flex-row">
+    <div className="flex h-full flex-col bg-surface text-on-surface">
       <DailyNotifications />
+      {screen !== 'admin' && <AppTitleBar />}
+      <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
       {screen !== 'admin' && <NavRail />}
       <main className="relative min-h-0 min-w-0 flex-1">
         <div className={show('library')}>
@@ -59,7 +65,19 @@ function Shell() {
         <div className={show('settings')}>{screen === 'settings' && <SettingsScreen />}</div>
         <div className={show('admin')}>{screen === 'admin' && <AdminStats />}</div>
       </main>
+      </div>
       {dialog === 'about' && <AboutDialog />}
+      {dialog === 'history' && (
+        <Modal title="היסטוריה" onClose={() => setDialog(null)} width="max-w-2xl">
+          <div className="max-h-[70vh] overflow-y-auto px-2 pb-4"><HistoryView /></div>
+        </Modal>
+      )}
+      {dialog === 'bookmarks' && (
+        <Modal title="סימניות" onClose={() => setDialog(null)} width="max-w-2xl">
+          <div className="max-h-[70vh] overflow-y-auto px-2 pb-4"><Bookmarks /></div>
+        </Modal>
+      )}
+      {dialog === 'workspace' && <WorkspaceManager onClose={() => setDialog(null)} />}
       {toastMsg && (
         <div className="fade-in fixed bottom-20 right-1/2 z-[60] translate-x-1/2 rounded-xl bg-on-surface px-5 py-3 text-sm text-surface shadow-lg md:bottom-6">
           {toastMsg}
