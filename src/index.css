@@ -274,14 +274,15 @@ mark.hl {
 }
 
 .reader-tab-close {
-  width: 25px;
+  width: 0;
   height: 25px;
   display: inline-flex;
-  flex: 0 0 25px;
+  flex: 0 0 0;
+  overflow: hidden;
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: opacity 150ms ease;
+  transition: width 150ms ease, opacity 150ms ease;
 }
 
 .reader-tab:not([data-active="true"]):not([data-selected="true"]):hover {
@@ -291,17 +292,15 @@ mark.hl {
 .reader-tab[data-active="true"] .reader-tab-close,
 .reader-tab:hover .reader-tab-close,
 .reader-tab:focus-within .reader-tab-close {
+  width: 25px;
+  flex-basis: 25px;
   opacity: 1;
 }
 
 @container (min-width: 80px) {
   .reader-tab-close {
-    opacity: 1;
-  }
-}
-
-@media (hover: none) {
-  .reader-tab-close {
+    width: 25px;
+    flex-basis: 25px;
     opacity: 1;
   }
 }
