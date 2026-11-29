@@ -10,9 +10,9 @@ import { EmptyState, IconBtn, Spinner } from './ui';
 import { hebrewNumber, masechtaForName, parseDafRef } from '../utils/talmud';
 import { EXCLUDED_BOOK_NOTICE, isExcludedBook } from '../utils/bookFilter';
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
-import { parseReaderLinkTarget, readerLinkCanOpenInBackground } from '../utils/readerLinks';
+import { findReaderLinkTocLine, parseReaderLinkTarget, readerAnchorMatches, readerLinkCanOpenInBackground } from '../utils/readerLinks';
 import { planReaderLinkOpen } from '../utils/readerLinkOpen';
-import { findTocLine } from '../utils/studyLinks';
+
 import { findUniqueReaderCommentaryBook, groupReaderCommentaryLinks } from '../utils/readerCommentaryContextMenu';
 import { groupReaderReferenceLinks } from '../utils/readerReferenceContextMenu';
 import { findAcronymMatches, getReaderWordAtPoint, isLikelyAcronym, summarizeAcronymMeaning } from '../utils/readerAcronymLookup';
@@ -887,22 +887,20 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
     if (plan.status === 'anchor') {
       if (inBackground) return;
       const root = scRef.current;
-      const anchorId = plan.target.headings.join('#');
-      const anchor = root
-        ? Array.from(root.querySelectorAll<HTMLElement>('[id]')).find((element) => element.id === anchorId)
+      // A single fragment can be an HTML id/name (for example a footnote).
+      // Multiple raw # segments are a TOC path, not one literal DOM id.
+      const anchorId = plan.target.headings.length === 1 ? plan.target.headings[0] : '';
+      const anchor = root && anchorId
+        ? Array.from(root.querySelectorAll<HTMLElement>('[id], [name]')).find((element) =>
+            readerAnchorMatches(element.getAttribute('id'), element.getAttribute('name'), anchorId),
+          )
         : undefined;
       if (anchor) {
         const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
         anchor.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
         return;
       }
-      let targetLine: number | undefined;
-      if (toc) {
-        for (const heading of [...plan.target.headings].reverse()) {
-          targetLine = findTocLine(toc, [heading]);
-          if (targetLine !== undefined) break;
-        }
-      }
+      const targetLine = findReaderLinkTocLine(toc, plan.target.headings);
       if (targetLine !== undefined) {
         goTo(targetLine);
         return;
@@ -915,11 +913,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
     if (plan.target.kind === 'book' && plan.target.headings.length > 0) {
       try {
         const targetToc = await api.toc(plan.book.id);
-        let headingLine: number | undefined;
-        for (const heading of [...plan.target.headings].reverse()) {
-          headingLine = findTocLine(targetToc, [heading]);
-          if (headingLine !== undefined) break;
-        }
+        const headingLine = findReaderLinkTocLine(targetToc, plan.target.headings);
         if (headingLine === undefined) {
           toast('לא נמצאה הכותרת המבוקשת; הספר ייפתח בתחילתו');
         } else {
@@ -984,6 +978,29 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
 
     event.preventDefault();
     void openReaderLink(href);
+  };
+
+  const handleReaderLinkAuxClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 1) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const anchor = target?.closest<HTMLAnchorElement>('a[href]');
+    if (!anchor || !event.currentTarget.contains(anchor)) return;
+    const href = anchor.getAttribute('href');
+    if (!href) return;
+
+    // Personal-note links open their preview on a normal click; they are not
+    // cross-book destinations and must not be handed to the OS protocol handler.
+    if (parseReaderPersonalNoteHref(href)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+
+    const linkTarget = parseReaderLinkTarget(href);
+    if (!readerLinkCanOpenInBackground(linkTarget)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void openReaderLink(href, true);
   };
 
   const openReaderContextMenuAt = (
@@ -1525,6 +1542,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
             onMouseDownCapture={handleReaderMouseDownCapture}
             onContextMenu={handleReaderContextMenu}
             onClickCapture={handleReaderLinkClick}
+        onAuxClickCapture={handleReaderLinkAuxClick}
             onKeyDown={handleReaderKeyDown}
             onTouchStart={handleReaderTouchStart}
             onTouchMove={handleReaderTouchMove}

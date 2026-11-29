@@ -24,8 +24,9 @@ export function parseReaderLinkTarget(value: string): ReaderLinkTarget | null {
   if (!href || /[\u0000-\u001f\u007f]/u.test(href)) return null;
 
   if (href.startsWith('#')) {
-    const decoded = safeDecode(href.slice(1));
-    const headings = decoded.split('#').map((part) => part.trim()).filter(Boolean);
+    // Split the raw fragment first: encoded %23 belongs to the heading text,
+    // while a literal # separates hierarchical heading levels.
+    const headings = href.slice(1).split('#').map((part) => safeDecode(part).trim()).filter(Boolean);
     const anchor = headings[0];
     return anchor ? { kind: 'anchor', anchor, headings } : null;
   }
@@ -145,4 +146,104 @@ export function readerLinkCanOpenInBackground(target: ReaderLinkTarget | null): 
 /** Keeps fragment IDs limited to plain, inert identifiers used by book markup. */
 export function isSafeReaderAnchorId(value: string): boolean {
   return /^[\p{L}\p{N}_.:-]{1,120}$/u.test(value);
+}
+
+/** Matches a safe HTML id/name target without constructing a CSS selector. */
+export function readerAnchorMatches(id: string | null, name: string | null, target: string): boolean {
+  return isSafeReaderAnchorId(target) && (id === target || name === target);
+}
+
+export interface ReaderLinkTocEntry {
+  title: string;
+  index: number;
+  level?: number;
+}
+
+function normalizeReaderHeading(value: string): string {
+  return value.replace(/[\"'״׳]/gu, '').replace(/\s+/gu, ' ').trim();
+}
+
+function findReaderHeadingIndex(
+  toc: readonly ReaderLinkTocEntry[],
+  heading: string,
+  start: number,
+  end: number,
+): number {
+  const wanted = normalizeReaderHeading(heading);
+  if (!wanted) return -1;
+  for (let i = start; i < end; i++) {
+    if (normalizeReaderHeading(toc[i].title) === wanted) return i;
+  }
+  const partial: number[] = [];
+  for (let i = start; i < end; i++) {
+    const candidate = normalizeReaderHeading(toc[i].title);
+    if (candidate.startsWith(wanted) || candidate.includes(wanted)) partial.push(i);
+  }
+  return partial.length === 1 ? partial[0] : -1;
+}
+
+/**
+ * Resolves a book:// or # fragment heading path against a flat, level-tagged TOC.
+ * Child headings are searched only inside the matched parent's subtree, so a
+ * repeated heading in another chapter cannot steal the link destination.
+ */
+export function findReaderLinkTocLine(
+  toc: readonly ReaderLinkTocEntry[],
+  headings: readonly string[],
+): number | undefined {
+  const segments = headings.map((heading) => heading.trim()).filter(Boolean);
+  if (!toc.length || !segments.length) return undefined;
+
+  const knownLevels = toc
+    .map((entry) => entry.level)
+    .filter((level): level is number => typeof level === 'number' && Number.isFinite(level));
+  const hasHierarchy = new Set(knownLevels).size > 1;
+
+  const findJoinedLegacyHeading = (): number | undefined => {
+    if (segments.length !== 2) return undefined;
+    const wanted = normalizeReaderHeading(segments.join(' '));
+    const match = toc.find((entry) => normalizeReaderHeading(entry.title) === wanted);
+    return match?.index;
+  };
+
+  if (!hasHierarchy) {
+    const joined = findJoinedLegacyHeading();
+    if (joined !== undefined) return joined;
+    for (const segment of [...segments].reverse()) {
+      const match = findReaderHeadingIndex(toc, segment, 0, toc.length);
+      if (match >= 0) return toc[match].index;
+    }
+    return undefined;
+  }
+
+  let matchedIndex = -1;
+  let parentLevel: number | undefined;
+  let deepestLine: number | undefined;
+
+  for (const segment of segments) {
+    if (matchedIndex >= 0 && parentLevel === undefined) {
+      return findJoinedLegacyHeading() ?? deepestLine;
+    }
+
+    const start = matchedIndex + 1;
+    let end = toc.length;
+    if (matchedIndex >= 0 && parentLevel !== undefined) {
+      for (let i = start; i < toc.length; i++) {
+        const level = toc[i].level;
+        if (typeof level === 'number' && level <= parentLevel) {
+          end = i;
+          break;
+        }
+      }
+    }
+
+    const nextMatch = findReaderHeadingIndex(toc, segment, start, end);
+    if (nextMatch < 0) return findJoinedLegacyHeading() ?? deepestLine;
+
+    matchedIndex = nextMatch;
+    parentLevel = typeof toc[nextMatch].level === 'number' ? toc[nextMatch].level : undefined;
+    deepestLine = toc[nextMatch].index;
+  }
+
+  return deepestLine;
 }

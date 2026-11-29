@@ -12,7 +12,7 @@ import { getPersonalNoteContextMenuActions, type PersonalNoteContextMenuActionId
 import { getPersonalNoteEditorContextMenuActions, type PersonalNoteEditorContextMenuActionId } from '../utils/personalNoteEditorContextMenu';
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
 import { planReaderLinkOpen } from '../utils/readerLinkOpen';
-import { readerLinkCanOpenInBackground } from '../utils/readerLinks';
+import { readerAnchorMatches, readerLinkCanOpenInBackground } from '../utils/readerLinks';
 import ReaderCopyAsMenu from './ReaderCopyAsMenu';
 import ReaderActionIcon from './ReaderActionIcon';
 
@@ -270,8 +270,12 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
 
     if (plan.status === 'anchor') {
       const root = panelContentRef.current;
-      const anchorId = plan.target.headings.join('#');
-      const anchor = root?.querySelector<HTMLElement>(`[id="${CSS.escape(anchorId)}"]`);
+      const anchorId = plan.target.headings.length === 1 ? plan.target.headings[0] : '';
+      const anchor = root && anchorId
+        ? Array.from(root.querySelectorAll<HTMLElement>('[id], [name]')).find((element) =>
+            readerAnchorMatches(element.getAttribute('id'), element.getAttribute('name'), anchorId),
+          )
+        : undefined;
       if (anchor) {
         const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
         anchor.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });

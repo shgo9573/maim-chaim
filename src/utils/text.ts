@@ -27,6 +27,7 @@ function clean(node: Node, doc: Document) {
       }
 
       const safeId = el.getAttribute('id');
+      const safeName = el.tagName === 'A' ? el.getAttribute('name') : null;
       const safeTitle = el.tagName === 'A' ? el.getAttribute('title') : null;
       const safeHref = el.tagName === 'A' ? sanitizeReaderHref(el.getAttribute('href') || '') : null;
       for (const attribute of Array.from(el.attributes)) el.removeAttribute(attribute.name);
@@ -34,10 +35,13 @@ function clean(node: Node, doc: Document) {
       if (safeId && isSafeReaderAnchorId(safeId)) {
         el.setAttribute('id', safeId);
       }
+      if (safeName && isSafeReaderAnchorId(safeName)) {
+        el.setAttribute('name', safeName);
+      }
 
       if (el.tagName === 'A') {
         if (!safeHref) {
-          if (safeId && isSafeReaderAnchorId(safeId)) continue;
+          if ((safeId && isSafeReaderAnchorId(safeId)) || (safeName && isSafeReaderAnchorId(safeName))) continue;
           unwrap(node, el);
           continue;
         }

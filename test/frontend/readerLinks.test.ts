@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  findReaderLinkTocLine,
   isReaderExternalWebHref,
   isSafeReaderAnchorId,
   parseReaderLinkTarget,
+  readerAnchorMatches,
   readerLinkCanOpenInBackground,
   sanitizeReaderHref,
 } from '../../src/utils/readerLinks';
@@ -51,10 +53,34 @@ test('keeps local anchors and classifies them as in-page navigation', () => {
   });
   assert.deepEqual(parseReaderLinkTarget('#פרק%20א%23משנה%20ב'), {
     kind: 'anchor',
-    anchor: 'פרק א',
-    headings: ['פרק א', 'משנה ב'],
+    anchor: 'פרק א#משנה ב',
+    headings: ['פרק א#משנה ב'],
   });
   assert.equal(readerLinkCanOpenInBackground(parseReaderLinkTarget('#footnote-12')), false);
+});
+
+test('resolves hierarchical TOC paths inside the selected parent subtree', () => {
+  const toc = [
+    { title: 'פרק א', index: 1, level: 1 },
+    { title: 'משנה א', index: 2, level: 2 },
+    { title: 'פרק ב', index: 10, level: 1 },
+    { title: 'משנה א', index: 11, level: 2 },
+  ];
+  assert.equal(findReaderLinkTocLine(toc, ['פרק ב', 'משנה א']), 11);
+  assert.equal(findReaderLinkTocLine(toc, ['פרק ב', 'משנה חסרה']), 10);
+});
+
+test('supports legacy joined two-level headings in a flat TOC', () => {
+  assert.equal(
+    findReaderLinkTocLine([{ title: 'דף ב עמוד א', index: 12 }], ['דף ב', 'עמוד א']),
+    12,
+  );
+});
+
+test('matches safe HTML id and name anchors without accepting unsafe identifiers', () => {
+  assert.equal(readerAnchorMatches('footnote-12', null, 'footnote-12'), true);
+  assert.equal(readerAnchorMatches(null, 'footnote-12', 'footnote-12'), true);
+  assert.equal(readerAnchorMatches(null, 'bad id', 'bad id'), false);
 });
 
 test('allows only safe external browser schemes', () => {
@@ -78,6 +104,7 @@ test('sanitizer preserves supported links and removes unsupported schemes', () =
 
 test('only cross-book targets can be opened in the background', () => {
   assert.equal(readerLinkCanOpenInBackground(parseReaderLinkTarget('book://ברכות')), true);
+  assert.equal(readerLinkCanOpenInBackground(parseReaderLinkTarget('otzaria://inline-link?path=%2Fbooks%2F%D7%91%D7%A8%D7%9B%D7%95%D7%AA.txt&index=4')), true);
   assert.equal(readerLinkCanOpenInBackground(parseReaderLinkTarget('otzaria://open/book/8154')), false);
   assert.equal(readerLinkCanOpenInBackground(parseReaderLinkTarget('https://example.org')), false);
   assert.equal(readerLinkCanOpenInBackground(null), false);
