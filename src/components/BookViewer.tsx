@@ -1,10 +1,11 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Bookmark, BookOpen, ChevronDown, ChevronUp, Hash, Minus, Plus, PanelRightClose, PanelRightOpen, Search, MessageSquareText, Link2, TextSearch, TextQuote, X, Copy, ScrollText } from 'lucide-react';
+import { AlignJustify, ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Hash, Info, Link2, MessageSquareText, MoreHorizontal, PanelBottom, PanelRight, PanelRightClose, PanelRightOpen, Printer, RotateCcw, ScrollText, Search, TextSearch, TextQuote, X, Copy, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { BookItem, BookTab, ContentLine, TocEntry } from '../types';
 import { buildDeepLink, highlight, highlightWords, processHtml, stripTags, type TextOpts } from '../utils/text';
 import BookSidebar from './BookSidebar';
+import BookInfoDialog from './BookInfoDialog';
 import CommentaryPanel, { fontStack } from './CommentaryPanel';
 import { EmptyState, IconBtn, Spinner } from './ui';
 import { hebrewNumber, masechtaForName, parseDafRef } from '../utils/talmud';
@@ -1405,10 +1406,71 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
   const navigationLabel = (line: number) =>
     lines.find((item) => item.lineIndex === line)?.heRef || `שורה ${line}`;
 
+  // תצוגת מפרשים: בצד או מתחת לטקסט (AppPopupMenuButton של מסך הספר)
+  const [viewMode, setViewMode] = useState<'side' | 'below'>(() => (window.innerWidth >= 900 ? 'side' : 'below'));
+  const [viewMenuOpen, setViewMenuOpen] = useState(false);
+  const [nikudMenuOpen, setNikudMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [infoBook, setInfoBook] = useState<BookItem | null>(null);
+  const closeMenus = () => {
+    setViewMenuOpen(false);
+    setNikudMenuOpen(false);
+    setMoreMenuOpen(false);
+  };
+  const openCommentaryInView = (mode: 'side' | 'below') => {
+    setViewMode(mode);
+    if (!commentOpen) {
+      setCommentOpen(true);
+      saveLayoutPreference({ commentaryOpen: true });
+    }
+    closeMenus();
+  };
+
+  // ניווט פרקים/קטעים סביב הכותרת (ReaderNavCenter: הדף/פרק הקודם-הבא, הקטע הקודם-הבא)
+  const flatToc = useMemo(() => (toc ? [...toc].sort((a, b) => a.index - b.index) : []), [toc]);
+  const navToToc = useCallback(
+    (dir: 1 | -1) => {
+      const cur = selected ?? topLine;
+      const entry =
+        dir === 1
+          ? flatToc.find((e) => e.index > cur)
+          : [...flatToc].reverse().find((e) => e.index < cur);
+      if (entry) goTo(entry.index);
+      else if (dir === -1) goTo(1);
+      else if (totalRef.current) goTo(totalRef.current);
+    },
+    [flatToc, selected, topLine, goTo],
+  );
+  const navToLine = useCallback(
+    (dir: 1 | -1) => {
+      const cur = selected ?? topLine;
+      const target = cur + dir;
+      if (target < 1 || (totalRef.current && target > totalRef.current)) return;
+      goTo(target);
+    },
+    [selected, topLine, goTo],
+  );
+
+  const resetBookSettings = () => {
+    const rest = { ...(settings.perBookLayoutSettings || {}) };
+    delete rest[String(tab.bookId)];
+    updateSettings({ perBookLayoutSettings: rest });
+    setMoreMenuOpen(false);
+    toast('הגדרות הספר אופסו');
+  };
+
+  const holyNameOptions = ["ה'", 'יהוה', 'יקוק', 'אדוני'];
+  const cycleHolyName = () => {
+    const idx = holyNameOptions.indexOf(settings.holyNameReplacement || "ה'");
+    const next = holyNameOptions[(idx + 1) % holyNameOptions.length];
+    updateSettings({ holyNameReplacement: next });
+  };
+
   return (
     <div ref={readerRootRef} className="flex h-full min-h-0 flex-col bg-surface">
-      {/* toolbar */}
+      {/* toolbar — שחזור AppTopBar של מסך הספר (text_book_screen._buildReaderAppBar) */}
       <div className="flex items-center gap-1 border-b border-outline-variant bg-surface px-2 py-1.5">
+        {/* פתיחה (צד ימין): הצג/הסתר ניווט + חזרה למיקום הקודם (ReaderBackButton) */}
         <IconBtn title={sidebarOpen ? 'הסתר ניווט' : 'הצג ניווט'} onClick={() => setSidebarOpen((o) => !o)}>
           {sidebarOpen ? <PanelRightClose size={20} /> : <PanelRightOpen size={20} />}
         </IconBtn>
@@ -1416,28 +1478,35 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
           type="button"
           disabled={backLine === undefined}
           onClick={() => navigateHistory('back')}
-          title={backLine === undefined ? 'אין מיקום קודם' : `חזרה אל ${navigationLabel(backLine)}`}
-          aria-label={backLine === undefined ? 'אין מיקום קודם' : `חזרה אל ${navigationLabel(backLine)}`}
+          title={backLine === undefined ? 'חזרה למיקום הקודם' : `חזרה אל ${navigationLabel(backLine)}`}
+          aria-label={backLine === undefined ? 'חזרה למיקום הקודם' : `חזרה אל ${navigationLabel(backLine)}`}
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-35 ${backLine === undefined ? '' : 'text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'}`}
         >
           <ArrowLeft size={18} />
         </button>
-        <button
-          type="button"
-          disabled={forwardLine === undefined}
-          onClick={() => navigateHistory('forward')}
-          title={forwardLine === undefined ? 'אין מיקום קדימה' : `קדימה אל ${navigationLabel(forwardLine)}`}
-          aria-label={forwardLine === undefined ? 'אין מיקום קדימה' : `קדימה אל ${navigationLabel(forwardLine)}`}
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-35 ${forwardLine === undefined ? '' : 'text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'}`}
-        >
-          <ArrowRight size={18} />
-        </button>
-        <div className="min-w-0 flex-1 px-2" style={{ height: 36 }}>
-          <div className="truncate text-[15px] font-medium leading-tight">{title}</div>
-          <div className="truncate text-xs leading-tight text-on-variant tabular-nums" style={{ minHeight: 16 }}>
-            {refLabel}
+
+        {/* מרכז: ReaderNavCenter — ניווט פרקים וקטעים סביב הכותרת */}
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-0.5">
+          <IconBtn className="hidden md:flex" title="הדף/פרק הקודם" onClick={() => navToToc(-1)}>
+            <ChevronsLeft size={18} />
+          </IconBtn>
+          <IconBtn title="הקטע הקודם" onClick={() => navToLine(-1)}>
+            <ChevronLeft size={18} />
+          </IconBtn>
+          <div className="min-w-0 px-2 text-center" style={{ height: 36, maxWidth: 340 }}>
+            <div className="truncate text-[15px] font-medium leading-tight">{title}</div>
+            <div className="truncate text-xs leading-tight text-on-variant tabular-nums" style={{ minHeight: 16 }}>
+              {refLabel}
+            </div>
           </div>
+          <IconBtn title="הקטע הבא" onClick={() => navToLine(1)}>
+            <ChevronRight size={18} />
+          </IconBtn>
+          <IconBtn className="hidden md:flex" title="הדף/פרק הבא" onClick={() => navToToc(1)}>
+            <ChevronsRight size={18} />
+          </IconBtn>
         </div>
+
         {hl?.matches && hl.matches.length > 0 && (
           <div className="hidden items-center gap-0.5 rounded-full bg-sec-container px-1.5 py-0.5 text-xs text-on-sec-container sm:flex" title="תוצאות החיפוש בספר זה">
             <button onClick={() => gotoMatch(-1)} className="rounded-full p-1 hover:bg-surface-3/40" aria-label="תוצאה קודמת">
@@ -1456,42 +1525,194 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
             <X size={12} /> הדגשה
           </button>
         )}
-        <IconBtn title="חיפוש בספר" onClick={() => openBookSearch('')}>
-          <TextSearch size={20} />
-        </IconBtn>
-        <IconBtn title="הוסף סימניה" onClick={addMark}>
-          <Bookmark size={20} />
-        </IconBtn>
-        {isBavli && (
-          <IconBtn title="פתח צורת הדף המקומית בתוך אוצריא" onClick={openLocalTzuratHaDaf}>
-            <ScrollText size={20} />
+
+        {/* פעולות (צד שמאל), בסדר מימין לשמאל כמו ResponsiveActionBar */}
+        {forwardLine !== undefined && (
+          <button
+            type="button"
+            onClick={() => navigateHistory('forward')}
+            title={`מעבר קדימה אל ${navigationLabel(forwardLine)}`}
+            aria-label={`מעבר קדימה אל ${navigationLabel(forwardLine)}`}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-on-variant transition-colors hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <ArrowRight size={18} />
+          </button>
+        )}
+
+        {/* תצוגת מפרשים: מתחת / בצד / צורת הדף */}
+        <div className="relative shrink-0">
+          <IconBtn
+            title="בחר סוג תצוגת מפרשים"
+            active={commentOpen}
+            onClick={() => { setMoreMenuOpen(false); setNikudMenuOpen(false); setViewMenuOpen((o) => !o); }}
+          >
+            {viewMode === 'below' ? <PanelBottom size={20} /> : <PanelRight size={20} />}
+          </IconBtn>
+          {viewMenuOpen && (
+            <>
+              <div className="fixed inset-0 z-20" onClick={() => setViewMenuOpen(false)} />
+              <div className="absolute end-0 top-full z-30 mt-1 w-56 overflow-hidden rounded-xl border border-outline-variant bg-surface py-1 shadow-xl">
+                <button
+                  onClick={() => openCommentaryInView('below')}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                >
+                  <PanelBottom size={17} className="text-on-variant" />
+                  <span className="flex-1">מפרשים מתחת</span>
+                  {viewMode === 'below' && commentOpen && <Check size={15} className="text-primary" />}
+                </button>
+                <button
+                  onClick={() => openCommentaryInView('side')}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                >
+                  <PanelRight size={17} className="text-on-variant" />
+                  <span className="flex-1">מפרשים בצד</span>
+                  {viewMode === 'side' && commentOpen && <Check size={15} className="text-primary" />}
+                </button>
+                {isBavli && (
+                  <button
+                    onClick={() => { setViewMenuOpen(false); openLocalTzuratHaDaf(); }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  >
+                    <BookOpen size={17} className="text-on-variant" />
+                    <span className="flex-1">צורת הדף</span>
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* תצוגת הטקסט: לחיצה מחליפה ניקוד, החץ פותח את כל הפרופיל (TextBookDisplayBarButton) */}
+        <div className="relative flex shrink-0 items-center">
+          <IconBtn
+            title={settings.showNikud ? 'הסתר ניקוד' : 'הצג ניקוד'}
+            active={settings.showNikud}
+            onClick={() => { setNikudMenuOpen(false); updateSettings({ showNikud: !settings.showNikud }); }}
+          >
+            <span className="text-[19px] font-bold leading-none" style={{ fontFamily: fontStack(settings.fontFamily) }}>
+              {settings.showNikud ? 'אֶ' : 'א'}
+            </span>
+          </IconBtn>
+          <button
+            type="button"
+            title="הצגת הטקסט"
+            aria-label="הצגת הטקסט"
+            onClick={() => { setViewMenuOpen(false); setMoreMenuOpen(false); setNikudMenuOpen((o) => !o); }}
+            className="-ms-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-on-variant hover:bg-surface-3"
+          >
+            <ChevronDown size={13} />
+          </button>
+          {nikudMenuOpen && (
+            <>
+              <div className="fixed inset-0 z-20" onClick={() => setNikudMenuOpen(false)} />
+              <div className="absolute end-0 top-full z-30 mt-1 w-64 overflow-hidden rounded-xl border border-outline-variant bg-surface py-1 shadow-xl">
+                <button
+                  onClick={() => updateSettings({ showNikud: settings.showNikud === false })}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                >
+                  <span className="flex-1">הצגת ניקוד</span>
+                  {settings.showNikud !== false && <Check size={15} className="text-primary" />}
+                </button>
+                <button
+                  onClick={() => updateSettings({ showTeamim: settings.showTeamim === false })}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                >
+                  <span className="flex-1">הצגת טעמי המקרא</span>
+                  {settings.showTeamim !== false && <Check size={15} className="text-primary" />}
+                </button>
+                <button
+                  onClick={() => updateSettings({ showPunctuation: settings.showPunctuation === false })}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                >
+                  <span className="flex-1">הצגת סימני פיסוק</span>
+                  {settings.showPunctuation !== false && <Check size={15} className="text-primary" />}
+                </button>
+                <button
+                  onClick={cycleHolyName}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                >
+                  <span className="flex-1">שם הוי״ה</span>
+                  <span className="text-xs text-on-variant">{settings.holyNameReplacement || "ה'"}</span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* מצב קריאה רציף — רק לספרי תנ״ך ותלמוד */}
+        {(isTanakh || isBavli) && (
+          <IconBtn
+            title={inline ? 'מצב קריאה: רציף' : 'מצב קריאה: שורות בודדות'}
+            active={inline}
+            onClick={() => updateSettings({ continuousReadingMode: !inline })}
+          >
+            <AlignJustify size={20} />
           </IconBtn>
         )}
-        <IconBtn
-          title={settings.showLineRefs ? 'הסתר כותרות שורה' : 'הצג כותרות שורה'}
-          active={!!settings.showLineRefs}
-          onClick={() => updateSettings({ showLineRefs: !settings.showLineRefs })}
-        >
-          <Hash size={18} />
+
+        <IconBtn title="חיפוש" onClick={() => { closeMenus(); openBookSearch(''); }}>
+          <Search size={20} />
         </IconBtn>
-        <IconBtn title={settings.showNikud ? 'הסתר ניקוד' : 'הצג ניקוד'} active={settings.showNikud} onClick={() => updateSettings({ showNikud: !settings.showNikud })}>
-          <span className="text-[19px] font-bold leading-none" style={{ fontFamily: fontStack(settings.fontFamily) }}>
-            {settings.showNikud ? 'אֶ' : 'א'}
-          </span>
+        <IconBtn title="הגדל את גודל הטקסט" onClick={() => updateSettings({ fontSize: Math.min(50, settings.fontSize + 3) })}>
+          <ZoomIn size={19} />
         </IconBtn>
-        <IconBtn title="העתק קישור לשורה הנוכחית" onClick={() => copy(buildDeepLink({ book: String(tab.bookId), title, line: selected ?? topLine }), 'הקישור לשורה הועתק')}>
-          <Link2 size={19} />
+        <IconBtn title="הקטן את גודל הטקסט" onClick={() => updateSettings({ fontSize: Math.max(15, settings.fontSize - 3) })}>
+          <ZoomOut size={19} />
         </IconBtn>
-        <IconBtn title="הקטן גופן" onClick={() => updateSettings({ fontSize: Math.max(10, settings.fontSize - 2) })}>
-          <Minus size={18} />
-        </IconBtn>
-        <span className="hidden w-7 text-center text-xs text-on-variant sm:block">{settings.fontSize}</span>
-        <IconBtn title="הגדל גופן" onClick={() => updateSettings({ fontSize: Math.min(64, settings.fontSize + 2) })}>
-          <Plus size={18} />
-        </IconBtn>
-        <IconBtn title={commentOpen ? 'הסתר מפרשים' : 'הצג מפרשים'} active={commentOpen} onClick={toggleCommentary}>
-          <MessageSquareText size={20} />
-        </IconBtn>
+
+        {/* פעולות נוספות (overflow) */}
+        <div className="relative shrink-0">
+          <IconBtn title="פעולות נוספות" onClick={() => { setViewMenuOpen(false); setNikudMenuOpen(false); setMoreMenuOpen((o) => !o); }}>
+            <MoreHorizontal size={20} />
+          </IconBtn>
+          {moreMenuOpen && (
+            <>
+              <div className="fixed inset-0 z-20" onClick={() => setMoreMenuOpen(false)} />
+              <div className="absolute end-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-xl border border-outline-variant bg-surface py-1 shadow-xl">
+                <button
+                  onClick={() => { setMoreMenuOpen(false); addMark(); }}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                >
+                  <Bookmark size={17} className="text-on-variant" /> סימניות בספר זה
+                </button>
+                <button
+                  onClick={() => { setMoreMenuOpen(false); window.print(); }}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                >
+                  <Printer size={17} className="text-on-variant" /> הדפסה
+                </button>
+                <button
+                  onClick={() => { setMoreMenuOpen(false); setInfoBook({ id: tab.bookId, title, categoryPath: tab.category || '' }); }}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                >
+                  <Info size={17} className="text-on-variant" /> אודות הספר
+                </button>
+                <button
+                  onClick={() => { setMoreMenuOpen(false); updateSettings({ showLineRefs: !settings.showLineRefs }); }}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                >
+                  <Hash size={17} className="text-on-variant" />
+                  <span className="flex-1">{settings.showLineRefs ? 'הסתר כותרות שורה' : 'הצג כותרות שורה'}</span>
+                  {settings.showLineRefs && <Check size={15} className="text-primary" />}
+                </button>
+                <button
+                  onClick={() => { setMoreMenuOpen(false); copy(buildDeepLink({ book: String(tab.bookId), title, line: selected ?? topLine }), 'הקישור לשורה הועתק'); }}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                >
+                  <Link2 size={17} className="text-on-variant" /> העתק קישור לשורה הנוכחית
+                </button>
+                {settings.perBookSettingsEnabled && (
+                  <button
+                    onClick={resetBookSettings}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  >
+                    <RotateCcw size={17} className="text-on-variant" /> אפס הגדרות ספר זה
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       <div ref={bodyRef} className="relative flex min-h-0 flex-1">
@@ -1523,12 +1744,18 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
         {commentOpen && !blocked && !waitingForCatalogue && (
           <>
             <div
-              className="absolute inset-x-0 bottom-0 z-10 h-[50%] border-t border-outline-variant shadow-[0_-4px_16px_rgba(0,0,0,0.15)] md:static md:z-auto md:h-auto md:w-[var(--cw)] md:shrink-0 md:border-t-0 md:shadow-none"
-              style={{ ['--cw' as string]: `${commentWidth}%`, order: 3 }}
+              className={
+                viewMode === 'below'
+                  ? 'absolute inset-x-0 bottom-0 z-10 h-[50%] border-t border-outline-variant shadow-[0_-4px_16px_rgba(0,0,0,0.15)]'
+                  : 'absolute inset-y-0 left-0 z-10 w-[min(360px,88vw)] shadow-xl md:static md:z-auto md:w-[var(--cw)] md:shrink-0 md:shadow-none'
+              }
+              style={viewMode === 'below' ? undefined : { ['--cw' as string]: `${commentWidth}%`, order: 3 }}
             >
               <CommentaryPanel bookId={tab.bookId} bookTitle={title} line={commentLine} heRef={lines.find((l) => l.lineIndex === commentLine)?.heRef} opts={opts} />
             </div>
-            <div onMouseDown={startDrag} className="hidden w-1.5 shrink-0 cursor-col-resize bg-outline-variant/60 transition-colors hover:bg-primary md:block" style={{ order: 2 }} />
+            {viewMode === 'side' && (
+              <div onMouseDown={startDrag} className="hidden w-1.5 shrink-0 cursor-col-resize bg-outline-variant/60 transition-colors hover:bg-primary md:block" style={{ order: 2 }} />
+            )}
           </>
         )}
 
@@ -2203,6 +2430,8 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
           </button>
         </div>
       )}
+
+      {infoBook && <BookInfoDialog book={infoBook} onClose={() => setInfoBook(null)} />}
     </div>
   );
 }
