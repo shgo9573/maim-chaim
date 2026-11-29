@@ -4463,7 +4463,8 @@ Commits חדשים ב־main שנבדקו:
 
 ### בדיקות ותוצאה
 - נוספו 9 בדיקות ממוקדות: ברירות מחדל, קיצורים מותאמים, Meta/Command ב-Mac, פריסת מקלדת עברית באמצעות code, modifiers מדויקים, דחיית צירופים לא תקינים, התנגשות, ביטול קיצור ומניעת הפעלת שתי פעולות יחד.
-- לא הורצו מקומית npm run lint, npm run typecheck:frontend, npm run test:frontend או npm run build, משום שאין checkout מקומי של המאגר בסביבת הריצה.
+- לא הורצו בפרויקט המלא npm run lint, npm run typecheck:frontend, npm run test:frontend או npm run build, משום שאין checkout מלא של המאגר בסביבת הריצה.
+- כבדיקה חלופית אמיתית נשלף helper המדויק מ-main, הועתק לקובץ זמני מבודד, הורץ עליו tsc --noEmit --target ES2022 --module commonjs --strict --skipLibCheck (עבר), ולאחר מכן הורצו 9 בדיקות Node ממוקדות על אותו קוד: 9/9 עברו. נבדקו ברירות מחדל, קיצורים מותאמים, Meta/Command, פריסת מקלדת עברית, Space, modifiers, תחביר לא תקין, התנגשויות ושמירה מפני שתי פעולות בו-זמנית. זו אינה תחליף לבדיקות האינטגרציה של הפרויקט.
 - get_commit_combined_status עבור commit הקוד האחרון החזיר רשימת status checks ריקה. fetch_commit_workflow_runs החזיר רשימה ריקה; הכלי הזמין מציין שהוא מציג ריצות PR בלבד, ולכן אינו מאמת את ריצת ה-push ל-main. אין כרגע אישור נגיש לתוצאת CI או לפריסת Beta של commits אלה, ואין לטעון שהן הצליחו.
 - לא בוצעה פריסה ידנית ולא שונו שרת, DNS, מנוע חיפוש, שירות חיפוש או חוזה API של חיפוש.
 
