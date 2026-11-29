@@ -11,6 +11,8 @@ export interface WindowLayout {
   tabBodyHeight: number;
   bottomNavigationBarHeight: number;
   navRailWidth: number;
+  topBarHeight: number;
+  fieldHeight: number;
 }
 
 /** Mirrors Otzaria's LayoutBreakpoints and AppDensity window rules. */
@@ -33,6 +35,8 @@ export function resolveWindowLayout(width: number, height: number, isMobile: boo
     tabBodyHeight: isCompact ? 26 : 32,
     bottomNavigationBarHeight: isCompact ? 48 : 64,
     navRailWidth: isCompact ? 52 : 74,
+    topBarHeight: isCompact ? 44 : 56,
+    fieldHeight: isCompact ? 36 : 48,
   };
 }
 
