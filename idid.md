@@ -4348,3 +4348,76 @@ Commits חדשים ב־main שנבדקו:
 - commits של הריצה: קוד הממשק `5c58289`, `14831ac`, `23f22ac`, `3877a23`; בדיקות `8b424c3`, `e663abf`, `f371b2a`; תיעוד ועדכוני רישום `5b9cde1`, `deaa7b3`, `da0d183`, `4393c45`, `de369d3`.
 - `get_commit_combined_status` עבור commit הבדיקות האחרון `f371b2a` החזיר רשימת status checks ריקה. `fetch_commit_workflow_runs` החזיר רשימה ריקה; הכלי הזמין מציין שהוא מסנן לריצות PR בלבד ואינו מציג ריצות push. לכן אין אישור מהמחבר על תוצאת GitHub Actions או על פריסת Beta של שינוי זה.
 - לא בוצעה פריסה ידנית, ולא נגעתי בשרת, ב-DNS או ב-Secrets.
+
+
+## 29 בנובמבר 2026 — המשך מימוש לוגיקת קישורים: פתיחה ברקע, נתיבי TOC ועוגני HTML
+
+### מעקב מאגרים, ענפים ודיווחים
+- נקודת תחילת main בריצה: ad5df99b7a9964d25523894163fb5328d7037299. HEAD לאחר מימוש, תיקוני CI ואימות הפריסה: f5f1ac13590f32b129a150e3a349a6d7c364fa0b.
+- ענפי המאגר שנבדקו: main; arena/9b3e1906-maim-chaim ב-ee8a38c72d1e70461bc1750376660a9d15ea93a9; arena/9c1ba425-maim-chaim ב-c42bb45b318dbe1a5fc4ebc24f65af96d776df2d. שני ענפי arena נשארו לקריאה בלבד.
+- newbugs.md ב-main נקרא: אין דיווחי באגים פתוחים; נשארה בו רשומת CI היסטורית. הקובץ אינו קיים בשני ענפי arena. לא שונה.
+- מקור לקריאה בלבד: Otzaria/otzaria:dev, HEAD f8e84f1b50f47a0f28215d63fd014ddf5e413b5c. הוא התקדם ב-36 commits מאז SHA המקור האחרון שתועד כאן (48c441b8c442928c5709eb7502eb42b1da281798).
+- נקראו AGENTS.md ו-package.json; פקודות האימות בפרויקט הן npm run lint, npm run typecheck:frontend, npm run test:frontend ו-build Beta דרך ה-workflow הקיים.
+
+### התנהגויות מקור שאומתו
+- lib/utils/text/html_link_handler.dart: קישורי book://title#heading#subheading, עוגני #id ונתיבי כותרות, קישורי otzaria://inline-link, קישורי ספר ישירים וקישורים חיצוניים. פענוח נתיב הכותרות מפריד בין רמות לפי # הגולמי לפני פענוח רכיבי URL. עוגן HTML יכול להיות id או name.
+- lib/widgets/misc/inline_link_targets.dart: לחיצת גלגל העכבר על קישור פנימי לספר פותחת את היעד ברקע באמצעות onTertiaryTapUp.
+- lib/text_book/utils/link_preview_utils.dart ו-lib/widgets/misc/link_preview_overlay.dart: המקור מציג תצוגות מקדימות בריחוף עבור otzaria://anchor, inline-link, book-note, note-marker ו-note; במגע חלק מהקישורים פותחים את התצוגה המקדימה בהקשה.
+- lib/text_book/utils/inline_notes_utils.dart: הערות שוליים בספר משתמשות ב-otzaria://book-note?line=...&note=....
+- lib/text_book/utils/numbered_note_markers.dart: הערות ממוספרות משתמשות ב-otzaria://note-marker?line=...&num=....
+- lib/text_book/utils/note_inline_render.dart ו-lib/personal_notes/utils/note_link_detection.dart: קישורים להערות אישיות משתמשים ב-otzaria://note?line=... ובמזהי הערות.
+- test/utils/file/docx_hyperlinks_test.dart במקור החדש מאמת קישורי OOXML/WordML חיצוניים, סימניות פנימיות, קישורי otzaria://open/book, ודחיית סכמות לא נתמכות. קישור PDF שמופיע במקור נשאר מחוץ לתחום האתר לפי הוראת המשתמש.
+
+### פערים שאומתו באתר לפני השינוי
+- BookViewer טיפל בלחיצה רגילה על קישורים, אך לא היה בו onAuxClickCapture לפתיחת קישורי ספר ברקע בלחיצת גלגל.
+- parser העוגנים פענח את כל המקטע לפני פיצול לפי #; לכן %23 מקודד יכול היה להפוך בטעות למפריד בין רמות כותרת.
+- בקישור עוגן עם כמה רמות, האתר חיבר את כולן למזהה DOM יחיד; אם לא נמצא, הוא חיפש את הרמה האחרונה בכל ה-TOC, בלי לשמור על הקשר להורה. כותרת משנה שחוזרת בפרקים שונים יכלה לפתוח יעד שגוי.
+- חיפוש עוגן HTML באתר בדק רק id, בעוד שהמקור תומך גם ב-name. מנגנון ניקוי ה-HTML של הקורא הסיר את מאפיין name.
+
+### מימוש שבוצע ב-main
+- src/utils/readerLinks.ts:
+  - פיצול fragment לפי # הגולמי לפני decode; %23 נשאר חלק מהטקסט של המקטע.
+  - נוסף findReaderLinkTocLine: פתרון היררכי לפי רמות TOC, חיפוש child רק בתוך תת-העץ של ההורה, החזרת הרמה העמוקה ביותר שנמצאה אם יעד פנימי חסר, ותאימות לכותרת משולבת ישנה כגון דף ב עמוד א כאשר ה-TOC שטוח.
+  - נוסף readerAnchorMatches להשוואת id/name בטוחים בלי בניית CSS selector מנתון קישור.
+- src/components/BookViewer.tsx:
+  - נוספה לכידת auxclick עבור קישורי book:// ו-otzaria://inline-link; לחיצת גלגל פותחת אותם ברקע דרך openBookInBackground, בלי להחליף את הטאב הפעיל.
+  - קישורי הערה אישית אינם נשלחים למטפל פרוטוקולים של מערכת ההפעלה בלחיצת גלגל.
+  - עוגן יחיד נבדק מול id/name; נתיב רב-רמות נפתר דרך ה-TOC ההיררכי. קישורי book:// לספר אחר משתמשים באותו resolver.
+  - תוקנה העברת TOC חסר ל-resolver באמצעות מערך ריק, במקום להעביר null.
+- src/components/CommentaryPanel.tsx: עוגן יחיד בחלונית המפרשים תומך כעת ב-id וב-name; נתיב רב-רמות אינו מטופל בטעות כמזהה DOM יחיד.
+- src/utils/text.ts: מנגנון הניקוי משמר מאפיין name בטוח על תגית a, גם כאשר היא משמשת כעוגן ללא href.
+- test/frontend/readerLinks.test.ts: נוספו בדיקות לפתרון כותרת משנה תחת הורה נכון כאשר שם הכותרת חוזר, יעד child חסר, TOC שטוח עם כותרת משולבת, עוגני id/name, פיצול %23 וקישור inline שניתן לפתוח ברקע.
+- כדי להסיר חסם CI קיים שאומת גם בריצת 28 בנובמבר (46173733999), נוסף import של React ב-src/components/ReaderActionIcon.tsx. זהו תיקון import בלבד; לא שונו אייקונים או מראה.
+
+### Commits ובדיקות
+- 44eece2cd1261bb0b41b0168769ad7db4dd5e379 — מימוש פתיחה ברקע, פתרון TOC ועוגני HTML.
+- 9cabd08b2f4664d520a8ac41735cd0a0ea2f1f8e — טיפול ב-TOC חסר; Typecheck עבר, אך ריצת הבדיקות חשפה regex לא תקין.
+- 7e0c4048556656d40d770d089fcf820b4489d0bf — תיקון regex נרמול הכותרות.
+- f5f1ac13590f32b129a150e3a349a6d7c364fa0b — import React לתיקון בדיקת renderer קיימת.
+- GitHub Actions run 46230325010 הסתיים success: Typecheck project — success; Typecheck frontend — success; Frontend tests — 297/297 עברו, 0 נכשלו; Build Beta frontend — success; Configure SSH — success; Deploy only to the Beta directory — success.
+- הפריסה בוצעה על ידי מנגנון ה-push האוטומטי הקיים בלבד. לא בוצעה פריסה ידנית ולא שונו שרת, DNS או Secrets.
+
+### מטריצת קישורים לאחר הריצה
+| סוג/התנהגות | מצב האתר לאחר הריצה |
+|---|---|
+| book://title | פתיחת ספר בטאב חדש קיימת |
+| book://title#heading#subheading | פתרון היררכי לפי רמות TOC; נדרשת עדיין בדיקת דפדפן מול ספרים עם TOC לא אחיד |
+| #id / #name | עוגן HTML בטווח התוכן שכבר נטען; name נשמר כעת ומזוהה |
+| #heading#subheading | fallback ל-TOC היררכי; לא מתבצעת סריקה של כל תוכן הספר כדי למצוא עוגן HTML מחוץ למקטע הטעון |
+| otzaria://inline-link | פתיחה רגילה קיימת; נוספה פתיחה ברקע בלחיצת גלגל |
+| otzaria://open/book/<id> | תמיכה בקישור ספר ישיר ובהדגשות מההרצה הקודמת; פתיחה ברקע בלחיצת גלגל עדיין אינה נתמכת |
+| HTTP/HTTPS/mailto | פתיחה חיצונית קיימת; עדיין נדרשת בדיקת דפדפן בפועל |
+| otzaria://note | תצוגת הערה אישית קיימת |
+| otzaria://book-note | חסר: תצוגת הערת שוליים של ספר |
+| otzaria://note-marker | חסר: פתרון סמן הערה ממוספרת ותצוגתה |
+| otzaria://anchor | חסר: מיפוי עוגן-מילה ותצוגה מקדימה |
+| תצוגות מקדימות בריחוף/מגע על קישורי טקסט | חסר: ReaderLinkPreview משמש כיום בפריטי הפניה בתפריט, לא בכל קישור inline |
+| source=user / source=db:<slug> | נדחה במכוון עד למימוש קטלוגים ומזהים נפרדים |
+| PDF | מחוץ לתחום; אין לממש |
+
+### המשך מחייב
+- להמשיך לממש את book-note, note-marker ו-anchor לאחר בדיקת מודל הנתונים וה-API הקיים; אין להציג חלונית עם תוכן מומצא או כפתור דמה.
+- לחבר תצוגות מקדימות בריחוף ובמגע לקישורי טקסט inline, עם טעינה, שגיאה, סגירה, מקלדת ופתיחה בטאב/ברקע לפי המקור.
+- להרחיב עוגני HTML ליעדים שנמצאים מחוץ למקטע שכבר נטען, בלי לבטל את מגבלת הטעינה הראשונית של 150 שורות ובלי לטעון ספר שלם ללא צורך.
+- להמשיך לבדוק סוגי קשרים וכיווניות של מפרשים/מקורות, מראי מקומות, קישורי שורה וטווח, היסטוריית ניווט, טאבים ו-Workspaces.
+- לא בוצעו שינויים במנוע החיפוש, בשירות החיפוש או בחוזה ה-API שלו; לא נערך Backend/חיפוש; מקור Otzaria וענפי arena נשארו לקריאה בלבד; אין PDF.
