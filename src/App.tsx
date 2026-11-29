@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppProvider, useApp } from './store';
 import NavRail from './components/NavRail';
 import LibraryBrowser from './components/LibraryBrowser';
@@ -20,8 +20,23 @@ import StartupScreen from './components/StartupScreen';
 import { shouldShowStartupScreen } from './utils/startupScreen';
 
 function Shell() {
-  const { screen, dialog, toastMsg, setScreen, setDialog, library, libraryLoading } = useApp();
-  const showStartupScreen = shouldShowStartupScreen({ screen, libraryLoading, hasLibrary: Boolean(library) });
+  const { screen, dialog, toastMsg, setScreen, setDialog, library, libraryLoading, tabs, activeTabId } = useApp();
+  const [initialReaderTabId] = useState<string | null>(() => {
+    if (screen !== 'reading') return null;
+    return tabs.find((tab) => tab.id === activeTabId)?.id ?? tabs[0]?.id ?? null;
+  });
+  const [initialReaderReady, setInitialReaderReady] = useState(false);
+  const initialReaderTab = initialReaderTabId
+    ? tabs.find((tab) => tab.id === initialReaderTabId)
+    : undefined;
+  const initialReaderPending = initialReaderTab?.kind === 'book' && !initialReaderReady;
+  const onInitialContentReady = useCallback(() => setInitialReaderReady(true), []);
+  const showStartupScreen = shouldShowStartupScreen({
+    screen,
+    libraryLoading,
+    hasLibrary: Boolean(library),
+    initialReaderPending,
+  });
   const { usesSideNavigation } = useWindowLayout();
   const [showDevNotice, setShowDevNotice] = useState(true);
   const [showFeedback, setShowFeedback] = useState(false);
@@ -63,7 +78,7 @@ function Shell() {
           <LibraryBrowser />
         </div>
         <div className={show('reading')}>
-          <ReadingScreen />
+          <ReadingScreen onInitialContentReady={onInitialContentReady} />
         </div>
         <div className={show('find')}>{screen === 'find' && <FindScreen />}</div>
         <div className={show('more')}>{screen === 'more' && <MoreScreen />}</div>
