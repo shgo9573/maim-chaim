@@ -1350,7 +1350,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
       if (!root || !(event.target instanceof Node) || !root.contains(event.target)) return;
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="menu"], [role="dialog"]')) return;
-      const action = getReaderPaneShortcutAction(event);
+      const action = getReaderPaneShortcutAction(event, settings.readerPaneShortcuts);
       if (!action) return;
       event.preventDefault();
       event.stopPropagation();
@@ -1359,7 +1359,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [screen, activeTabId, tab.id, toggleCommentary, toggleNavigation]);
+  }, [screen, activeTabId, tab.id, toggleCommentary, toggleNavigation, settings.readerPaneShortcuts]);
 
   const inline = settings.continuousReadingMode;
   const hl = tab.highlight;

@@ -8,6 +8,12 @@ import { useApp } from '../store';
 import type { ReaderSettings } from '../types';
 import { OTZARIA_FONTS } from '../utils/fontHelper';
 import { isValidHex } from '../utils/theme';
+import ReaderPaneShortcutEditor from './ReaderPaneShortcutEditor';
+import {
+  DEFAULT_READER_PANE_SHORTCUTS,
+  formatReaderPaneShortcut,
+  isReaderPaneShortcutConflict,
+} from '../utils/readerPaneShortcuts';
 
 // ─── מסך ההגדרות — שחזור MySettingsScreen (lib/settings/view/settings_screen.dart) ───
 // דסקטופ: sidebar רחב 210 (רקע לוח, ריפוד 10/28, כותרת headlineSmall מודגש
@@ -692,6 +698,29 @@ function ToolsTab({ s, set }: { s: ReaderSettings; set: <K extends keyof ReaderS
 }
 
 function ShortcutsTab() {
+  const { settings, updateSettings, toast } = useApp();
+  const [editingShortcut, setEditingShortcut] = useState<'navigation' | 'commentary' | null>(null);
+  const shortcuts = { ...DEFAULT_READER_PANE_SHORTCUTS, ...settings.readerPaneShortcuts };
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+
+  const saveShortcut = (value: string) => {
+    if (!editingShortcut) return;
+    const otherShortcut = editingShortcut === 'navigation' ? shortcuts.commentary : shortcuts.navigation;
+    if (isReaderPaneShortcutConflict(value, otherShortcut)) {
+      toast('הקיצור כבר משויך לחלונית האחרת');
+      return;
+    }
+    updateSettings({
+      readerPaneShortcuts: { ...shortcuts, [editingShortcut]: value },
+    });
+    toast('קיצור המקשים נשמר');
+    setEditingShortcut(null);
+  };
+
+  const editingLabel = editingShortcut === 'navigation'
+    ? 'פתיחה וסגירה של חלונית הניווט'
+    : 'פתיחה וסגירה של חלונית המפרשים';
+
   const SHORTCUTS = [
     { keys: 'Ctrl+L', label: 'פתיחת מסך הספרייה' },
     { keys: 'Ctrl+O', label: 'פתיחת מסך האיתור' },
@@ -703,16 +732,48 @@ function ShortcutsTab() {
     { keys: 'Ctrl+F', label: 'חיפוש בתוך הספר' },
   ];
   return (
-    <SettingsCard title="קיצורי מקשים">
-      {SHORTCUTS.map((sc) => (
-        <div key={sc.keys} className="flex items-center gap-3 px-4 py-3">
-          <kbd className="min-w-[86px] shrink-0 rounded-lg border border-outline-variant bg-surface-2 px-2 py-1 text-center font-mono text-xs text-on-surface">
-            {sc.keys}
-          </kbd>
-          <span className="text-[14px] text-on-surface">{sc.label}</span>
+    <>
+      <SettingsCard title="קיצורי מקשים">
+        {SHORTCUTS.map((sc) => (
+          <div key={sc.keys} className="flex items-center gap-3 px-4 py-3">
+            <kbd className="min-w-[86px] shrink-0 rounded-lg border border-outline-variant bg-surface-2 px-2 py-1 text-center font-mono text-xs text-on-surface" dir="ltr">
+              {sc.keys}
+            </kbd>
+            <span className="text-[14px] text-on-surface">{sc.label}</span>
+          </div>
+        ))}
+      </SettingsCard>
+      {CARD_GAP}
+      <SettingsCard title="קיצורי חלוניות הקורא">
+        <div className="flex items-center gap-3 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-[14px] text-on-surface">קיצור לפתיחה/סגירה של חלונית הניווט</div>
+          </div>
+          <kbd className="rounded-lg border border-outline-variant bg-surface-2 px-2 py-1 font-mono text-xs text-on-surface" dir="ltr">{formatReaderPaneShortcut(shortcuts.navigation, isMac)}</kbd>
+          <ActionBtn onClick={() => setEditingShortcut('navigation')}>שנה</ActionBtn>
         </div>
-      ))}
-    </SettingsCard>
+        <div className="flex items-center gap-3 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-[14px] text-on-surface">קיצור לפתיחה/סגירה של חלונית המפרשים</div>
+          </div>
+          <kbd className="rounded-lg border border-outline-variant bg-surface-2 px-2 py-1 font-mono text-xs text-on-surface" dir="ltr">{formatReaderPaneShortcut(shortcuts.commentary, isMac)}</kbd>
+          <ActionBtn onClick={() => setEditingShortcut('commentary')}>שנה</ActionBtn>
+        </div>
+        <div className="px-4 py-2 text-xs leading-relaxed text-on-variant">
+          הקיצורים פועלים כשהקורא הפעיל בפוקוס. במחשבי Mac מקש Ctrl שהוקלט מתורגם ל־⌘.
+        </div>
+      </SettingsCard>
+      {editingShortcut && (
+        <ReaderPaneShortcutEditor
+          actionLabel={editingLabel}
+          currentValue={shortcuts[editingShortcut]}
+          defaultValue={DEFAULT_READER_PANE_SHORTCUTS[editingShortcut]}
+          otherShortcut={editingShortcut === 'navigation' ? shortcuts.commentary : shortcuts.navigation}
+          onSave={saveShortcut}
+          onClose={() => setEditingShortcut(null)}
+        />
+      )}
+    </>
   );
 }
 
