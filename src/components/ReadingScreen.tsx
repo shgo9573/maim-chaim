@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen, ChevronDown, Copy, Folder, Pin, Search as SearchIcon, X } from 'lucide-react';
 import { useApp } from '../store';
@@ -11,6 +11,10 @@ import { toolMetaById } from '../utils/toolsCatalog';
 import { Btn, EmptyState } from './ui';
 import { t } from '../i18n';
 import { placeReaderContextMenu } from '../utils/readerContextMenu';
+import { useWindowLayout } from '../hooks/useWindowLayout';
+import { resolveTabStripPlacement } from '../utils/titleBarLayout';
+import { getNextReadingTabId } from '../utils/readerTabNavigation';
+import { computeReadingTabWidths } from '../utils/readerTabWidths';
 import {
   getTabAutoScrollDelta,
   getTabDropPositionAt,
@@ -25,7 +29,7 @@ import {
 type TabContextMenuState = { tabId: string; x: number; y: number };
 type TabDropTarget = { tabId: string; position: 'before' | 'after' };
 
-export default function ReadingScreen() {
+export default function ReadingScreen({ onInitialContentReady }: { onInitialContentReady?: () => void }) {
   const {
     tabs,
     recentlyClosedTabs,
@@ -40,6 +44,7 @@ export default function ReadingScreen() {
     restoreClosedTab,
     clearRecentlyClosedTabs,
     setScreen,
+    screen,
     openSearch,
     settings,
     workspaces,
@@ -55,9 +60,40 @@ export default function ReadingScreen() {
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<TabDropTarget | null>(null);
   const lang = settings.interfaceLanguage || 'he';
+  const { isMobile, usesSideNavigation, captionHeight, tabShapeHeight } = useWindowLayout();
+  const tabPlacement = resolveTabStripPlacement({
+    screen,
+    hasTabs: tabs.length > 0,
+    isMobile,
+    usesSideNavigation,
+  });
+  const [tabStripTarget, setTabStripTarget] = useState<HTMLElement | null>(null);
   const closableTabs = tabsToCloseAll(tabs);
   const active = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
   const stripRef = useRef<HTMLDivElement>(null);
+  const [tabStripWidth, setTabStripWidth] = useState(0);
+  useLayoutEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) {
+      setTabStripWidth(0);
+      return;
+    }
+    // px-4 reserves 16px on each edge for the active tab's curved flares.
+    const updateWidth = () => setTabStripWidth(Math.max(0, strip.clientWidth - 32));
+    updateWidth();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateWidth) : null;
+    if (observer) observer.observe(strip);
+    else window.addEventListener('resize', updateWidth);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateWidth);
+    };
+  }, [tabPlacement, tabStripTarget, tabs.length]);
+  const activeTabIndex = active ? tabs.findIndex((tab) => tab.id === active.id) : 0;
+  const tabWidths = useMemo(
+    () => computeReadingTabWidths(tabStripWidth, tabs.length, activeTabIndex),
+    [tabStripWidth, tabs.length, activeTabIndex],
+  );
   const menuRef = useRef<HTMLDivElement>(null);
   const menuReturnFocusRef = useRef<HTMLElement | null>(null);
   const touchTimerRef = useRef<number | null>(null);
@@ -74,6 +110,14 @@ export default function ReadingScreen() {
   const longPressTriggeredRef = useRef(false);
   const dragSourceIdRef = useRef<string | null>(null);
   const dropTargetRef = useRef<TabDropTarget | null>(null);
+
+  useLayoutEffect(() => {
+    if (tabPlacement !== 'titlebar') {
+      setTabStripTarget(null);
+      return;
+    }
+    setTabStripTarget(document.getElementById('app-titlebar-tabs'));
+  }, [tabPlacement]);
   const dragPointRef = useRef<{ x: number; y: number; sourceId: string } | null>(null);
   const autoScrollTimerRef = useRef<number | null>(null);
   const autoScrollDeltaRef = useRef(0);
@@ -412,11 +456,14 @@ export default function ReadingScreen() {
     );
   }
 
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-8 shrink-0 items-end border-b border-outline-variant/50 bg-topbar sm:h-10">
-        <div ref={stripRef} className="flex h-full min-w-0 flex-1 items-end gap-0 overflow-x-auto px-1" style={{ scrollbarWidth: 'thin' }}>
-          {tabs.map((t) => {
+  const tabStrip = (
+      <div
+        className="flex shrink-0 items-end bg-surface"
+        style={{ height: captionHeight }}
+      >
+        <div ref={stripRef} className="flex h-full min-w-0 flex-1 items-end gap-0 overflow-x-auto px-4" style={{ scrollbarWidth: 'thin' }}>
+          {tabs.map((t, index) => {
+            const tabWidth = tabWidths[index] ?? 0;
             const isActive = active?.id === t.id;
             const isSelected = selectedTabIds.includes(t.id);
             const displayTitle = t.kind === 'search' ? (t.query || (lang === 'en' ? 'Search' : 'חיפוש')) : t.title;
@@ -595,10 +642,10 @@ export default function ReadingScreen() {
                     openTabContextMenu(t.id, x, y, titleButton);
                   }, 650);
                 }}
-                className={`reader-tab group relative flex h-[calc(100%-3px)] min-w-[60px] max-w-[140px] shrink-0 flex-[0_1_140px] sm:h-[calc(100%-4px)] items-center gap-0 rounded-t-lg text-sm transition-colors ${draggedTabId === t.id ? 'opacity-[.35]' : ''} ${
+                className={`reader-tab group relative flex min-w-0 shrink-0 items-center gap-0 rounded-t-lg text-sm transition-colors ${draggedTabId === t.id ? 'opacity-[.35]' : ''} ${
                   isActive ? 'bg-surface text-on-surface font-semibold' : isSelected ? 'bg-sec-container text-on-sec-container ring-1 ring-inset ring-outline-variant' : 'text-on-variant'
                 }`}
-                style={{ touchAction: 'pan-y' }}
+                style={{ touchAction: 'pan-y', height: tabShapeHeight, width: tabWidth, flex: '0 0 auto' }}
               >
                 <button
                   onClick={(event) => {
@@ -628,6 +675,20 @@ export default function ReadingScreen() {
                   }}
                   aria-pressed={isSelected}
                   onKeyDown={(event) => {
+                    if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+                      (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End')) {
+                      const nextId = getNextReadingTabId(tabs, t.id, event.key, lang);
+                      if (nextId) {
+                        event.preventDefault();
+                        setActiveTab(nextId);
+                        window.requestAnimationFrame(() => {
+                          stripRef.current
+                            ?.querySelector<HTMLButtonElement>(`[data-tab="${nextId}"] button:not([data-tab-control])`)
+                            ?.focus();
+                        });
+                      }
+                      return;
+                    }
                     if (event.altKey && event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
                       event.preventDefault();
                       const currentIndex = tabs.findIndex((tab) => tab.id === t.id);
@@ -671,7 +732,7 @@ export default function ReadingScreen() {
         </div>
         <TabSearch tabs={tabs} recentlyClosedTabs={recentlyClosedTabs} activeTabId={active?.id ?? null} language={lang} onSelect={setActiveTab} onClose={closeTab} onRestoreClosed={restoreClosedTab} onClearRecentlyClosed={clearRecentlyClosedTabs} />
         {/* Closing every tab only means something once there is more than one. */}
-        {closableTabs.length > 0 && tabs.length > 1 && (
+        {!isMobile && closableTabs.length > 0 && tabs.length > 1 && (
           <button
             type="button"
             onClick={() => setConfirmCloseAll(true)}
@@ -684,6 +745,10 @@ export default function ReadingScreen() {
           </button>
         )}
       </div>
+  );
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {tabStripTarget ? createPortal(tabStrip, tabStripTarget) : tabStrip}
       {tabMenu && tabs.some((tab) => tab.id === tabMenu.tabId) && typeof document !== 'undefined' && createPortal(
         <div
           ref={menuRef}
@@ -788,7 +853,7 @@ export default function ReadingScreen() {
         {tabs.map((tab) => (
           <div key={tab.id} className={tab.id === active?.id ? 'h-full min-h-0' : 'hidden'}>
             {tab.kind === 'book'
-              ? <BookViewer tab={tab} />
+              ? <BookViewer tab={tab} onInitialContentReady={tab.id === active?.id ? onInitialContentReady : undefined} />
               : tab.kind === 'search'
                 ? <SearchTabView tab={tab} />
                 : tab.kind === 'tool'

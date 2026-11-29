@@ -5,6 +5,7 @@ import {
   CalendarDays, BookText, Folder, FolderOpen, Info, MoreVertical, ChevronLeft, BookOpen, List as ListIcon,
 } from 'lucide-react';
 import { useApp } from '../store';
+import { useWindowLayout } from '../hooks/useWindowLayout';
 import { Btn, EmptyState, Spinner } from './ui';
 import { normalizeHe } from '../utils/text';
 import { filterBookSearchEntries, normalizeBookSearchText, type BookSearchEntry } from '../utils/bookSearch';
@@ -45,8 +46,6 @@ function allCategories(nodes: CategoryNode[], out: CategoryNode[] = []): Categor
 /// רוחב מינימלי להצגת דף-יומי בשורה הראשית (_kDafYomiInlineMinWidth)
 const DAF_YOMI_INLINE_MIN_WIDTH = 820;
 /// גבהים (AppDensity.topBarHeight / AppInputTokens.regularHeight)
-const TOP_BAR_HEIGHT = 56;
-const SEARCH_FIELD_HEIGHT = 48;
 const SEARCH_FIELD_MAX_WIDTH = 400;
 /// גובה השורה השנייה (kSecondaryRowMaxH)
 const SECONDARY_ROW_HEIGHT = 52;
@@ -674,6 +673,7 @@ export default function LibraryBrowser() {
 
 
   const windowWidth = useWindowWidth();
+  const { topBarHeight, fieldHeight } = useWindowLayout();
   const dafYomiInline = windowWidth >= DAF_YOMI_INLINE_MIN_WIDTH;
   // ResponsiveActionBar: מספר כפתורי הניווט המוצגים לפי רוחב המסך (כמו במקור)
   const maxNavButtons = windowWidth < 400 ? 2 : windowWidth < 600 ? 3 : windowWidth < 800 ? 4 : 5;
@@ -1180,7 +1180,7 @@ export default function LibraryBrowser() {
                   }}
                   placeholder={categoryName ? `איתור ספר או מחבר ב${categoryName}` : t('איתור ספר או מחבר', lang)}
                   className="w-full rounded-lg bg-on-surface/[0.07] pr-10 pl-10 text-[15px] text-on-surface outline-none transition-colors placeholder:text-on-variant focus:bg-primary/[0.12]"
-                  style={{ height: SEARCH_FIELD_HEIGHT }}
+                  style={{ height: fieldHeight }}
                 />
                 {query && (
                   <button
@@ -1233,7 +1233,7 @@ export default function LibraryBrowser() {
 
       {/* ── פירורי לחם ── */}
       {path && !debouncedQuery && (
-        <div className="absolute inset-x-0 z-20 bg-panel" style={{ top: TOP_BAR_HEIGHT }}>
+        <div className="absolute inset-x-0 z-20 bg-panel" style={{ top: topBarHeight }}>
           <BreadcrumbBar crumbs={crumbs} onNavigate={(i) => setPath(crumbs.slice(0, i + 1).join('/'))} onHome={goHome} />
         </div>
       )}
@@ -1242,7 +1242,7 @@ export default function LibraryBrowser() {
       <div
         className="min-h-0 flex-1 overflow-hidden"
         style={{
-          paddingTop: TOP_BAR_HEIGHT + (!dafYomiInline && secondaryRowVisible ? SECONDARY_ROW_HEIGHT : 0) + (path && !debouncedQuery ? 40 : 0),
+          paddingTop: topBarHeight + (!dafYomiInline && secondaryRowVisible ? SECONDARY_ROW_HEIGHT : 0) + (path && !debouncedQuery ? 40 : 0),
           transition: 'padding-top 200ms ease',
         }}
       >

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { AppProvider, useApp } from './store';
 import NavRail from './components/NavRail';
 import LibraryBrowser from './components/LibraryBrowser';
@@ -15,10 +15,30 @@ import WorkspaceManager from './components/WorkspaceManager';
 import { Modal } from './components/ui';
 import DailyNotifications from './components/DailyNotifications';
 import { Feedback } from './components/MoreScreen';
+import { useWindowLayout } from './hooks/useWindowLayout';
 import TzuratHaDafPage from './components/TzuratHaDafPage';
+import StartupScreen from './components/StartupScreen';
+import { shouldShowStartupScreen } from './utils/startupScreen';
 
 function Shell() {
-  const { screen, dialog, toastMsg, setScreen, setDialog, toolsLauncherOpen } = useApp();
+  const { screen, dialog, toastMsg, setScreen, setDialog, toolsLauncherOpen, library, libraryLoading, tabs, activeTabId } = useApp();
+  const [initialReaderTabId] = useState<string | null>(() => {
+    if (screen !== 'reading') return null;
+    return tabs.find((tab) => tab.id === activeTabId)?.id ?? tabs[0]?.id ?? null;
+  });
+  const [initialReaderReady, setInitialReaderReady] = useState(false);
+  const initialReaderTab = initialReaderTabId
+    ? tabs.find((tab) => tab.id === initialReaderTabId)
+    : undefined;
+  const initialReaderPending = initialReaderTab?.kind === 'book' && !initialReaderReady;
+  const onInitialContentReady = useCallback(() => setInitialReaderReady(true), []);
+  const showStartupScreen = shouldShowStartupScreen({
+    screen,
+    libraryLoading,
+    hasLibrary: Boolean(library),
+    initialReaderPending,
+  });
+  const { usesSideNavigation } = useWindowLayout();
   const [showDevNotice, setShowDevNotice] = useState(true);
   const [showFeedback, setShowFeedback] = useState(false);
 
@@ -94,14 +114,14 @@ function Shell() {
     <div className="flex h-full flex-col bg-surface text-on-surface">
       <DailyNotifications />
       {screen !== 'admin' && <AppTitleBar />}
-      <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
+      <div className={`flex min-h-0 flex-1 ${usesSideNavigation ? 'flex-row' : 'flex-col-reverse'}`}>
       {screen !== 'admin' && <NavRail />}
       <main className="relative min-h-0 min-w-0 flex-1">
         <div style={slLibrary.style} className={slLibrary.className}>
           <LibraryBrowser />
         </div>
         <div style={slReading.style} className={slReading.className}>
-          <ReadingScreen />
+          <ReadingScreen onInitialContentReady={onInitialContentReady} />
         </div>
         <div style={slFind.style} className={slFind.className}>
           <FindScreen />
@@ -152,6 +172,7 @@ function Shell() {
       >
         משוב
       </button>
+      {showStartupScreen && <StartupScreen />}
       {showFeedback && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-3" role="dialog" aria-modal="true" aria-label="שליחת משוב" dir="rtl">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-surface p-4 shadow-2xl md:p-6">

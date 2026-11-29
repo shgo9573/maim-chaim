@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { AlignJustify, ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Hash, Info, Link2, MessageSquareText, MoreHorizontal, Navigation, PanelBottom, PanelRight, PanelRightClose, PanelRightOpen, Printer, RotateCcw, ScrollText, Search, TextSearch, TextQuote, X, Copy, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
+import { useWindowLayout } from '../hooks/useWindowLayout';
 import type { BookItem, BookTab, ContentLine, TocEntry } from '../types';
 import { buildDeepLink, highlight, highlightWords, processHtml, stripTags, type TextOpts } from '../utils/text';
 import BookSidebar from './BookSidebar';
@@ -171,8 +172,9 @@ function getReaderSelectionForContextMenu(root: HTMLElement, lineNode: HTMLEleme
   };
 }
 
-export default function BookViewer({ tab }: { tab: BookTab }) {
+export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTab; onInitialContentReady?: () => void }) {
   const { screen, activeTabId, settings, updateSettings, updateTab, addBookmark, saveNote, notes, openSearch, openBookByTitle, openBookInNewTab, openBookInBackground, saveHistory, library, libraryLoading, toast, openTzuratHaDaf } = useApp();
+  const { isCompact, topBarHeight } = useWindowLayout();
   const [lines, setLines] = useState<ContentLine[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -445,6 +447,11 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab.bookId, jumpN, tab.highlight?.selectLine, library, libraryLoading, blocked, waitingForCatalogue]);
+
+  useEffect(() => {
+    if (activeTabId !== tab.id || loading) return;
+    if (ready || error || lines.length === 0) onInitialContentReady?.();
+  }, [activeTabId, tab.id, loading, ready, error, lines.length, onInitialContentReady]);
 
   useLayoutEffect(() => {
     const sc = scRef.current;
@@ -1471,8 +1478,12 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
 
   return (
     <div ref={readerRootRef} className="flex h-full min-h-0 flex-col bg-surface">
-      {/* toolbar — AppTopBar: גובה 56, רקע surfaceContainerHigh, elevation 1 */}
-      <div className="flex items-center gap-1 border-b border-outline-variant bg-topbar px-2 shadow-[0_1px_2px_rgba(0,0,0,0.08)]" style={{ minHeight: 56 }}>
+      {/* toolbar — שחזור AppTopBar של מסך הספר (text_book_screen._buildReaderAppBar) */}
+      <div
+        aria-label="סרגל פעולות הספר"
+        className={`flex min-w-0 shrink-0 items-center border-b border-outline-variant bg-surface px-2 ${isCompact ? 'gap-1 py-1' : 'gap-2 py-2.5'}`}
+        style={{ minHeight: topBarHeight }}
+      >
         {/* פתיחה (צד ימין): הצג/הסתר ניווט + חזרה למיקום הקודם (ReaderBackButton) */}
         <IconBtn title={sidebarOpen ? 'הסתר ניווט' : 'הצג ניווט'} onClick={() => setSidebarOpen((o) => !o)}>
           {sidebarOpen ? <PanelRightClose size={20} /> : <PanelRightOpen size={20} />}
@@ -1496,9 +1507,9 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
           <IconBtn title="הקטע הקודם" onClick={() => navToLine(-1)}>
             <ChevronLeft size={18} />
           </IconBtn>
-          <div className="min-w-0 px-2 text-center" style={{ height: 36, maxWidth: 340 }}>
-            <div className="truncate text-[18px] font-semibold leading-tight text-on-surface">{title}</div>
-            <div className="truncate text-xs leading-tight text-on-variant tabular-nums" style={{ minHeight: 16 }}>
+          <div className="min-w-0 px-2 text-center" style={{ height: 36, maxWidth: isCompact ? 220 : 340 }}>
+            <div className={`truncate font-medium leading-tight ${isCompact ? 'text-[13px]' : 'text-[15px]'}`}>{title}</div>
+            <div className={`truncate leading-tight text-on-variant tabular-nums ${isCompact ? 'text-[10px]' : 'text-xs'}`} style={{ minHeight: 16 }}>
               {refLabel}
             </div>
           </div>
