@@ -86,7 +86,7 @@ interface BookmarkContextMenuState {
   y: number;
 }
 
-function Bookmarks() {
+export function Bookmarks() {
   const { bookmarks, openBook, setBookmarks, toast } = useApp();
   const [contextMenu, setContextMenu] = useState<BookmarkContextMenuState | null>(null);
   const [menuPosition, setMenuPosition] = useState<ReturnType<typeof placeReaderContextMenu> | null>(null);
@@ -966,7 +966,7 @@ function NotesView() {
   );
 }
 
-function HistoryView() {
+export function HistoryView() {
   const {
     history,
     recentSearches,
