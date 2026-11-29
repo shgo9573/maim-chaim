@@ -365,3 +365,13 @@ export interface Workspace {
 }
 
 export type Screen = 'library' | 'find' | 'reading' | 'more' | 'settings' | 'admin';
+
+/** תוצאת איתור מקורות (DbReferenceResult במקור) */
+export interface FindRefResult {
+  title: string;
+  reference: string;
+  segment: number;
+  bookId: number;
+  bookPath: string;
+  tocLevel: number;
+}

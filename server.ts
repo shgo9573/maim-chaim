@@ -56,7 +56,8 @@ import {
   searchInBookFromDb,
   getAllowedBookIds,
   getExcludedBookIds,
-  isExcludedBook
+  isExcludedBook,
+  findRefsInDb
 } from './src/services/seforimDatabase.js';
 
 // Safeguard against unhandled exceptions causing crashes
@@ -748,6 +749,19 @@ app.get('/api/books/:id/toc', async (req, res) => {
     res.json({ id: rawId, toc: [] });
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to generate TOC', message: err.message });
+  }
+});
+
+// ─── איתור מקורות (FindRef) ─────────────────────────────────────────────────────
+app.get('/api/find-ref', (req, res) => {
+  try {
+    const q = String(req.query.q ?? '');
+    if (q.trim().length < 2) return res.json({ query: q, results: [] });
+    const results = findRefsInDb(q);
+    return res.json({ query: q, resultsCount: results.length, results });
+  } catch (err: any) {
+    console.error('[FindRef Error]', err.message);
+    res.status(500).json({ error: 'FindRef failed', message: err.message });
   }
 });
 

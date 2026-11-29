@@ -1,365 +1,463 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, BookText, ChevronLeft, FileSearch, Info, Search, X } from 'lucide-react';
+import {
+  BookText, ChevronDown, FileSearch, History, Lightbulb, List,
+  Loader2, Search, X,
+} from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
-import { buildLibrary } from '../utils/library';
-import { normalizeHe } from '../utils/text';
-import type { BookItem, TocEntry } from '../types';
-import { Btn, Select, Spinner } from './ui';
-import { t } from '../i18n';
-import BookInfoDialog from './BookInfoDialog';
+import type { BookItem, FindRefResult } from '../types';
 import { findShasTractate, parseDafString } from './TzuratHaDafModal';
 
-const CHIP_LIMIT = 50;
+// ─── מסך איתור מקורות — שחזור הדיאלוג המקורי (lib/find_ref/view/find_ref_dialog.dart) ───
 
-interface Node {
-  entry: TocEntry;
-  children: Node[];
-}
+const SEARCH_DEBOUNCE_MS = 250;
+const SUGGESTION_COUNT = 3;
+const RECENTS_STORAGE_KEY = 'otz_findref_recent';
+const RECENTS_MAX = 12;
 
-function buildTree(entries: TocEntry[], bookTitle: string): Node[] {
-  // drop a leading entry that is just the book's name (duplicate of chapter 1)
-  const cleaned = entries.filter((e, i) => !(i === 0 && e.title.trim() === bookTitle.trim() && entries[1]?.index === e.index));
-  const root: Node[] = [];
-  const stack: { level: number; node: Node }[] = [];
-  for (const e of cleaned) {
-    const level = e.level ?? 1;
-    const node: Node = { entry: e, children: [] };
-    while (stack.length && stack[stack.length - 1].level >= level) stack.pop();
-    if (stack.length) stack[stack.length - 1].node.children.push(node);
-    else root.push(node);
-    stack.push({ level, node });
+/// מאגר הדוגמאות שמוצגות כשאין עדיין איתורים אחרונים (_referenceExamples)
+const REFERENCE_EXAMPLES = [
+  'בראשית פרק א',
+  'שו"ע או"ח יב',
+  'רמב"ם תפילה ב',
+  'תהילים פרק כג',
+  'שמות פרק כ',
+  'משלי פרק ג',
+];
+
+function loadRecents(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENTS_STORAGE_KEY);
+    const list = raw ? (JSON.parse(raw) as string[]) : [];
+    return Array.isArray(list) ? list.slice(0, RECENTS_MAX) : [];
+  } catch {
+    return [];
   }
-  return root;
 }
 
-function ChipGrid({ nodes, value, onPick, onDoublePick, label }: { nodes: Node[]; value: number | null; onPick: (n: Node) => void; onDoublePick: (n: Node) => void; label: string }) {
-  const [showAll, setShowAll] = useState(false);
-  const shown = showAll ? nodes : nodes.slice(0, CHIP_LIMIT);
+function rememberQuery(query: string) {
+  const trimmed = query.trim();
+  if (!trimmed) return;
+  const entries = loadRecents().filter((e) => e !== trimmed);
+  entries.unshift(trimmed);
+  try {
+    localStorage.setItem(RECENTS_STORAGE_KEY, JSON.stringify(entries.slice(0, RECENTS_MAX)));
+  } catch { /* ignore */ }
+}
+
+type State =
+  | { kind: 'idle' }
+  | { kind: 'loading'; shown: FindRefResult[] }
+  | { kind: 'success'; refs: FindRefResult[] }
+  | { kind: 'empty'; query: string }
+  | { kind: 'error'; message: string };
+
+/// מצב פתיחה: מסביר מה מקלידים, ומציע את האיתורים האחרונים — ובהיעדרם דוגמאות מתחלפות.
+function IdleState({ onApply }: { onApply: (s: string) => void }) {
+  const [recents, setRecents] = useState<string[]>(() => loadRecents());
+  const suggestionsAreRecent = recents.length > 0;
+  // חלון דוגמאות מתחלף בכל פתיחה (_rotatedExamples)
+  const examples = useMemo(() => {
+    const offset = Math.floor(Math.random() * REFERENCE_EXAMPLES.length);
+    return Array.from({ length: SUGGESTION_COUNT }, (_, i) => REFERENCE_EXAMPLES[(offset + i) % REFERENCE_EXAMPLES.length]);
+  }, []);
+  const suggestions = suggestionsAreRecent ? recents.slice(0, SUGGESTION_COUNT) : examples;
+
   return (
-    <div>
-      <div className="mb-1.5 text-xs font-medium text-on-variant">
-        {label} ({nodes.length})
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {shown.map((n, i) => (
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-8 text-center">
+      <span className="flex h-[52px] w-[52px] items-center justify-center rounded-xl bg-sec-container text-on-sec-container">
+        <FileSearch size={28} />
+      </span>
+      <div className="mt-3.5 text-[17px] font-semibold text-on-surface">איתור מקור מדויק</div>
+      <p className="mt-1.5 max-w-md text-[13px] text-on-variant">
+        הקלד שם ספר ומיקום בתוכו. ראשי תיבות נתמכים, וגם קישור ישיר שהודבק לשדה ייפתח מכאן.
+      </p>
+      <div className="mt-4 flex items-center gap-1 text-xs text-on-variant">
+        {suggestionsAreRecent ? <History size={14} /> : <Lightbulb size={14} />}
+        <span>{suggestionsAreRecent ? 'האיתורים האחרונים' : 'דוגמאות'}</span>
+        {suggestionsAreRecent && (
           <button
-            key={i}
-            onClick={() => onPick(n)}
-            onDoubleClick={() => {
-              if (n.children.length === 0) onDoublePick(n);
+            type="button"
+            title="נקה"
+            aria-label="נקה את האיתורים האחרונים"
+            onClick={() => {
+              localStorage.removeItem(RECENTS_STORAGE_KEY);
+              setRecents([]);
             }}
-            className={`rounded-lg border px-2.5 py-1 text-sm transition ${
-              value === n.entry.index ? 'border-transparent bg-primary text-on-primary' : 'border-outline-variant bg-surface hover:bg-surface-3'
-            }`}
-            title={`שורה ${n.entry.index}`}
+            className="rounded p-0.5 hover:bg-surface-3"
           >
-            {n.entry.title.replace(/^(פרק|סימן|דף|הלכה|משנה|פסוק|סעיף)\s+/u, '')}
-          </button>
-        ))}
-        {nodes.length > CHIP_LIMIT && (
-          <button onClick={() => setShowAll((s) => !s)} className="rounded-lg px-2.5 py-1 text-sm text-primary hover:underline">
-            {showAll ? 'הצג פחות' : `הצג עוד (${nodes.length - CHIP_LIMIT})`}
+            <X size={13} />
           </button>
         )}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+        {suggestions.map((s) => (
+          <span
+            key={s}
+            className="flex h-8 items-center gap-1 rounded-lg border border-outline-variant bg-surface px-3 text-[13px] text-on-surface"
+          >
+            <button type="button" className="hover:text-primary" onClick={() => onApply(s)}>
+              {s}
+            </button>
+            {suggestionsAreRecent && (
+              <button
+                type="button"
+                title="הסר"
+                aria-label={`הסר ${s}`}
+                onClick={() => {
+                  const remaining = loadRecents().filter((e) => e !== s);
+                  localStorage.setItem(RECENTS_STORAGE_KEY, JSON.stringify(remaining));
+                  setRecents(remaining);
+                }}
+                className="rounded p-0.5 text-on-variant hover:bg-surface-3"
+              >
+                <X size={12} />
+              </button>
+            )}
+          </span>
+        ))}
       </div>
     </div>
   );
 }
 
-export default function FindScreen() {
-  const { library, history, openBookInNewTab, openBookInActiveTab, openTzuratHaDaf, setScreen, settings } = useApp();
-  const lang = settings.interfaceLanguage;
-  const [books, setBooks] = useState<BookItem[]>(library?.books ?? []);
-  const [loading, setLoading] = useState(false);
-  const [serverError, setServerError] = useState('');
-  const [query, setQuery] = useState('');
-  const [infoBook, setInfoBook] = useState<BookItem | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [toc, setToc] = useState<TocEntry[]>([]);
-  const [tocLoading, setTocLoading] = useState(false);
-  const [path, setPath] = useState<Node[]>([]); // chosen chapter -> section -> ...
-  const [line, setLine] = useState(1);
-  const [destination, setDestination] = useState<'new' | 'active'>('new');
-  const inputRef = useRef<HTMLInputElement>(null);
-  const requested = useRef(false);
+/// מצב ממוקד עם אייקון, כותרת, הודעה ופעולה (_buildCenteredState)
+function CenteredState({ icon, title, message, action }: { icon: React.ReactNode; title: string; message: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-8 text-center">
+      <span className="text-on-variant">{icon}</span>
+      <div className="mt-4 text-[16px] font-semibold text-on-surface">{title}</div>
+      <p className="mt-2 max-w-md text-sm text-on-variant">{message}</p>
+      {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+}
 
-  useEffect(() => {
-    if (library) setBooks(library.books);
-    if (requested.current) return;
-    requested.current = true;
-    setLoading(true);
-    api
-      .libraryTree()
-      .then((data) => {
-        setBooks(buildLibrary(data).books);
-        setServerError('');
-      })
-      .catch((e) => setServerError(e.message || 'לא ניתן לטעון את רשימת הספרים מהשרת'))
-      .finally(() => setLoading(false));
-  }, [library]);
+/// שורת תוצאה (_buildResultTile): כרטיס מסגרת, קופסת אייקון 36×36,
+/// טקסט המקור (שורות עד 2), נתיב הקטגוריות וכפתורי הספר.
+function ResultTile({
+  result: refResult,
+  index,
+  selected,
+  onOpen,
+}: {
+  result: FindRefResult;
+  index: number;
+  selected: boolean;
+  onOpen: () => void;
+}) {
+  const isTocInner = refResult.tocLevel >= 3;
+  return (
+    <button
+      type="button"
+      data-find-ref-tile
+      onClick={onOpen}
+      aria-current={selected}
+      className={`mb-1.5 flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-start transition-colors ${
+        selected
+          ? 'border-primary bg-sec-container/60'
+          : 'border-outline-variant bg-surface hover:bg-surface-1'
+      }`}
+      style={{ minHeight: 52 }}
+      aria-label={`פתח ${refResult.reference}`}
+    >
+      <span
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+          selected ? 'bg-primary-container text-on-primary-container' : 'bg-surface-2 text-on-variant'
+        }`}
+      >
+        {isTocInner ? <List size={20} /> : <BookText size={20} />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span
+          className={`line-clamp-2 text-[15px] ${selected ? 'font-semibold' : 'font-normal'} leading-snug text-on-surface`}
+          data-ref-index={index}
+        >
+          {refResult.reference}
+        </span>
+        {refResult.bookPath && (
+          <span className="mt-0.5 block truncate text-xs text-on-variant">{refResult.bookPath}</span>
+        )}
+      </span>
+    </button>
+  );
+}
+
+export default function FindScreen() {
+  const { openBookInNewTab, openTzuratHaDaf, openSearch, setScreen, settings, toast } = useApp();
+  const [query, setQuery] = useState('');
+  const [state, setState] = useState<State>({ kind: 'idle' });
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [includePersonalBooks, setIncludePersonalBooks] = useState(() => localStorage.getItem('otz_findref_personal') === '1');
+  const [hasMoreBelow, setHasMoreBelow] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const debounceRef = useRef<number | null>(null);
+  const generationRef = useRef(0);
+  const stateRef = useRef<State>(state);
+  stateRef.current = state;
 
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
 
-  const results = useMemo(() => {
-    const words = normalizeHe(query.trim()).split(/\s+/).filter(Boolean);
-    if (!words.length) return [];
-    return books
-      .map((book) => {
-        const title = normalizeHe(book.title);
-        const hay = `${title} ${normalizeHe(book.categoryPath)} ${normalizeHe(book.author || '')}`;
-        if (!words.every((w) => hay.includes(w))) return null;
-        const score = title === words.join(' ') ? 0 : title.startsWith(words[0]) ? 1 : title.includes(words[0]) ? 2 : 3;
-        return { book, score };
-      })
-      .filter((x): x is { book: BookItem; score: number } => x !== null)
-      .sort((a, b) => a.score - b.score || a.book.title.length - b.book.title.length)
-      .slice(0, 100)
-      .map((x) => x.book);
-  }, [books, query]);
-
   useEffect(() => {
-    if (query && results[0] && (!selectedId || !results.some((b) => String(b.id) === selectedId))) setSelectedId(String(results[0].id));
-  }, [results, selectedId, query]);
+    localStorage.setItem('otz_findref_personal', includePersonalBooks ? '1' : '0');
+  }, [includePersonalBooks]);
 
-  const selected = books.find((b) => String(b.id) === selectedId) ?? null;
-  const lastPosition = selected ? history.find((h) => String(h.bookId) === String(selected.id))?.lastPosition : undefined;
-
+  // חיפוש עם השהיה 250ms — כל הקלדה מבטלת חיפוש קודם
   useEffect(() => {
-    let cancelled = false;
-    setPath([]);
-    if (!selected) {
-      setToc([]);
-      setLine(1);
+    const trimmed = query.trim();
+    generationRef.current += 1;
+    const generation = generationRef.current;
+    if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    setSelectedIndex(0);
+    if (trimmed.length === 0) {
+      setState({ kind: 'idle' });
       return;
     }
-    setTocLoading(true);
-    api
-      .toc(selected.id)
-      .then((entries) => {
-        if (cancelled) return;
-        setToc(entries);
-        setLine(lastPosition ?? 1);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setToc([]);
-          setLine(lastPosition ?? 1);
-        }
-      })
-      .finally(() => !cancelled && setTocLoading(false));
+    setState((s) => ({ kind: 'loading', shown: s.kind === 'success' ? s.refs : [] }));
+    debounceRef.current = window.setTimeout(async () => {
+      try {
+        const refs = await api.findRef(trimmed);
+        if (generationRef.current !== generation) return;
+        if (refs.length === 0) setState({ kind: 'empty', query: trimmed });
+        else setState({ kind: 'success', refs });
+      } catch (e: any) {
+        if (generationRef.current !== generation) return;
+        setState({ kind: 'error', message: e?.message || 'האיתור נכשל' });
+      }
+    }, SEARCH_DEBOUNCE_MS);
     return () => {
-      cancelled = true;
+      if (debounceRef.current) window.clearTimeout(debounceRef.current);
     };
-  }, [selected?.id, lastPosition]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [query, includePersonalBooks]);
 
-  const tree = useMemo(() => (selected ? buildTree(toc, selected.title) : []), [toc, selected]);
+  const refs = state.kind === 'success' ? state.refs : state.kind === 'loading' ? state.shown : [];
 
-  const levels: { label: string; nodes: Node[] }[] = [];
-  if (tree.length) {
-    levels.push({ label: guessLabel(tree), nodes: tree });
-    let cur: Node[] = tree;
-    for (const p of path) {
-      const found = cur.find((n) => n === p);
-      if (found && found.children.length) {
-        levels.push({ label: guessLabel(found.children), nodes: found.children });
-        cur = found.children;
-      } else break;
+  // פתיחת המקור הנבחר (_openRef): פתיחה בלשונית חדשה + שמירה באיתורים אחרונים
+  const openRef = (refResult: FindRefResult) => {
+    rememberQuery(query);
+    const target: BookItem = { id: refResult.bookId, title: refResult.title, categoryPath: '' };
+
+    // הגדרת "פורמט פתיחת תלמוד בבלי" — מסכת בבלי נפתחת בצורת הדף
+    if (settings.talmudBavliOpenFormat === 'pdf' && findShasTractate(refResult.title)) {
+      const tocText = refResult.reference.split(', ').slice(1).join(', ');
+      const rawDaf = /^דף\s/u.test(tocText) ? tocText : `דף ${tocText || 'ב'}`;
+      const parsed = parseDafString(rawDaf);
+      openTzuratHaDaf(target, parsed.dafNum, parsed.amud, 'new');
+      return;
     }
-  }
-
-  const pick = (depth: number, n: Node) => {
-    setPath((p) => [...p.slice(0, depth), n]);
-    setLine(n.entry.index);
+    openBookInNewTab(target, refResult.segment);
+    toast(`נפתח: ${refResult.reference}`);
   };
 
-  const openAt = (targetLine: number) => {
-    if (!selected) return;
-    const target = { id: selected.id, title: selected.title, categoryPath: selected.categoryPath };
-
-    // In Tzurat HaDaf mode, translate the selected TOC line to its daf/amud.
-    // The generic book-opening callbacks used to intercept this route and force 2a.
-    if (settings.talmudBavliOpenFormat === 'pdf' && findShasTractate(selected.title)) {
-      const tocEntry = toc.find((entry) => entry.index === targetLine);
-      if (tocEntry) {
-        const rawDafLabel = /^דף\s/u.test(tocEntry.title.trim()) ? tocEntry.title : `דף ${tocEntry.title}`;
-        const parsed = parseDafString(rawDafLabel);
-        openTzuratHaDaf(target, parsed.dafNum, parsed.amud, destination === 'new' ? 'new' : 'replace');
+  // ניווט מקשי החצים גם מתוך שדה ההקלדה, Enter פותח את המסומן
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (refs.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedIndex((i) => Math.min(i + 1, refs.length - 1));
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedIndex((i) => Math.max(i - 1, 0));
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        openRef(refs[Math.min(selectedIndex, refs.length - 1)]);
         return;
       }
     }
-
-    if (destination === 'new') openBookInNewTab(target, targetLine);
-    else openBookInActiveTab(target, targetLine);
   };
 
-  const openSelected = () => openAt(line);
+  // גלילת המסומן לנראות
+  useEffect(() => {
+    const el = listRef.current?.querySelector(`[data-ref-index="${selectedIndex}"]`);
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [selectedIndex, state]);
+
+  // האם יש עוד תוכן מתחת לגלילה (לחץ הגלילה-עד-הסוף)
+  const updateHasMoreBelow = () => {
+    const el = listRef.current;
+    if (!el) return setHasMoreBelow(false);
+    setHasMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 8);
+  };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-surface">
-      <div className="shrink-0 border-b border-outline-variant px-4 py-3 md:px-6">
-        <div className="mx-auto flex max-w-6xl items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sec-container text-on-sec-container">
-            <FileSearch size={20} />
-          </div>
+    <div dir="rtl" className="flex h-full min-h-0 flex-col bg-panel">
+      {/* ── כותרת (_buildHeader) ── */}
+      <div className="shrink-0 bg-surface px-6 pb-3.5 pt-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-container text-on-primary-container">
+            <FileSearch size={22} />
+          </span>
           <div className="min-w-0 flex-1">
-            <h1 className="text-lg font-medium leading-tight">{lang === 'en' ? 'Locate a book' : 'איתור ספר'}</h1>
-            <div className="text-xs text-on-variant">{lang === 'en' ? 'Find a title and choose where to start reading' : 'חיפוש בכותרות הספרים מהשרת ובחירת מקום הפתיחה'}</div>
+            <h1 className="truncate text-[20px] font-bold leading-tight text-on-surface">איתור מקורות</h1>
+            <div className="mt-0.5 truncate text-xs text-on-variant">הקלד מקור מדויק והספר ייפתח במקומו</div>
           </div>
-          <button onClick={() => setScreen('library')} className="rounded-full p-2 text-on-variant hover:bg-surface-3" title="סגור">
+          <button
+            type="button"
+            title="סגור"
+            aria-label="סגור את האיתור"
+            onClick={() => setScreen('library')}
+            className="rounded-lg p-2 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface"
+          >
             <X size={20} />
           </button>
         </div>
-        <div className="mx-auto mt-3 max-w-6xl">
-          <div className="relative max-w-3xl">
-            <Search size={19} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-on-variant" />
+      </div>
+
+      {/* ── כרטיס ההקלדה (_buildQueryCard) ── */}
+      <div className="shrink-0 px-4 pb-2 pt-1">
+        <div className="mx-auto max-w-4xl rounded-xl border border-outline-variant bg-surface p-4">
+          <div className="mb-2 text-sm font-medium text-on-surface">מה לאתר</div>
+          <div className="relative">
+            <Search size={18} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-on-variant" />
             <input
               ref={inputRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && selected) openSelected();
-              }}
-              placeholder={lang === 'en' ? 'Enter a book title or part of it' : 'הקלידו שם ספר או חלק מהכותרת'}
-              className="h-11 w-full rounded-full border border-outline-variant bg-surface-2 pr-12 pl-4 text-base outline-none transition focus:border-primary focus:bg-surface"
+              onKeyDown={onKeyDown}
+              placeholder="לדוגמה: בראשית פרק א"
+              aria-label="מקור"
+              className="h-12 w-full rounded-lg border border-outline bg-surface-2 pr-11 pl-10 text-[15px] text-on-surface outline-none transition-colors placeholder:text-on-variant/70 focus:border-primary"
             />
             {query && (
-              <button onClick={() => setQuery('')} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-on-variant hover:bg-surface-3" aria-label="נקה">
-                <X size={17} />
+              <button
+                type="button"
+                title="נקה"
+                aria-label="נקה את השדה"
+                onClick={() => setQuery('')}
+                className="absolute left-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-on-variant hover:bg-surface-3 hover:text-on-surface"
+              >
+                <X size={16} />
               </button>
             )}
+          </div>
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            {/* מתג ספרים אישיים (_buildPersonalBooksToggle) */}
+            <label
+              className="flex cursor-pointer select-none items-center gap-1.5 rounded-lg px-2.5 py-1"
+              style={{ backgroundColor: includePersonalBooks ? 'var(--c-sec-container)' : 'var(--c-surface-2)' }}
+              title={includePersonalBooks ? 'האיתור כולל גם ספרים שהוספת בעצמך' : 'הפעל כדי לאתר גם בספרים שהוספת בעצמך'}
+            >
+              <span
+                className={`text-[13px] font-medium ${includePersonalBooks ? 'text-primary' : 'text-on-variant'}`}
+              >
+                כלול ספרים אישיים
+              </span>
+              <input
+                type="checkbox"
+                checked={includePersonalBooks}
+                onChange={(e) => setIncludePersonalBooks(e.target.checked)}
+                className="h-4 w-4 accent-[var(--c-primary)]"
+              />
+            </label>
+            <div className="flex items-center gap-2">
+              {state.kind === 'loading' && <Loader2 size={14} className="animate-spin text-on-variant" />}
+              {refs.length > 0 && (
+                <span className="text-xs text-on-variant">
+                  {refs.length === 1 ? 'מקור אחד' : `${refs.length} מקורות`}
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col lg:flex-row">
-        {/* results */}
-        <section className="min-h-0 flex-1 overflow-y-auto p-3 md:p-5 lg:border-l lg:border-outline-variant" style={{ maxHeight: selected ? undefined : '100%' }}>
-          <div className="mb-2 flex items-center justify-between px-2 text-sm text-on-variant">
-              <span>{query ? (lang === 'en' ? `${results.length} results` : `${results.length} תוצאות`) : t('התחילו להקליד כדי לחפש', lang)}</span>
-            {loading && <span className="text-xs">מרענן מהשרת...</span>}
-          </div>
-          {loading && books.length === 0 && <Spinner label="טוען כותרות מהשרת..." />}
-          {!query && books.length > 0 && (
-            <div className="flex h-[40vh] flex-col items-center justify-center gap-3 text-center text-on-variant">
-              <BookText size={44} className="opacity-50" />
-              <p>חפשו כותרת כדי לבחור ספר ולכוון את מקום הפתיחה.</p>
-            </div>
-          )}
-          {query && results.length === 0 && !loading && <div className="p-8 text-center text-sm text-on-variant">לא נמצאו ספרים בכותרות הקטלוג</div>}
-          <div className="space-y-1">
-            {results.map((book) => (
-              <div key={String(book.id)} className="flex items-center gap-1 rounded-2xl">
-                <button
-                  type="button"
-                  onClick={() => setSelectedId(String(book.id))}
-                  onDoubleClick={() => {
-                    setSelectedId(String(book.id));
-                    openBookInNewTab({ id: book.id, title: book.title, categoryPath: book.categoryPath });
-                  }}
-                  className={`flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-4 py-2.5 text-start transition ${selectedId === String(book.id) ? 'bg-sec-container text-on-sec-container' : 'hover:bg-surface-3'}`}
-                >
-                  <BookText size={21} className="shrink-0 text-primary" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{book.title}</span>
-                    <span className="block truncate text-xs text-on-variant">{book.categoryPath}</span>
-                  </span>
-                  <ChevronLeft size={17} className="shrink-0 opacity-60" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInfoBook(book)}
-                  title="מידע על הספר"
-                  aria-label={`מידע על הספר ${book.title}`}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-2 text-xs text-primary hover:bg-surface-2"
-                >
-                  <Info size={17} /><span className="hidden sm:inline">מידע</span>
-                </button>
-              </div>
+      {/* ── אזור התוצאות (_buildResultsArea) ── */}
+      <div className="min-h-0 flex-1 overflow-hidden">
+        {state.kind === 'loading' && state.shown.length > 0 ? (
+          <div ref={listRef} onScroll={updateHasMoreBelow} className="pointer-events-none h-full overflow-y-auto px-4 pb-2 opacity-60">
+            {state.shown.map((r, i) => (
+              <ResultTile key={`${r.bookId}:${r.segment}`} result={r} index={i} selected={false} onOpen={() => undefined} />
             ))}
           </div>
-          {serverError && books.length === 0 && <div className="p-4 text-sm text-error">{serverError}</div>}
-        </section>
-
-        {/* location picker */}
-        <aside className="flex max-h-[55vh] min-h-0 shrink-0 flex-col border-t border-outline-variant bg-surface-1 lg:max-h-none lg:w-[400px] lg:border-t-0">
-          {selected ? (
-            <>
-              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 md:p-5">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-container text-on-primary-container">
-                    <BookOpen size={22} />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="truncate text-lg font-medium leading-tight">{selected.title}</h2>
-                    <div className="truncate text-xs text-on-variant">{selected.categoryPath}</div>
-                  </div>
-                </div>
-
-                {tocLoading && <div className="text-sm text-on-variant">טוען תוכן עניינים...</div>}
-                {!tocLoading && levels.length === 0 && <div className="text-xs text-on-variant">אין תוכן עניינים לספר זה – ניתן לבחור מספר שורה.</div>}
-                {levels.map((lvl, depth) => (
-                  <ChipGrid
-                    key={depth}
-                    label={lvl.label}
-                    nodes={lvl.nodes}
-                    value={path[depth]?.entry.index ?? null}
-                    onPick={(n) => pick(depth, n)}
-                    onDoublePick={(n) => {
-                      if (n.children.length === 0) openAt(n.entry.index);
-                    }}
-                  />
-                ))}
-
-                <label className="block text-xs text-on-variant">
-                  מספר שורה
-                  <input
-                    type="number"
-                    min={1}
-                    value={line}
-                    onChange={(e) => setLine(Math.max(1, Number(e.target.value) || 1))}
-                    className="mt-1 h-9 w-full rounded-xl border border-outline-variant bg-surface px-3 text-sm outline-none focus:border-primary"
-                  />
-                </label>
-                {lastPosition && lastPosition !== line && (
-                  <button onClick={() => { setLine(lastPosition); setPath([]); }} className="text-xs text-primary hover:underline">
-                    חזרה למקום האחרון שנקרא (שורה {lastPosition})
-                  </button>
-                )}
-              </div>
-              <div className="flex items-center gap-2 border-t border-outline-variant p-3">
-                <Select
-                  value={destination}
-                  onChange={setDestination}
-                  options={[
-                    { value: 'new', label: 'לשונית חדשה' },
-                    { value: 'active', label: 'הלשונית הפעילה' },
-                  ]}
-                />
-                  <Btn variant="filled" className="flex-1" onClick={openSelected}>
-                  {t('פתח', lang)} {path.length ? path[path.length - 1].entry.title : (lang === 'en' ? `at line ${line}` : `בשורה ${line}`)}
-                </Btn>
-              </div>
-            </>
-          ) : (
-            <div className="flex h-full min-h-40 flex-col items-center justify-center gap-3 p-6 text-center text-on-variant">
-              <BookText size={38} className="opacity-50" />
-              <p className="text-sm">בחרו ספר מהרשימה כדי להגדיר את מיקום הפתיחה.</p>
-            </div>
-          )}
-        </aside>
+        ) : state.kind === 'loading' ? (
+          <DelayedLoader />
+        ) : state.kind === 'empty' ? (
+          <CenteredState
+            icon={<FileSearch size={52} />}
+            title={`לא הצלחנו לאתר את הספר "${state.query}"`}
+            message="נסה טקסט אחר לאיתור הספר המבוקש, או חפש את הטקסט עצמו במאגר"
+            action={
+              <button
+                type="button"
+                onClick={() => openSearch(state.query)}
+                className="flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm text-on-primary transition-opacity hover:opacity-90"
+              >
+                <Search size={16} /> פתח חיפוש טקסט
+              </button>
+            }
+          />
+        ) : state.kind === 'error' ? (
+          <CenteredState icon={<FileSearch size={52} />} title="האיתור נכשל" message={state.message} />
+        ) : state.kind === 'success' && refs.length > 0 ? (
+          <div
+            ref={listRef}
+            onScroll={updateHasMoreBelow}
+            data-find-ref-results
+            className="h-full overflow-y-auto px-4 pb-2"
+          >
+            {refs.map((r, i) => (
+              <ResultTile
+                key={`${r.bookId}:${r.segment}:${i}`}
+                result={r}
+                index={i}
+                selected={i === Math.min(selectedIndex, refs.length - 1)}
+                onOpen={() => openRef(r)}
+              />
+            ))}
+          </div>
+        ) : (
+          <IdleState onApply={(s) => setQuery(s)} />
+        )}
       </div>
-      <BookInfoDialog book={infoBook} onClose={() => setInfoBook(null)} />
+
+      {/* ── כותרת תחתונה (_buildFooter) ── */}
+      <div className="shrink-0 bg-surface px-6 pb-3 pt-2">
+        <div className="flex items-center">
+          <span className="hidden min-w-0 flex-1 truncate text-xs text-on-variant min-[560px]:block">
+            Enter פותח את המקור המסומן, מקשי החצים מנווטים בין התוצאות
+          </span>
+          <span className="flex-1 min-[560px]:hidden" />
+          <button
+            type="button"
+            title="גלול עד הסוף"
+            aria-label="גלול את התוצאות עד הסוף"
+            disabled={!hasMoreBelow}
+            onClick={() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })}
+            className="rounded-lg p-2 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface disabled:opacity-30"
+          >
+            <ChevronDown size={18} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setScreen('library')}
+            className="ms-2 flex h-9 items-center rounded-lg px-4 text-sm text-on-surface transition-colors hover:bg-surface-3"
+          >
+            סגור
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
 
-function guessLabel(nodes: Node[]): string {
-  const t = nodes[0]?.entry.title || '';
-  const m = t.match(/^(פרק|סימן|דף|הלכה|משנה|פסוק|סעיף|מזמור|שער|מאמר|חלק|פרשת)/u);
-  if (!m) return 'חלקים';
-  const map: Record<string, string> = { פרק: 'פרקים', סימן: 'סימנים', דף: 'דפים', הלכה: 'הלכות', משנה: 'משניות', פסוק: 'פסוקים', סעיף: 'סעיפים', מזמור: 'מזמורים', שער: 'שערים', מאמר: 'מאמרים', חלק: 'חלקים', פרשת: 'פרשות' };
-  return map[m[1]] || 'חלקים';
+/// טעינה מושהית (_DelayedLoader): ספינר מופיע רק אחרי השהיה קצרה כדי למנוע הבהוב
+function DelayedLoader() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setVisible(true), 300);
+    return () => window.clearTimeout(t);
+  }, []);
+  if (!visible) return null;
+  return (
+    <div className="flex h-full items-center justify-center">
+      <Loader2 size={28} className="animate-spin text-primary" />
+    </div>
+  );
 }
