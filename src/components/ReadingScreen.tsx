@@ -11,6 +11,7 @@ import { t } from '../i18n';
 import { placeReaderContextMenu } from '../utils/readerContextMenu';
 import { useWindowLayout } from '../hooks/useWindowLayout';
 import { resolveTabStripPlacement } from '../utils/titleBarLayout';
+import { getNextReadingTabId } from '../utils/readerTabNavigation';
 import {
   getTabAutoScrollDelta,
   getTabDropPositionAt,
@@ -647,6 +648,20 @@ export default function ReadingScreen() {
                   }}
                   aria-pressed={isSelected}
                   onKeyDown={(event) => {
+                    if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+                      (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End')) {
+                      const nextId = getNextReadingTabId(tabs, t.id, event.key, lang);
+                      if (nextId) {
+                        event.preventDefault();
+                        setActiveTab(nextId);
+                        window.requestAnimationFrame(() => {
+                          stripRef.current
+                            ?.querySelector<HTMLButtonElement>(`[data-tab="${nextId}"] button:not([data-tab-control])`)
+                            ?.focus();
+                        });
+                      }
+                      return;
+                    }
                     if (event.altKey && event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
                       event.preventDefault();
                       const currentIndex = tabs.findIndex((tab) => tab.id === t.id);
