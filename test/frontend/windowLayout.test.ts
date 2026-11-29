@@ -12,8 +12,6 @@ test('phone portrait uses compact bottom navigation and compact caption', () => 
   assert.equal(layout.tabBodyHeight, 26);
   assert.equal(layout.bottomNavigationBarHeight, 48);
   assert.equal(layout.navRailWidth, 52);
-  assert.equal(layout.topBarHeight, 44);
-  assert.equal(layout.fieldHeight, 36);
 });
 
 test('tablet and desktop use the side navigation rail', () => {
@@ -34,6 +32,8 @@ test('a short narrow window switches to side navigation', () => {
   assert.equal(layout.isCompact, true);
   assert.equal(layout.usesSideNavigation, true);
   assert.equal(layout.navRailWidth, 52);
+  assert.equal(layout.topBarHeight, 44);
+  assert.equal(layout.fieldHeight, 36);
 });
 
 test('a zoomed desktop viewport remains regular above the named breakpoints', () => {
