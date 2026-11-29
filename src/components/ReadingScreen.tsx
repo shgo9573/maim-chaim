@@ -26,7 +26,7 @@ import {
 type TabContextMenuState = { tabId: string; x: number; y: number };
 type TabDropTarget = { tabId: string; position: 'before' | 'after' };
 
-export default function ReadingScreen() {
+export default function ReadingScreen({ onInitialContentReady }: { onInitialContentReady?: () => void }) {
   const {
     tabs,
     recentlyClosedTabs,
@@ -432,10 +432,10 @@ export default function ReadingScreen() {
 
   const tabStrip = (
       <div
-        className={`flex shrink-0 items-end ${tabStripTarget ? 'bg-surface' : 'border-b border-outline-variant/50 bg-surface-1'}`}
+        className="flex shrink-0 items-end bg-surface"
         style={{ height: captionHeight }}
       >
-        <div ref={stripRef} className="flex h-full min-w-0 flex-1 items-end gap-0 overflow-x-auto px-1" style={{ scrollbarWidth: 'thin' }}>
+        <div ref={stripRef} className="flex h-full min-w-0 flex-1 items-end gap-0 overflow-x-auto px-4" style={{ scrollbarWidth: 'thin' }}>
           {tabs.map((t) => {
             const isActive = active?.id === t.id;
             const isSelected = selectedTabIds.includes(t.id);
@@ -825,7 +825,7 @@ export default function ReadingScreen() {
         {tabs.map((tab) => (
           <div key={tab.id} className={tab.id === active?.id ? 'h-full min-h-0' : 'hidden'}>
             {tab.kind === 'book'
-              ? <BookViewer tab={tab} />
+              ? <BookViewer tab={tab} onInitialContentReady={tab.id === active?.id ? onInitialContentReady : undefined} />
               : tab.kind === 'search'
                 ? <SearchTabView tab={tab} />
                 : (
