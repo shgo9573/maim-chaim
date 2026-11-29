@@ -24,14 +24,14 @@ const PILL_MIN_WIDTH = 56;
 const RAIL_WIDTH = 74;
 
 export default function NavRail() {
-  const { screen, setScreen, openSearch } = useApp();
+  const { screen, setScreen, openSearch, toggleToolsLauncher } = useApp();
 
   const top: Item[] = [
     { key: 'library', label: 'ספרייה', icon: <Library size={ICON_SIZE} />, tip: 'Ctrl+L', selected: screen === 'library', onClick: () => setScreen('library') },
     { key: 'find', label: 'איתור', icon: <FileSearch size={ICON_SIZE} />, tip: 'Ctrl+O', selected: screen === 'find', onClick: () => setScreen('find') },
     { key: 'reading', label: 'עיון', icon: <BookOpen size={ICON_SIZE} />, tip: '', selected: screen === 'reading', onClick: () => setScreen('reading') },
     { key: 'search', label: 'חיפוש', icon: <Search size={ICON_SIZE} />, tip: 'Ctrl+Q', selected: false, onClick: () => openSearch() },
-    { key: 'tools', label: 'כלים', icon: <LayoutGrid size={ICON_SIZE} />, tip: 'Ctrl+M', selected: screen === 'more', onClick: () => setScreen('more') },
+    { key: 'tools', label: 'כלים', icon: <LayoutGrid size={ICON_SIZE} />, tip: 'Ctrl+M', selected: screen === 'more', onClick: () => { setScreen('reading'); toggleToolsLauncher(); } },
   ];
   const bottom: Item[] = [
     { key: 'settings', label: 'הגדרות', icon: <Settings size={ICON_SIZE} />, tip: 'Ctrl+,', selected: screen === 'settings', onClick: () => setScreen('settings') },

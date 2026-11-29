@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { AppProvider, useApp } from './store';
 import NavRail from './components/NavRail';
 import LibraryBrowser from './components/LibraryBrowser';
@@ -7,6 +7,7 @@ import MoreScreen from './components/MoreScreen';
 import SettingsScreen from './components/SettingsScreen';
 import FindScreen from './components/FindScreen';
 import AdminStats from './components/AdminStats';
+import ToolsLauncher from './components/ToolsLauncher';
 import { AboutDialog } from './components/Dialogs';
 import AppTitleBar from './components/AppTitleBar';
 import { Bookmarks, HistoryView } from './components/MoreScreen';
@@ -17,7 +18,7 @@ import { Feedback } from './components/MoreScreen';
 import TzuratHaDafPage from './components/TzuratHaDafPage';
 
 function Shell() {
-  const { screen, dialog, toastMsg, setScreen, setDialog } = useApp();
+  const { screen, dialog, toastMsg, setScreen, setDialog, toolsLauncherOpen } = useApp();
   const [showDevNotice, setShowDevNotice] = useState(true);
   const [showFeedback, setShowFeedback] = useState(false);
 
@@ -47,6 +48,48 @@ function Shell() {
 
   // keep screens mounted so state (scroll positions, search text) is preserved
   const show = (s: string) => (screen === s ? 'h-full' : 'hidden');
+  // ── מעברי מסך (PageView slide) — AppMotion: animPanelSlide 300ms easeInOut ──
+  // במנוחה המסך הפעיל סטטי והשאר display:none; בזמן מעבר בלבד שני המסכים
+  // מותקנים אבסולוטיים ומחליקים (בכיוון RTL: אינדקס גבוה נכנס משמאל).
+  const SCREEN_ORDER: Record<string, number> = { library: 0, find: 1, reading: 2, more: 3, settings: 4 };
+  const currentIdx = SCREEN_ORDER[screen] ?? 0;
+  const [slide, setSlide] = useState<{ from: string; fromIdx: number } | null>(null);
+  const prevScreenRef = useRef(screen);
+  useEffect(() => {
+    if (prevScreenRef.current !== screen) {
+      const from = prevScreenRef.current;
+      prevScreenRef.current = screen;
+      setSlide({ from, fromIdx: SCREEN_ORDER[from] ?? 0 });
+      const t = window.setTimeout(() => setSlide(null), 320);
+      return () => window.clearTimeout(t);
+    }
+  }, [screen]);
+  const screenSlide = (s: string): { style?: CSSProperties; className: string } => {
+    const idx = SCREEN_ORDER[s];
+    if (idx === undefined) return { className: show(s) };
+    if (!slide) return { className: screen === s ? 'h-full' : 'hidden' };
+    if (s === screen) {
+      return {
+        className: 'absolute inset-0',
+        style: { transform: idx > slide.fromIdx ? 'translateX(-100%)' : 'translateX(100%)', transition: 'none' },
+      };
+    }
+    if (s === slide.from) {
+      return {
+        className: 'absolute inset-0 z-10',
+        style: {
+          transform: slide.fromIdx > idx ? 'translateX(-100%)' : 'translateX(100%)',
+          transition: 'transform 300ms ease',
+        },
+      };
+    }
+    return { className: 'hidden' };
+  };
+  const slLibrary = screenSlide('library');
+  const slReading = screenSlide('reading');
+  const slFind = screenSlide('find');
+  const slMore = screenSlide('more');
+  const slSettings = screenSlide('settings');
   return (
     <div className="flex h-full flex-col bg-surface text-on-surface">
       <DailyNotifications />
@@ -54,16 +97,23 @@ function Shell() {
       <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
       {screen !== 'admin' && <NavRail />}
       <main className="relative min-h-0 min-w-0 flex-1">
-        <div className={show('library')}>
+        <div style={slLibrary.style} className={slLibrary.className}>
           <LibraryBrowser />
         </div>
-        <div className={show('reading')}>
+        <div style={slReading.style} className={slReading.className}>
           <ReadingScreen />
         </div>
-        <div className={show('find')}>{screen === 'find' && <FindScreen />}</div>
-        <div className={show('more')}>{screen === 'more' && <MoreScreen />}</div>
-        <div className={show('settings')}>{screen === 'settings' && <SettingsScreen />}</div>
+        <div style={slFind.style} className={slFind.className}>
+          <FindScreen />
+        </div>
+        <div style={slMore.style} className={slMore.className}>
+          <MoreScreen />
+        </div>
+        <div style={slSettings.style} className={slSettings.className}>
+          <SettingsScreen />
+        </div>
         <div className={show('admin')}>{screen === 'admin' && <AdminStats />}</div>
+        {toolsLauncherOpen && <ToolsLauncher />}
       </main>
       </div>
       {dialog === 'about' && <AboutDialog />}

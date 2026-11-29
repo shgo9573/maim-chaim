@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Paintbrush, BookText, Library, LayoutGrid, Keyboard, Settings as SettingsIcon,
-  Users, Search, X, Info, Moon, Sun, MonitorSmartphone, Palette, Copy, Type,
+  Users, Search, X, Info, Moon, Sun, SunMedium, MonitorSmartphone, Palette, Copy, Type,
   RotateCcw, DatabaseBackup, Calculator, CalendarDays, Bell, Wifi,
+  Clock, MapPin, Filter, BookOpenText, ScrollText, Languages, StickyNote,
 } from 'lucide-react';
 import { useApp } from '../store';
 import type { ReaderSettings } from '../types';
@@ -49,6 +50,7 @@ const SEARCH_INDEX: SearchEntry[] = [
   { title: 'מצב ערכת נושא', subtitle: 'מעבר בין מצב בהיר למצב כהה', tab: 'design', keywords: 'ערכת נושא בהיר אפל dark מערכת' },
   { title: 'צבע בסיס', subtitle: 'צבע ראשי של ערכת הנושא', tab: 'design', keywords: 'צבע ערכת נושא seed' },
   { title: 'צפיפות ממשק', subtitle: 'הצגת פריטים קומפקטית או מרווחת', tab: 'design', keywords: 'קומפקטי צפוף צפיפות' },
+  { title: 'בהירות', subtitle: 'התאמה מדויקת של בהירות הממשק', tab: 'design', keywords: 'בהירות בהיר כהה brightness' },
   { title: 'פורמט פתיחת תלמוד בבלי', subtitle: 'פתיחת מסכתות בטקסט או בדף PDF', tab: 'design', keywords: 'תלמוד שס צורת הדף pdf דף' },
   { title: 'גודל גופן הספר', subtitle: 'גודל גופן גוף הספר בקריאה', tab: 'text', keywords: 'גודל גופן טקסט כתב' },
   { title: 'מרווח בין שורות', subtitle: 'ריווח אנכי בין שורות הטקסט', tab: 'text', keywords: 'ריווח שורות מרווח' },
@@ -58,8 +60,23 @@ const SEARCH_INDEX: SearchEntry[] = [
   { title: 'תצוגת ספרייה', subtitle: 'רשת או רשימה', tab: 'library', keywords: 'תצוגה רשת רשימה ספרייה' },
   { title: 'תצוגה מקדימה', subtitle: 'הצגת תוכן עניינים בבחירת ספר', tab: 'library', keywords: 'תצוגה מקדימה עיון מקדים' },
   { title: 'כלים מובנים', subtitle: 'הצגה או הסתרה של כלים במסך הכלים', tab: 'tools', keywords: 'כלים הסתר הצג' },
-  { title: 'לוח וזמנים', subtitle: 'שיטת זמני היום ומיקום', tab: 'tools', keywords: 'זמנים לוח קברמן מיקום' },
-  { title: 'לימוד יומי', subtitle: 'סדרי ההלכה והחופץ חיים והתראות', tab: 'tools', keywords: 'לימוד יומי הלכה חופץ התראות' },
+  { title: 'סוג לוח שנה', subtitle: 'עברי, לועזי או משולב', tab: 'tools', keywords: 'לוח שנה עברי לועזי משולב calendar' },
+  { title: 'מעבר יום', subtitle: 'השעה בה מתחלף היום בלוח השנה', tab: 'tools', keywords: 'מעבר יום שקיעה צאת הכוכבים רבינו תם' },
+  { title: 'שעון 12 שעות', subtitle: 'הצגת הזמנים בפורמט AM/PM', tab: 'tools', keywords: 'שעון 12 אמ PM זמנים' },
+  { title: 'עיר נבחרת', subtitle: 'בחירת עיר לחישובי זמני היום והלוח', tab: 'tools', keywords: 'עיר מיקום זמנים ירושלים' },
+  { title: 'התראות', subtitle: 'מצב התראות על אירועים: צליל, שקט או כבוי', tab: 'tools', keywords: 'התראות צליל שקט כבוי בדיקה' },
+  { title: 'מספר תוצאות גימטריה', subtitle: 'כמות התוצאות המקסימלית להצגה', tab: 'tools', keywords: 'גימטריה תוצאות מקסימום' },
+  { title: 'סינון תוצאות כפולות', subtitle: 'הסרת תוצאות כפולות בגימטריה', tab: 'tools', keywords: 'גימטריה כפולים סינון' },
+  { title: 'חיפוש פסוק שלם בלבד', subtitle: 'חיפוש גימטריה רק בפסוקים שלמים', tab: 'tools', keywords: 'גימטריה פסוק שלם' },
+  { title: 'חיפוש בתורה בלבד', subtitle: 'חיפוש גימטריה רק בחמישה חומשי תורה', tab: 'tools', keywords: 'גימטריה תורה חומש' },
+  { title: 'גימטריה קטנה', subtitle: 'כל אות מחושבת לפי ספרה אחת', tab: 'tools', keywords: 'גימטריה קטנה מקטנת' },
+  { title: 'אותיות סופיות שונות', subtitle: 'מנצפ"ך בערכים שונים', tab: 'tools', keywords: 'סופיות מנצפך גימטריה' },
+  { title: 'עם הכולל', subtitle: 'הוספת מספר האותיות לסכום הגימטריה', tab: 'tools', keywords: 'גימטריה כולל' },
+  { title: 'וי״ו קטיעא', subtitle: 'בתיבת שלום; בגופני סת״ם, אשורית וכתר', tab: 'tools', keywords: 'תיקון קוראים ויו קטיעא מסורת' },
+  { title: 'פתיחה בהפעלה', subtitle: 'פרשת השבוע או המיקום האחרון', tab: 'tools', keywords: 'תיקון קוראים פתיחה פרשה' },
+  { title: 'נוסח הפטרה', subtitle: 'אשכנז או ספרדי', tab: 'tools', keywords: 'תיקון קוראים הפטרה נוסח' },
+  { title: 'מנהג לקריאות חגים ומועדים', subtitle: 'ארץ ישראל או חוץ לארץ', tab: 'tools', keywords: 'תיקון קוראים מנהג חגים ארץ ישראל' },
+  { title: 'הסתרת שם השם', subtitle: 'שם השם יוצג בכינוי בתיקון קוראים', tab: 'tools', keywords: 'תיקון קוראים שם השם הסתרה' },
   { title: 'קיצורי מקשים', subtitle: 'רשימת קיצורי המקלדת', tab: 'shortcuts', keywords: 'קיצורים מקלדת shortcuts' },
   { title: 'גרסת תוכנה', subtitle: 'הגרסה המותקנת ומספר הספרים', tab: 'system', keywords: 'גרסה ספרים מערכת' },
   { title: 'גימטריה', subtitle: 'שיטת חישוב וסופיות', tab: 'system', keywords: 'גימטריה סופיות חישוב' },
@@ -185,13 +202,29 @@ function DropdownTile<T extends string>({ icon, title, subtitle, value, options,
 function SliderTile({ icon, label, value, min, max, step = 1, onChange }: {
   icon?: ReactNode; label: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void;
 }) {
+  const [exact, setExact] = useState<string | null>(null);
   return (
     <div className="flex items-center gap-3 px-4 py-3">
       {icon && <TileIcon>{icon}</TileIcon>}
       <div className="min-w-0 flex-1">
-        <div className="mb-1 flex items-center justify-between">
+        <div className="mb-1 flex items-center justify-between gap-2">
           <span className="text-[16px] text-on-surface">{label}</span>
-          <span className="rounded-lg bg-surface-2 px-2 py-0.5 text-xs tabular-nums text-on-variant">{step < 1 ? value.toFixed(1) : value}</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min={min}
+            max={max}
+            step={step}
+            value={exact ?? String(step < 1 ? value.toFixed(1) : value)}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              setExact(e.target.value);
+              if (Number.isFinite(v)) onChange(Math.min(max, Math.max(min, v)));
+            }}
+            onBlur={() => setExact(null)}
+            className="w-16 rounded-lg bg-surface-2 px-2 py-0.5 text-end text-xs tabular-nums text-on-variant outline-none focus:bg-surface-3"
+            aria-label={`${label} — הזנה מדויקת`}
+          />
         </div>
         <input
           type="range"
@@ -199,7 +232,7 @@ function SliderTile({ icon, label, value, min, max, step = 1, onChange }: {
           max={max}
           step={step}
           value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
+          onChange={(e) => { setExact(null); onChange(Number(e.target.value)); }}
           className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-on-surface/20 accent-[var(--c-primary)]"
         />
       </div>
@@ -381,7 +414,17 @@ function DesignTab({ s, set }: { s: ReaderSettings; set: <K extends keyof Reader
             }
           }}
         />
-        <ColorPickerTile value={String(s.seedColor || '#7a5640')} onChange={(hex) => set('seedColor', hex)} />
+        <ColorPickerTile value={String(s.seedColor || DEFAULT_SEED)} onChange={(hex) => set('seedColor', hex)} />
+        {/* בהירות הממשק — הזזה מדויקת של בהירות המשטחים (פיצ'ר מקומי מקורי;
+            0 = מדויק לחלוטין לפלטה של המקור) */}
+        <SliderTile
+          icon={<SunMedium size={20} />}
+          label="בהירות"
+          value={Number(s.uiBrightness ?? 0)}
+          min={0}
+          max={100}
+          onChange={(v) => set('uiBrightness', v as unknown as never)}
+        />
       </SettingsCard>
       {CARD_GAP}
       <SettingsCard title="תצוגה">
@@ -625,25 +668,63 @@ function LibraryTab({ s, set, reloadLibrary, serverUrl, bookCount }: {
 }
 
 const BUILTIN_TOOLS = [
-  { id: 'daily', label: 'לימוד יומי' },
-  { id: 'calendar', label: 'לוח וזמנים' },
-  { id: 'shamor', label: 'שמור וזכור' },
-  { id: 'measurements', label: 'מדות ושיעורים' },
-  { id: 'daf', label: 'צורת הדף' },
-  { id: 'bookmarks', label: 'סימניות' },
-  { id: 'history', label: 'היסטוריה' },
-  { id: 'notes', label: 'חידושי תורה' },
-  { id: 'gematria', label: 'מחשבון גימטריה' },
-  { id: 'backup', label: 'גיבוי ושחזור' },
-  { id: 'status', label: 'סטטוס שרת' },
-  { id: 'feedback', label: 'שליחת משוב' },
+  { id: 'builtin.calendar', label: 'לוח שנה' },
+  { id: 'builtin.shamor_zachor', label: 'שמור וזכור' },
+  { id: 'builtin.notes', label: 'הערות אישיות' },
+  { id: 'builtin.measurements', label: 'מדות ושיעורים' },
+  { id: 'builtin.tikkun_korim', label: 'תיקון קוראים' },
+  { id: 'builtin.gematria', label: 'גימטריה' },
+  { id: 'builtin.aramaic_dictionary', label: 'מילון ארמי-עברי' },
+  { id: 'builtin.acronyms_dictionary', label: 'ראשי תיבות' },
+  { id: 'builtin.biographies', label: 'ביוגרפיות' },
+];
+
+const CALENDAR_CITIES: { value: string; label: string }[] = [
+  { value: 'jerusalem', label: 'ירושלים' },
+  { value: 'telaviv', label: 'תל אביב' },
+  { value: 'haifa', label: 'חיפה' },
+  { value: 'beersheva', label: 'באר שבע' },
+  { value: 'bneibrak', label: 'בני ברק' },
+  { value: 'tsfat', label: 'צפת' },
+  { value: 'newyork', label: 'ניו יורק' },
+  { value: 'london', label: 'לונדון' },
+  { value: 'losangeles', label: 'לוס אנג׳לס' },
+  { value: 'paris', label: 'פריז' },
+];
+
+const VAV_KETIA_OPTIONS: { value: string; label: string }[] = [
+  { value: 'auto', label: 'לפי המסורת' },
+  { value: 'regular', label: 'רגילה — ללא שינוי' },
+  { value: 'small', label: 'זעירא — כל האות קטנה' },
+  { value: 'yod', label: 'כעין יו״ד' },
+  { value: 'short', label: 'ראש רגיל ורגל מקוצרת' },
+  { value: 'split', label: 'הפסק ישר באמצע' },
+  { value: 'splitDiagonal', label: 'הפסק אלכסוני' },
+  { value: 'splitHigh', label: 'הפסק גבוה' },
+  { value: 'shortTail', label: 'רגל מקוצרת וזנב' },
+  { value: 'smallTail', label: 'זעירא עם זנב' },
+  { value: 'bridge', label: 'גשר' },
+  { value: 'bridgeDiagonal', label: 'גשר אלכסוני' },
+  { value: 'insetDiagonal', label: 'אלכסון פנימי' },
 ];
 
 function ToolsTab({ s, set }: { s: ReaderSettings; set: <K extends keyof ReaderSettings>(k: K, v: ReaderSettings[K]) => void }) {
+  const { toast } = useApp();
   const hidden = Array.isArray(s.hiddenBuiltInToolIds) ? s.hiddenBuiltInToolIds as string[] : [];
   const toggle = (id: string, show: boolean) => {
     const next = show ? hidden.filter((h) => h !== id) : [...hidden, id];
     set('hiddenBuiltInToolIds', next as unknown as never);
+  };
+  const sendTestNotification = async () => {
+    try {
+      if (!('Notification' in window)) { toast('התראות אינן נתמכות בדפדפן זה'); return; }
+      const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (perm !== 'granted') { toast('נדרש אישור התראות בדפדפן'); return; }
+      new Notification('אוצריא', { body: 'זוהי התראת בדיקה מלוח השנה' });
+      toast('התראת בדיקה נשלחה');
+    } catch {
+      toast('שליחת התראת הבדיקה נכשלה');
+    }
   };
   return (
     <>
@@ -659,48 +740,171 @@ function ToolsTab({ s, set }: { s: ReaderSettings; set: <K extends keyof ReaderS
         ))}
       </SettingsCard>
       {CARD_GAP}
-      <SettingsCard title="לוח וזמנים">
-        <DropdownTile
-          icon={<CalendarDays size={20} />}
-          title="שיטת זמני היום"
-          subtitle="חישוב זמני היום לפי דעה אחת או שתיים"
-          value={String(s.zmanimMethod || 'gra')}
+      <SettingsCard title="לוח שנה">
+        <SegmentedTile
+          title="סוג לוח שנה"
           options={[
-            { value: 'gra', label: 'הגר״א' },
-            { value: 'mga', label: 'מגן אברהם' },
-            { value: 'baal_hatanya', label: 'בעל התניא' },
+            { value: 'hebrew', label: 'עברי', subtitle: 'יוצג לוח השנה העברי בלבד' },
+            { value: 'combined', label: 'משולב', subtitle: 'יוצגו תאריכים מהלוח העברי והלועזי יחד' },
+            { value: 'gregorian', label: 'לועזי', subtitle: 'יוצג לוח השנה הלועזי בלבד' },
           ]}
-          onChange={(v) => set('zmanimMethod', v as ReaderSettings['zmanimMethod'])}
+          value={String(s.calendarType || 'hebrew')}
+          onChange={(v) => set('calendarType', v as ReaderSettings['calendarType'])}
+        />
+        <DropdownTile
+          icon={<Clock size={20} />}
+          title="מעבר יום"
+          subtitle="בחירת השעה בה מתחלף היום בלוח השנה"
+          value={String(s.calendarDayTransition || 'sunset')}
+          options={[
+            { value: 'sunset', label: 'שקיעה' },
+            { value: 'tzais', label: 'צאה"כ' },
+            { value: 'rabbeinuTam', label: 'רבינו תם' },
+            { value: 'midnight', label: '12 בלילה' },
+          ]}
+          onChange={(v) => set('calendarDayTransition', v as ReaderSettings['calendarDayTransition'])}
+        />
+        <SwitchTile
+          icon={<Clock size={20} />}
+          title="שעון 12 שעות"
+          subtitle="הצגת הזמנים בפורמט AM/PM"
+          value={Boolean(s.calendarTwelveHour)}
+          onChange={(v) => set('calendarTwelveHour', v)}
+        />
+        <DropdownTile
+          icon={<MapPin size={20} />}
+          title="עיר נבחרת"
+          subtitle="בחירת עיר לחישובי זמני היום והלוח"
+          value={String(s.calendarLocation || 'jerusalem')}
+          options={CALENDAR_CITIES}
+          onChange={(v) => set('calendarLocation', v as ReaderSettings['calendarLocation'])}
         />
       </SettingsCard>
       {CARD_GAP}
-      <SettingsCard title="לימוד יומי">
-        <DropdownTile
-          title="סדר ההלכה יומית"
-          value={String(s.halachaYomitScheduleType || 'dirshu_mishna_berura')}
+      <SettingsCard title="אירועים ותזכורות">
+        <SegmentedTile
+          title="התראות"
           options={[
-            { value: 'dirshu_mishna_berura', label: 'דרשו משנה ברורה' },
-            { value: 'shulchan_aruch', label: 'שולחן ערוך' },
-            { value: 'kitzur_shulchan_aruch', label: 'קיצור שולחן ערוך' },
-            { value: 'rambam_halacha', label: 'רמב״ם הלכות' },
+            { value: 'sound', label: 'צליל', subtitle: 'הצג התראות על המסך והשמע את צליל המערכת' },
+            { value: 'silent', label: 'שקט', subtitle: 'הצג התראות על המסך ללא השמעת צליל' },
+            { value: 'off', label: 'כבוי', subtitle: 'אל תציג התראות עבור אירועים בלוח השנה' },
           ]}
-          onChange={(v) => set('halachaYomitScheduleType', v as ReaderSettings['halachaYomitScheduleType'])}
+          value={String(s.calendarNotificationMode || 'sound')}
+          onChange={(v) => set('calendarNotificationMode', v as ReaderSettings['calendarNotificationMode'])}
         />
+        <TextTile
+          icon={<Bell size={20} />}
+          title="בדיקת התראות"
+          subtitle="שליחת התראת ניסיון כדי לוודא שהתראות המערכת פועלות"
+          action={<ActionBtn onClick={() => { void sendTestNotification(); }}>שלח התראת בדיקה</ActionBtn>}
+        />
+      </SettingsCard>
+      {CARD_GAP}
+      <SettingsCard title="חיפוש גימטריה">
         <DropdownTile
-          title="סדר חופץ חיים"
-          value={String(s.chofetzChaimScheduleType || 'world_three_times')}
+          icon={<Calculator size={20} />}
+          title="מספר תוצאות"
+          subtitle="כמות התוצאות המקסימלית להצגה"
+          value={String(s.gematriaMaxResults ?? 100)}
           options={[
-            { value: 'world_three_times', label: 'תיקון עולם — שלוש פעמים בשנה' },
-            { value: 'world_biannual', label: 'תיקון עולם — פעמיים בשנה' },
+            { value: '50', label: '50' },
+            { value: '100', label: '100' },
+            { value: '200', label: '200' },
+            { value: '500', label: '500' },
+            { value: '1000', label: '1000' },
           ]}
-          onChange={(v) => set('chofetzChaimScheduleType', v as ReaderSettings['chofetzChaimScheduleType'])}
+          onChange={(v) => set('gematriaMaxResults', Number(v) as unknown as never)}
         />
         <SwitchTile
-          icon={<Bell size={20} />}
-          title="התראות לימוד יומי"
-          subtitle={s.dailyNotificationsEnabled ? 'תוצג התראה יומית על הלימוד' : 'ללא התראות יומיות'}
-          value={Boolean(s.dailyNotificationsEnabled)}
-          onChange={(v) => set('dailyNotificationsEnabled', v)}
+          icon={<Filter size={20} />}
+          title="סינון תוצאות כפולות"
+          subtitle={s.gematriaFilterDuplicates ? 'תוצאות זהות יוצגו פעם אחת בלבד' : 'כל התוצאות יוצגו'}
+          value={Boolean(s.gematriaFilterDuplicates)}
+          onChange={(v) => set('gematriaFilterDuplicates', v)}
+        />
+        <SwitchTile
+          title="חיפוש פסוק שלם בלבד"
+          subtitle={s.gematriaWholeVerseOnly ? 'חיפוש רק בפסוקים שלמים' : 'חיפוש גם בחלקי פסוקים'}
+          value={Boolean(s.gematriaWholeVerseOnly)}
+          onChange={(v) => set('gematriaWholeVerseOnly', v)}
+        />
+        <SwitchTile
+          title="חיפוש בתורה בלבד"
+          subtitle={s.gematriaTorahOnly ? 'חיפוש רק בחמישה חומשי תורה' : 'חיפוש בכל הספרים'}
+          value={Boolean(s.gematriaTorahOnly)}
+          onChange={(v) => set('gematriaTorahOnly', v)}
+        />
+      </SettingsCard>
+      {CARD_GAP}
+      <SettingsCard title="שיטת חישוב גימטריה">
+        <SwitchTile
+          title="גימטריה קטנה"
+          subtitle="כל אות מחושבת לפי ספרה אחת"
+          value={Boolean(s.gematriaUseSmall)}
+          onChange={(v) => {
+            set('gematriaUseSmall', v);
+            if (v) set('gematriaIncludeSofiyot', false);
+          }}
+        />
+        <SwitchTile
+          title="אותיות סופיות שונות"
+          subtitle={'מנצפ"ך בערכים שונים'}
+          value={Boolean(s.gematriaIncludeSofiyot)}
+          onChange={(v) => {
+            set('gematriaIncludeSofiyot', v);
+            if (v) set('gematriaUseSmall', false);
+          }}
+        />
+        <SwitchTile
+          title="עם הכולל"
+          subtitle="הוספת מספר האותיות לסכום"
+          value={Boolean(s.gematriaUseKolel)}
+          onChange={(v) => set('gematriaUseKolel', v)}
+        />
+      </SettingsCard>
+      {CARD_GAP}
+      <SettingsCard title="תיקון קוראים">
+        <DropdownTile
+          title="וי״ו קטיעא"
+          subtitle="בתיבת שלום; בגופני סת״ם, אשורית וכתר"
+          value={String(s.tikkunVavKetia || 'auto')}
+          options={VAV_KETIA_OPTIONS}
+          onChange={(v) => set('tikkunVavKetia', v)}
+        />
+        <SegmentedTile
+          icon={<BookOpenText size={20} />}
+          title="פתיחה בהפעלה"
+          options={[
+            { value: 'parasha', label: 'פרשת השבוע' },
+            { value: 'lastPosition', label: 'מיקום אחרון' },
+          ]}
+          value={String(s.tikkunStartupMode || 'parasha')}
+          onChange={(v) => set('tikkunStartupMode', v as ReaderSettings['tikkunStartupMode'])}
+        />
+        <SegmentedTile
+          icon={<ScrollText size={20} />}
+          title="נוסח הפטרה"
+          options={[
+            { value: 'ashkenaz', label: 'אשכנז' },
+            { value: 'sephard', label: 'ספרדי' },
+          ]}
+          value={String(s.tikkunNusach || 'ashkenaz')}
+          onChange={(v) => set('tikkunNusach', v as ReaderSettings['tikkunNusach'])}
+        />
+        <SegmentedTile
+          title="מנהג לקריאות חגים ומועדים"
+          options={[
+            { value: 'israel', label: 'ארץ ישראל' },
+            { value: 'diaspora', label: 'חוץ לארץ' },
+          ]}
+          value={String(s.tikkunNusachLand || 'israel')}
+          onChange={(v) => set('tikkunNusachLand', v as ReaderSettings['tikkunNusachLand'])}
+        />
+        <SwitchTile
+          title="הסתרת שם השם"
+          subtitle={s.tikkunHideDivineName ? 'י-ה-ו-ה יוצג כ-י-ק-ו-ק' : 'שם השם יוצג ככתבו'}
+          value={Boolean(s.tikkunHideDivineName)}
+          onChange={(v) => set('tikkunHideDivineName', v)}
         />
       </SettingsCard>
     </>

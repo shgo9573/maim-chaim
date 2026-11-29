@@ -6,6 +6,8 @@ import BookViewer from './BookViewer';
 import SearchTabView from './SearchTabView';
 import TabSearch from './TabSearch';
 import TzuratHaDafView from './TzuratHaDafView';
+import ToolTabView from './ToolTabView';
+import { toolMetaById } from '../utils/toolsCatalog';
 import { Btn, EmptyState } from './ui';
 import { t } from '../i18n';
 import { placeReaderContextMenu } from '../utils/readerContextMenu';
@@ -645,6 +647,7 @@ export default function ReadingScreen() {
                 >
                   {t.isPinned && <Pin size={14} strokeWidth={1.5} fill="currentColor" className="shrink-0 text-primary" aria-hidden="true" />}
                   {t.kind === 'search' && <SearchIcon size={14} className="shrink-0" />}
+                  {t.kind === 'tool' && <ToolTabIcon toolId={t.toolId} size={14} className="shrink-0" />}
                   <span className="min-w-0 truncate">{displayTitle}</span>
                 </button>
                 {dropTarget?.tabId === t.id && draggedTabId !== t.id && (
@@ -788,7 +791,9 @@ export default function ReadingScreen() {
               ? <BookViewer tab={tab} />
               : tab.kind === 'search'
                 ? <SearchTabView tab={tab} />
-                : (
+                : tab.kind === 'tool'
+                  ? <ToolTabView tab={tab} />
+                  : (
                   <TzuratHaDafView
                     key={tab.id}
                     bookTitle={tab.tractate}
@@ -858,4 +863,12 @@ export default function ReadingScreen() {
       )}
     </div>
   );
+}
+
+// ── אייקון לשונית לכלי מובנה (buildToolTabLeadingIcon, 14px) ──
+function ToolTabIcon({ toolId, size = 14, className = '' }: { toolId: string; size?: number; className?: string }) {
+  const meta = toolMetaById(toolId);
+  if (!meta) return null;
+  const Icon = meta.icon;
+  return <Icon size={size} strokeWidth={1.75} className={className} aria-hidden="true" />;
 }

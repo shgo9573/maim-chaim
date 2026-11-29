@@ -36,6 +36,8 @@ export default function CalendarZmanim() {
 
   const loc = settings.calendarLocation || 'jerusalem';
   const method = settings.zmanimMethod || 'gra';
+  const calendarType = settings.calendarType || 'hebrew';
+  const twelveHour = Boolean(settings.calendarTwelveHour);
   const rows = useMemo(() => zmanimFor(date, loc, method), [date, loc, method]);
   const holidays = useMemo(() => holidaysFor(date), [date]);
 
@@ -75,7 +77,11 @@ export default function CalendarZmanim() {
 
       <div className="mb-4 rounded-lg bg-primary-container p-5 text-on-primary-container">
         <div className="text-2xl font-bold">{hebrewDate(date)}</div>
-        <div className="text-sm opacity-80">{date.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
+        {calendarType !== 'hebrew' && (
+          <div className="text-sm opacity-80">
+            {date.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour12: twelveHour })}
+          </div>
+        )}
         {holidays.length > 0 && <div className="mt-2 text-sm font-medium">{holidays.join(' · ')}</div>}
       </div>
 
@@ -83,7 +89,7 @@ export default function CalendarZmanim() {
         {rows.map((r) => (
           <div key={r.key} className="flex items-center justify-between px-5 py-2.5 text-sm">
             <span className="text-on-variant">{r.label}</span>
-            <span className="font-medium tabular-nums">{r.time}</span>
+            <span className="font-medium tabular-nums">{twelveHour ? to12Hour(r.time) : r.time}</span>
           </div>
         ))}
       </div>
@@ -539,4 +545,14 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
       )}
     </section>
   );
+}
+
+/** שעון 12 שעות (AM/PM): המרת 'HH:MM' לפורמט 12 שעות */
+function to12Hour(time: string): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(time);
+  if (!m) return time;
+  let h = Number(m[1]);
+  const suffix = h < 12 ? 'AM' : 'PM';
+  h = h % 12 || 12;
+  return `${h}:${m[2]} ${suffix}`;
 }

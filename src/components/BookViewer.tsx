@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlignJustify, ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Hash, Info, Link2, MessageSquareText, MoreHorizontal, PanelBottom, PanelRight, PanelRightClose, PanelRightOpen, Printer, RotateCcw, ScrollText, Search, TextSearch, TextQuote, X, Copy, ZoomIn, ZoomOut } from 'lucide-react';
+import { AlignJustify, ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Hash, Info, Link2, MessageSquareText, MoreHorizontal, Navigation, PanelBottom, PanelRight, PanelRightClose, PanelRightOpen, Printer, RotateCcw, ScrollText, Search, TextSearch, TextQuote, X, Copy, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { BookItem, BookTab, ContentLine, TocEntry } from '../types';
@@ -229,7 +229,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
   const [searchSeed, setSearchSeed] = useState(0);
   const bookLayout = settings.perBookSettingsEnabled ? settings.perBookLayoutSettings?.[String(tab.bookId)] : undefined;
   const [commentOpen, setCommentOpen] = useState(() => bookLayout?.commentaryOpen ?? settings.commentaryOpenByDefault ?? settings.commentaryViewMode !== 'inline');
-  const [commentWidth, setCommentWidth] = useState(() => bookLayout?.commentaryPanelWidth ?? settings.commentaryPanelWidth ?? 19);
+  const [commentWidth, setCommentWidth] = useState(() => bookLayout?.commentaryPanelWidth ?? settings.commentaryPanelWidth ?? 40); // Area(weight: 0.4) במקור
   const [sidebarWidth, setSidebarWidth] = useState(() => bookLayout?.navigationPanelWidth ?? settings.navigationPanelWidth ?? 16);
   const commentWidthRef = useRef(commentWidth);
   const sidebarWidthRef = useRef(sidebarWidth);
@@ -1291,9 +1291,11 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
 
   // resizable divider
   const dragging = useRef(false);
+  const [dividerDragging, setDividerDragging] = useState(false);
   const startDrag = (e: React.MouseEvent) => {
     e.preventDefault();
     dragging.current = true;
+    setDividerDragging(true);
     const move = (ev: MouseEvent) => {
       if (!dragging.current || !bodyRef.current) return;
       const r = bodyRef.current.getBoundingClientRect();
@@ -1304,6 +1306,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
     };
     const up = () => {
       dragging.current = false;
+      setDividerDragging(false);
       saveLayoutPreference({ commentaryPanelWidth: commentWidthRef.current });
       window.removeEventListener('mousemove', move);
       window.removeEventListener('mouseup', up);
@@ -1753,13 +1756,39 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
             >
               <CommentaryPanel bookId={tab.bookId} bookTitle={title} line={commentLine} heRef={lines.find((l) => l.lineIndex === commentLine)?.heRef} opts={opts} />
             </div>
+            {/* מפריד MultiSplitView: אזור גרירה 8px, קו 1.5px במרכז (primary בגרירה) */}
             {viewMode === 'side' && (
-              <div onMouseDown={startDrag} className="hidden w-1.5 shrink-0 cursor-col-resize bg-outline-variant/60 transition-colors hover:bg-primary md:block" style={{ order: 2 }} />
+              <div
+                onMouseDown={startDrag}
+                className="hidden w-2 shrink-0 cursor-col-resize items-center justify-center md:flex"
+                style={{ order: 2 }}
+                title="גרור לשינוי רוחב המפרשים"
+              >
+                <div className={`h-full w-[1.5px] transition-colors ${dividerDragging ? 'bg-primary' : 'bg-outline-variant'}`} />
+              </div>
             )}
           </>
         )}
 
         <div className="relative min-w-0 flex-1" style={{ order: 1 }}>
+          {/* כפתור פתיחה צף של המפרשים (SplitedViewScreen: navigation בצד הסוגריים,
+              36×36, עיגול-20, רקע surface/90 וצל) — מופיע כשהצד סגור בתצוגת מפרשים בצד */}
+          {viewMode === 'side' && !commentOpen && !blocked && !waitingForCatalogue && (
+            <div
+              className="absolute top-2 z-10 rounded-[20px] border border-outline-variant/50 bg-surface/90 shadow-[0_2px_4px_rgba(0,0,0,0.2)]"
+              style={{ left: 8 }}
+            >
+              <button
+                type="button"
+                onClick={() => openCommentaryInView('side')}
+                title="הצג מפרשים בצד"
+                aria-label="הצג מפרשים בצד"
+                className="flex h-9 w-9 items-center justify-center rounded-[20px] text-on-surface hover:bg-hover"
+              >
+                <Navigation size={18} />
+              </button>
+            </div>
+          )}
           <div
             ref={scRef}
             tabIndex={0}

@@ -243,6 +243,31 @@ export interface ReaderSettings {
   shamorZachor?: ShamorZachorState;
   dailyNotificationsEnabled?: boolean;
   dailyNotificationTime?: string;
+
+  // ── כלים: הגדרות לוח השנה (CalendarSettingsTab) ──
+  /** סוג לוח השנה: עברי / משולב / לועזי */
+  calendarType?: 'hebrew' | 'combined' | 'gregorian';
+  /** מעבר יום: השעה בה מתחלף היום בלוח */
+  calendarDayTransition?: 'sunset' | 'tzais' | 'rabbeinuTam' | 'midnight';
+  /** הצגת הזמנים בפורמט 12 שעות (AM/PM) */
+  calendarTwelveHour?: boolean;
+  /** מצב התראות על אירועים: צליל / שקט / כבוי */
+  calendarNotificationMode?: 'sound' | 'silent' | 'off';
+
+  // ── כלים: הגדרות חיפוש הגימטריה (GematriaSettingsTab) ──
+  gematriaMaxResults?: number;
+  gematriaFilterDuplicates?: boolean;
+  gematriaWholeVerseOnly?: boolean;
+  gematriaTorahOnly?: boolean;
+  gematriaUseSmall?: boolean;
+  gematriaUseKolel?: boolean;
+
+  // ── כלים: הגדרות תיקון קוראים (TikkunKorimSettingsTab) ──
+  tikkunVavKetia?: string;
+  tikkunStartupMode?: 'parasha' | 'lastPosition';
+  tikkunNusach?: 'ashkenaz' | 'sephard';
+  tikkunNusachLand?: 'israel' | 'diaspora';
+  tikkunHideDivineName?: boolean;
   [key: string]: unknown;
 }
 
@@ -362,7 +387,16 @@ export interface TzuratHaDafTab {
   amud: 'a' | 'b';
 }
 
-export type Tab = BookTab | SearchTab | TzuratHaDafTab;
+/** לשונית כלי מובנה — נפתחת ממשגר הכלים (openToolTab) */
+export interface ToolTab {
+  id: string;
+  isPinned?: boolean;
+  kind: 'tool';
+  toolId: string;
+  title: string;
+}
+
+export type Tab = BookTab | SearchTab | TzuratHaDafTab | ToolTab;
 
 export interface Workspace {
   id: string;

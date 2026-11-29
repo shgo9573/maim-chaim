@@ -14,6 +14,7 @@ import {
   takeRecentlyClosedTab,
   type RecentlyClosedTabEntry,
 } from './utils/recentlyClosedTabs';
+import { toolLabelById } from './utils/toolsCatalog';
 import { duplicateTabWithId, moveTabInOrder, planTabClose, tabsToCloseAll } from './utils/tabContextMenu';
 import {
   cloneWorkspaceTabs,
@@ -40,6 +41,7 @@ import {
   type Screen,
   type SearchTab,
   type Tab,
+  type ToolTab,
   type TzuratHaDafTab,
   type Workspace,
 } from './types';
@@ -78,7 +80,7 @@ interface Ctx {
   closeAllTabs: () => void;
   restoreClosedTab: (id: string) => void;
   clearRecentlyClosedTabs: () => void;
-  updateTab: (id: string, patch: Partial<BookTab> | Partial<SearchTab> | Partial<TzuratHaDafTab>) => void;
+  updateTab: (id: string, patch: Partial<BookTab> | Partial<SearchTab> | Partial<TzuratHaDafTab> | Partial<ToolTab>) => void;
   openTzuratHaDaf: (ref: BookRef, daf?: number, amud?: 'a' | 'b', mode?: 'reuse' | 'new' | 'replace') => boolean;
   openBook: (ref: BookRef, line?: number, highlight?: Highlight) => void;
   openBookInNewTab: (ref: BookRef, line?: number, highlight?: Highlight, options?: { textOnly?: boolean; insertAdjacent?: boolean }) => void;
@@ -114,6 +116,13 @@ interface Ctx {
   toastMsg: string;
   dialog: null | 'about' | 'history' | 'bookmarks' | 'workspace';
   setDialog: (d: null | 'about' | 'history' | 'bookmarks' | 'workspace') => void;
+
+  /** משגר הכלים — פאנל שכבה-על בצד ההתחלה (ToolsLauncherPanel) */
+  toolsLauncherOpen: boolean;
+  toggleToolsLauncher: () => void;
+  closeToolsLauncher: () => void;
+  /** פתיחת כלי מובנה כלשונית בעיון (openToolTab) */
+  openToolTab: (toolId: string) => void;
 }
 
 const AppCtx = createContext<Ctx>(null as unknown as Ctx);
@@ -493,7 +502,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ));
     setClosedTabEntries((current) => {
       const visible = current.filter(({ tab }) => {
-        if (tab.kind === 'search') return true;
+        if (tab.kind === 'search' || tab.kind === 'tool') return true;
         const book = library.byId.get(String(tab.bookId));
         const candidate = book || {
           id: tab.bookId,
@@ -640,7 +649,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!taken.entry) return;
     const { tab, originalIndex } = taken.entry;
 
-    if (tab.kind !== 'search') {
+    if (tab.kind !== 'search' && tab.kind !== 'tool') {
       const book = libRef.current?.byId.get(String(tab.bookId));
       const candidate = book || {
         id: tab.bookId,
@@ -655,12 +664,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     setClosedTabEntries(taken.entries);
-    const existing = tabsRef.current.find((current) => {
+      const existing = tabsRef.current.find((current) => {
       if (tab.kind === 'book') {
         return current.kind === 'book' && String(current.bookId) === String(tab.bookId);
       }
       if (tab.kind === 'search') {
         return current.kind === 'search' && current.query.trim().toLocaleLowerCase() === tab.query.trim().toLocaleLowerCase();
+      }
+      if (tab.kind === 'tool') {
+        return current.kind === 'tool' && current.toolId === tab.toolId;
       }
       return current.kind === 'tzurat-hadaf' &&
         String(current.bookId) === String(tab.bookId) &&
@@ -681,7 +693,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const clearRecentlyClosedTabs = useCallback(() => setClosedTabEntries([]), []);
 
-  const updateTab = useCallback((id: string, patch: Partial<BookTab> | Partial<SearchTab> | Partial<TzuratHaDafTab>) => {
+  const updateTab = useCallback((id: string, patch: Partial<BookTab> | Partial<SearchTab> | Partial<TzuratHaDafTab> | Partial<ToolTab>) => {
     setTabs((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Tab) : t)));
   }, []);
 
@@ -957,6 +969,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [setScreen, updateTab],
   );
 
+  // ── משגר הכלים (ToolsLauncher) ──
+  const [toolsLauncherOpen, setToolsLauncherOpen] = useState(false);
+  const toggleToolsLauncher = useCallback(() => setToolsLauncherOpen((o) => !o), []);
+  const closeToolsLauncher = useCallback(() => setToolsLauncherOpen(false), []);
+
+  const openToolTab = useCallback(
+    (toolId: string) => {
+      setToolsLauncherOpen(false);
+      // כלי שכבר פתוח בלשונית — רק מפעילים אותה (openToolIds מסומן בכונן)
+      const existing = tabsRef.current.find((t) => t.kind === 'tool' && t.toolId === toolId) as ToolTab | undefined;
+      if (existing) {
+        setActiveTabId(existing.id);
+        setScreen('reading');
+        return;
+      }
+      const tab: ToolTab = { id: newTabId(), kind: 'tool', toolId, title: toolLabelById(toolId) || toolId };
+      setTabs((ts) => insertTabAdjacent(ts, tab, activeTabId));
+      setActiveTabId(tab.id);
+      setScreen('reading');
+    },
+    [setScreen, activeTabId],
+  );
+
   const recordSearch = useCallback((query: string) => {
     const q = query.trim();
     if (!q) return;
@@ -1180,8 +1215,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       removeHistoryItem, notes, saveNote, deleteNote,
       account, setAccount, signOut,
       toast, toastMsg, dialog, setDialog,
+      toolsLauncherOpen, toggleToolsLauncher, closeToolsLauncher, openToolTab,
     }),
-    [screen, setScreen, library, libraryLoading, libraryError, loadLibrary, settings, updateSettings, replaceSettings, resetSettings, tabs, workspaces, activeWorkspaceId, createWorkspace, renameWorkspace, deleteWorkspace, switchWorkspace, togglePinWorkspace, saveWorkspaceSnapshot, moveTabsToWorkspace, closedTabEntries, activeTabId, setActiveTab, reorderTab, togglePinTab, closeTab, closeTabs, duplicateTab, closeAllTabs, restoreClosedTab, clearRecentlyClosedTabs, updateTab, openTzuratHaDaf, openBook, openBookInNewTab, openBookInBackground, openBooksInReadingTabs, openBookInActiveTab, openBookByTitle, openSearch, recentSearches, recordSearch, removeRecentSearch, clearRecentSearches, bookmarks, history, refreshUser, addBookmark, removeBookmark, saveHistory, clearHistory, setVisibleBookmarks, setVisibleHistory, removeHistoryItem, notes, saveNote, deleteNote, account, signOut, toast, toastMsg, dialog],
+    [screen, setScreen, library, libraryLoading, libraryError, loadLibrary, settings, updateSettings, replaceSettings, resetSettings, tabs, workspaces, activeWorkspaceId, createWorkspace, renameWorkspace, deleteWorkspace, switchWorkspace, togglePinWorkspace, saveWorkspaceSnapshot, moveTabsToWorkspace, closedTabEntries, activeTabId, setActiveTab, reorderTab, togglePinTab, closeTab, closeTabs, duplicateTab, closeAllTabs, restoreClosedTab, clearRecentlyClosedTabs, updateTab, openTzuratHaDaf, openBook, openBookInNewTab, openBookInBackground, openBooksInReadingTabs, openBookInActiveTab, openBookByTitle, openSearch, recentSearches, recordSearch, removeRecentSearch, clearRecentSearches, bookmarks, history, refreshUser, addBookmark, removeBookmark, saveHistory, clearHistory, setVisibleBookmarks, setVisibleHistory, removeHistoryItem, notes, saveNote, deleteNote, account, signOut, toast, toastMsg, dialog, toolsLauncherOpen, toggleToolsLauncher, closeToolsLauncher, openToolTab],
   );
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
