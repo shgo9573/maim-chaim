@@ -7,6 +7,13 @@ import { Btn, Select, Switch } from './ui';
 import { isValidHex, PRESET_COLORS } from '../utils/theme';
 import type { ReaderSettings } from '../types';
 import { t } from '../i18n';
+import ReaderPaneShortcutEditor from './ReaderPaneShortcutEditor';
+import {
+  DEFAULT_READER_PANE_SHORTCUTS,
+  formatReaderPaneShortcut,
+  isReaderPaneShortcutConflict,
+  type ReaderPaneShortcutAction,
+} from '../utils/readerPaneShortcuts';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const lang = useApp().settings.interfaceLanguage;
@@ -240,7 +247,30 @@ function ColorPicker() {
 }
 
 function ReaderLayoutSettings() {
-  const { settings, updateSettings } = useApp();
+  const { settings, updateSettings, toast } = useApp();
+  const [editingShortcut, setEditingShortcut] = useState<ReaderPaneShortcutAction | null>(null);
+  const shortcuts = { ...DEFAULT_READER_PANE_SHORTCUTS, ...settings.readerPaneShortcuts };
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+
+  const saveShortcut = (value: string) => {
+    if (!editingShortcut) return;
+    const otherShortcut = editingShortcut === 'navigation' ? shortcuts.commentary : shortcuts.navigation;
+    if (isReaderPaneShortcutConflict(value, otherShortcut)) {
+      toast('הקיצור כבר משויך לחלונית האחרת');
+      return;
+    }
+    updateSettings({
+      readerPaneShortcuts: { ...shortcuts, [editingShortcut]: value },
+    });
+    toast('קיצור המקשים נשמר');
+    setEditingShortcut(null);
+  };
+
+  const editingLabel = editingShortcut === 'navigation'
+    ? 'פתיחה וסגירה של חלונית הניווט'
+    : 'פתיחה וסגירה של חלונית המפרשים';
+  const otherShortcut = editingShortcut === 'navigation' ? shortcuts.commentary : shortcuts.navigation;
+
   return (
     <Section title="פריסה בקורא">
       <Row label="המפרשים פתוחים כברירת מחדל">
@@ -253,17 +283,33 @@ function ReaderLayoutSettings() {
         <Slider value={settings.navigationPanelWidth ?? 16} min={12} max={25} onChange={(v) => updateSettings({ navigationPanelWidth: v })} suffix="%" />
       </Row>
       <Row label="קיצור לפתיחה/סגירה של חלונית הניווט">
-        <kbd className="rounded-md bg-surface-2 px-2 py-1 text-xs font-medium" dir="ltr">Ctrl+Shift+L</kbd>
+        <div className="flex items-center gap-2">
+          <kbd className="rounded-md bg-surface-2 px-2 py-1 text-xs font-medium" dir="ltr">{formatReaderPaneShortcut(shortcuts.navigation, isMac)}</kbd>
+          <Btn variant="outlined" onClick={() => setEditingShortcut('navigation')}>שנה</Btn>
+        </div>
       </Row>
       <Row label="קיצור לפתיחה/סגירה של חלונית המפרשים">
-        <kbd className="rounded-md bg-surface-2 px-2 py-1 text-xs font-medium" dir="ltr">Ctrl+Shift+C</kbd>
+        <div className="flex items-center gap-2">
+          <kbd className="rounded-md bg-surface-2 px-2 py-1 text-xs font-medium" dir="ltr">{formatReaderPaneShortcut(shortcuts.commentary, isMac)}</kbd>
+          <Btn variant="outlined" onClick={() => setEditingShortcut('commentary')}>שנה</Btn>
+        </div>
       </Row>
       <Row label="הגדרות פר-ספר" hint="בעת גרירת חלוניות, שמור רוחב/פתיחה נפרדים לספר הנוכחי">
         <Switch checked={settings.perBookSettingsEnabled} onChange={(v) => updateSettings({ perBookSettingsEnabled: v })} />
       </Row>
       <div className="px-5 pb-4 pt-1 text-xs text-on-variant">
-        אפשר לגרור את הגבולות שבין חלוניות המפרשים, הניווט והספר. כאשר הגדרות פר-ספר פועלות, השינוי נשמר בנפרד לכל ספר; אחרת הוא מעדכן את ברירת המחדל. הקיצורים פועלים כשהקורא הפעיל בפוקוס; במחשבי Mac אפשר להשתמש גם ב־⌘ במקום Ctrl.
+        אפשר לגרור את הגבולות שבין חלוניות המפרשים, הניווט והספר. כאשר הגדרות פר-ספר פועלות, השינוי נשמר בנפרד לכל ספר; אחרת הוא מעדכן את ברירת המחדל. הקיצורים פועלים כשהקורא הפעיל בפוקוס. במחשבי Mac מקש Ctrl שהוקלט מתורגם ל־⌘.
       </div>
+      {editingShortcut && (
+        <ReaderPaneShortcutEditor
+          actionLabel={editingLabel}
+          currentValue={shortcuts[editingShortcut]}
+          defaultValue={DEFAULT_READER_PANE_SHORTCUTS[editingShortcut]}
+          otherShortcut={otherShortcut}
+          onSave={saveShortcut}
+          onClose={() => setEditingShortcut(null)}
+        />
+      )}
     </Section>
   );
 }
