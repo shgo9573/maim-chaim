@@ -1,19 +1,20 @@
 import { useMemo, useRef, useState, useEffect, useLayoutEffect, useCallback, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowUp, RotateCw, RefreshCw, House, Search, X, Eye, EyeOff, Settings as SettingsIcon,
+  ArrowUp, RotateCw, RefreshCw, House, Search, X, Eye, EyeOff, Settings as SettingsIcon, FileSearch,
   CalendarDays, BookText, Folder, FolderOpen, Info, MoreVertical, ChevronLeft, BookOpen, List as ListIcon,
 } from 'lucide-react';
 import { useApp } from '../store';
 import { Btn, EmptyState, Spinner } from './ui';
 import { normalizeHe } from '../utils/text';
+import { filterBookSearchEntries, normalizeBookSearchText, type BookSearchEntry } from '../utils/bookSearch';
 import { api } from '../api';
 import type { TocEntry } from '../types';
 import { findShasTractate, parseDafString } from './TzuratHaDafModal';
 import { t } from '../i18n';
 import { placeReaderContextMenu } from '../utils/readerContextMenu';
 import { getLibraryBookContextMenuAction, reconcileLibraryBookSelection, selectLibraryBookRange, shouldOfferTextOpenContextAction, toggleLibraryBookSelection } from '../utils/libraryContextMenu';
-import type { BookItem } from '../types';
+import type { BookItem, CategoryNode } from '../types';
 import BookInfoDialog from './BookInfoDialog';
 import { calculateDafYomi, getHebrewDateString } from '../utils/hebrewCalendar';
 
@@ -29,6 +30,18 @@ const GRID_PADDING_BOTTOM = 30;
 const NARROW_CARD_MIN_HEIGHT = 112;
 /// מכסת ספרים מוצגים לקטגוריה (_kCategoryBooksCap)
 const CATEGORY_BOOKS_CAP = 500;
+
+/// רשימת נושאי הסינון הקבועה (בסדר המקור) — הצ'יפים מוצגים בחיפוש בלבד.
+const CATEGORY_TOPICS = ['תנך', 'מדרש', 'משנה', 'תלמוד בבלי', 'תלמוד ירושלמי', 'הלכה', 'משנה תורה', 'שולחן ערוך', 'חסידות', 'קבלה', 'ספרי מוסר', 'שות', 'ראשונים', 'אחרונים', 'מחברי זמננו'];
+
+/// שטוח של כל התיקיות בעץ (לתוצאות איתור של תיקיות).
+function allCategories(nodes: CategoryNode[], out: CategoryNode[] = []): CategoryNode[] {
+  for (const n of nodes) {
+    if (n.path) out.push(n);
+    if (n.children?.length) allCategories(n.children, out);
+  }
+  return out;
+}
 /// רוחב מינימלי להצגת דף-יומי בשורה הראשית (_kDafYomiInlineMinWidth)
 const DAF_YOMI_INLINE_MIN_WIDTH = 820;
 /// גבהים (AppDensity.topBarHeight / AppInputTokens.regularHeight)
@@ -185,6 +198,53 @@ function LibraryDafYomi({ onOpenDaf }: { onOpenDaf: () => void }) {
 }
 
 // ─── כרטיס קטגוריה ברשת (CategoryGridItem) ─────────────────────────────────────
+
+/// צ'יפי סינון נושאים בתוצאות האיתור (FilterChipsSelector במקור):
+/// עוטף ממורכז, ריווח (8,4), צ'יפ M3 — גובה 32, רדיוס 8, תווית labelSmall.
+function TopicChips({ items, selected, onToggle }: { items: string[]; selected: string[]; onToggle: (topic: string) => void }) {
+  return (
+    <div className="flex flex-wrap justify-center" style={{ padding: '4px 8px' }}>
+      {items.map((topic) => {
+        const isSel = selected.includes(topic);
+        return (
+          <button
+            key={topic}
+            type="button"
+            onClick={() => onToggle(topic)}
+            aria-pressed={isSel}
+            className="mx-[3px] my-[2px] flex h-8 items-center rounded-lg border px-3 text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            style={
+              isSel
+                ? { backgroundColor: 'var(--c-secondary)', borderColor: 'transparent', color: 'var(--c-on-secondary)' }
+                : { borderColor: 'var(--c-outline-variant)', color: 'var(--c-on-surface)' }
+            }
+          >
+            {topic}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/// שורת תיקייה בתוצאות האיתור (רשימה) — לחיצה מנווטת לקטגוריה.
+function CategorySearchListRow({ name, onOpen }: { name: string; onOpen: () => void }) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
+      className="my-[2px] flex w-full cursor-pointer items-center gap-[9px] rounded-lg py-2 text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+      style={{ paddingRight: 12, paddingLeft: 12 }}
+    >
+      <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
+        <Folder size={14} />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-[16px] font-bold leading-tight text-on-surface">{name}</span>
+    </div>
+  );
+}
 
 function CategoryGridCard({ name, onOpen }: { name: string; onOpen: () => void }) {
   return (
@@ -639,25 +699,65 @@ export default function LibraryBrowser() {
   const categoryName = path ? path.split('/').slice(-1)[0] : '';
 
   const results = useMemo(() => {
-    const q = normalizeHe(debouncedQuery.trim());
-    if (!q || !library) return null;
-    const words = q.split(/\s+/);
-    const out: BookItem[] = [];
-    for (const b of library.books) {
-      const hay = normalizeHe(b.title + ' ' + (b.author || '') + ' ' + b.categoryPath);
-      if (words.every((w) => hay.includes(w))) {
-        out.push(b);
-        if (out.length >= 300) break;
-      }
+    const raw = debouncedQuery.trim();
+    // במקור: שאילתה קצרה מ-3 תווים אינה מריצה חיפוש כלל
+    if (raw.length < 3 || !library) return null;
+    const words = normalizeBookSearchText(raw).split(/\s+/).filter(Boolean);
+    if (!words.length) return null;
+    const normalizedQuery = words.join(' ');
+
+    const categoryNodes: CategoryNode[] = [...library.nodes.values()]
+      .filter((n) => n.path)
+      .map((n) => ({ id: n.path, name: n.name, path: n.path }));
+    const entries: BookSearchEntry[] = [
+      ...library.books.map((b, i) => ({
+        index: i,
+        title: b.title,
+        author: b.author || '',
+        categoryPath: b.categoryPath,
+        topics: b.categoryPath.split('/').filter(Boolean).join(', '),
+      })),
+      ...categoryNodes.map((c, i) => ({
+        index: library.books.length + i,
+        title: c.name,
+        author: '',
+        categoryPath: c.path.split('/').slice(0, -1).join('/'),
+        topics: '',
+      })),
+    ];
+    const scored = filterBookSearchEntries(entries, words, normalizedQuery);
+    const books: BookItem[] = [];
+    const categories: CategoryNode[] = [];
+    for (const r of scored) {
+      if (r.index < library.books.length) books.push(library.books[r.index]);
+      else categories.push(categoryNodes[r.index - library.books.length]);
     }
-    // title matches first
-    out.sort((a, b) => {
-      const at = normalizeHe(a.title).includes(q) ? 0 : 1;
-      const bt = normalizeHe(b.title).includes(q) ? 0 : 1;
-      return at - bt;
-    });
-    return out;
+    return { books, categories };
   }, [debouncedQuery, library]);
+
+  const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
+
+  // צ'יפים: החיתוך של רשימת הקטגוריות הקבועה עם הנושאים הקיימים בתוצאות
+  const topicChips = useMemo(() => {
+    if (!results) return [];
+    const allTopics = new Set<string>();
+    for (const b of results.books) for (const seg of b.categoryPath.split('/')) {
+      const t = seg.trim();
+      if (t) allTopics.add(t);
+    }
+    return CATEGORY_TOPICS.filter((t) => allTopics.has(t));
+  }, [results]);
+
+  // סינון מקומי (OR) של התוצאות לפי הנושאים שנבחרו — בלי חיפוש מחדש
+  const filteredBooks = useMemo(() => {
+    if (!results) return null;
+    if (!selectedTopics.length) return results.books;
+    return results.books.filter((b) =>
+      selectedTopics.some((t) => b.categoryPath.split('/').map((s) => s.trim()).includes(t)));
+  }, [results, selectedTopics]);
+
+  // במקור: סינון נושאים פעיל מסתיר את קבוצת התיקיות
+  const displayCategories = selectedTopics.length ? [] : (results?.categories ?? []);
 
   const goUp = useCallback(() => {
     setPath((p) => {
@@ -864,7 +964,7 @@ export default function LibraryBrowser() {
     setBookContextMenu({ bookId: String(book.id), x, y });
   }, []);
 
-  const getVisibleBookIds = () => (results ?? node?.books ?? []).map((book) => String(book.id));
+  const getVisibleBookIds = () => (filteredBooks ?? node?.books ?? []).map((book) => String(book.id));
 
   useLayoutEffect(() => {
     if (!bookContextMenu || !bookContextMenuRef.current) return;
@@ -1159,35 +1259,73 @@ export default function LibraryBrowser() {
 
             {library && results && (
               <div className="fade-in">
-                <div className="px-[30px] pt-3 text-sm text-on-variant">
-                  {results.length === 0 ? 'לא נמצאו ספרים' : `נמצאו ${results.length}${results.length >= 300 ? '+' : ''} ספרים`}
-                </div>
-                {results.length === 0 ? (
-                  <EmptyState title={emptyMessage} icon={<Search size={48} />} />
-                ) : grid ? (
-                  <LibraryGrid
-                    cols={cols}
-                    aspect={aspect}
-                    items={results.map((b) => (
-                      <BookGridCard
-                        key={String(b.id)}
-                        b={b}
-                        showTopics
-                        selected={selectedBookIds.includes(String(b.id))}
-                        onCardClick={(e) => handleBookClick(b, e)}
-                        onCardDoubleClick={(e) => handleBookDoubleClick(b, e)}
-                        onInfo={() => setInfoBook(b)}
-                        onMore={(x, y, el) => openBookContextMenu(b, x, y, el)}
-                        interactionProps={bookInteractionProps(b)}
-                      />
-                    ))}
-                  />
-                ) : (
-                  <div className="px-4 py-2">
-                    {results.map((b) => (
-                      <div key={String(b.id)}>{bookRowPropsFor(b, 'search', true)}</div>
-                    ))}
+                {filteredBooks!.length === 0 && displayCategories.length === 0 ? (
+                  <div className="flex min-h-[420px] flex-col items-center justify-center">
+                    <EmptyState
+                      title={emptyMessage}
+                      icon={<FileSearch size={64} />}
+                    >
+                      <div className="mt-1 flex items-center gap-2">
+                        <Btn onClick={goUp}>
+                          <ArrowUp size={18} /> חזור
+                        </Btn>
+                        <Btn onClick={goHome}>
+                          <House size={18} /> בית
+                        </Btn>
+                      </div>
+                    </EmptyState>
                   </div>
+                ) : (
+                  <>
+                    {topicChips.length > 0 && (
+                      <TopicChips
+                        items={topicChips}
+                        selected={selectedTopics}
+                        onToggle={(topic) => {
+                          setSelectedTopics((prev) => (prev.includes(topic) ? prev.filter((t) => t !== topic) : [...prev, topic]));
+                          requestAnimationFrame(() => inputRef.current?.focus());
+                        }}
+                      />
+                    )}
+                    {grid ? (
+                      <LibraryGrid
+                        cols={cols}
+                        aspect={aspect}
+                        items={[
+                          // במקור: בתצוגת רשת מוצגים עד 100 תוצאות
+                          ...filteredBooks!.slice(0, 100).map((b) => (
+                            <BookGridCard
+                              key={String(b.id)}
+                              b={b}
+                              showTopics
+                              selected={selectedBookIds.includes(String(b.id))}
+                              onCardClick={(e) => handleBookClick(b, e)}
+                              onCardDoubleClick={(e) => handleBookDoubleClick(b, e)}
+                              onInfo={() => setInfoBook(b)}
+                              onMore={(x, y, el) => openBookContextMenu(b, x, y, el)}
+                              interactionProps={bookInteractionProps(b)}
+                            />
+                          )),
+                          ...displayCategories.map((c) => (
+                            <CategoryGridCard
+                              key={c.path}
+                              name={c.name}
+                              onOpen={() => { setPath(c.path); setSelectedTopics([]); requestAnimationFrame(() => inputRef.current?.focus()); }}
+                            />
+                          )),
+                        ]}
+                      />
+                    ) : (
+                      <div className="px-4 py-2">
+                        {filteredBooks!.map((b) => (
+                          <div key={String(b.id)}>{bookRowPropsFor(b, 'search', true)}</div>
+                        ))}
+                        {displayCategories.map((c) => (
+                          <CategorySearchListRow key={c.path} name={c.name} onOpen={() => { setPath(c.path); setSelectedTopics([]); requestAnimationFrame(() => inputRef.current?.focus()); }} />
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}

@@ -62,6 +62,8 @@
   --color-on-primary-container: var(--c-on-primary-container);
   --color-sec-container: var(--c-sec-container);
   --color-on-sec-container: var(--c-on-sec-container);
+  --color-secondary: var(--c-secondary);
+  --color-on-secondary: var(--c-on-secondary);
   --color-outline: var(--c-outline);
   --color-outline-variant: var(--c-outline-variant);
   --color-error: var(--c-error);
@@ -83,6 +85,8 @@
   --c-on-primary-container: #2c1608;
   --c-sec-container: #f1dfd3;
   --c-on-sec-container: #2a1810;
+  --c-secondary: #6e5b4f;
+  --c-on-secondary: #ffffff;
   --c-outline: #85746b;
   --c-outline-variant: #d8c2b8;
   --c-error: #ba1a1a;
@@ -103,6 +107,8 @@
   --c-on-primary-container: #2f1c00;
   --c-sec-container: #e6d3a8;
   --c-on-sec-container: #2e2108;
+  --c-secondary: #6d5c1f;
+  --c-on-secondary: #ffffff;
   --c-outline: #8c7a58;
   --c-outline-variant: #cdbb93;
   --c-error: #ba1a1a;
@@ -123,6 +129,8 @@
   --c-on-primary-container: #eaddff;
   --c-sec-container: #4a4458;
   --c-on-sec-container: #e8def8;
+  --c-secondary: #cbc2cf;
+  --c-on-secondary: #332d41;
   --c-outline: #938f99;
   --c-outline-variant: #49454f;
   --c-error: #f2b8b5;
