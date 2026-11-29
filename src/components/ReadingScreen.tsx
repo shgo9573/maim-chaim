@@ -412,7 +412,7 @@ export default function ReadingScreen() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-8 shrink-0 items-end border-b border-outline-variant/50 bg-surface-1 sm:h-10">
+      <div className="flex h-8 shrink-0 items-end border-b border-outline-variant/50 bg-topbar sm:h-10">
         <div ref={stripRef} className="flex h-full min-w-0 flex-1 items-end gap-0 overflow-x-auto px-1" style={{ scrollbarWidth: 'thin' }}>
           {tabs.map((t) => {
             const isActive = active?.id === t.id;
@@ -672,7 +672,7 @@ export default function ReadingScreen() {
           <button
             type="button"
             onClick={() => setConfirmCloseAll(true)}
-            className="group mx-1 inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-outline bg-surface-2 px-2 text-[11px] font-semibold text-primary shadow-sm transition duration-150 hover:bg-surface-3 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="group mx-1 inline-flex h-6 shrink-0 items-center gap-1 rounded-lg border border-outline bg-surface-2 px-2 text-[11px] font-semibold text-primary shadow-sm transition duration-150 hover:bg-surface-3 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             title={lang === 'en' ? 'Close all tabs' : 'סגור את כל הלשוניות'}
             aria-label={lang === 'en' ? 'Close all tabs' : 'סגור את כל הלשוניות'}
           >
@@ -699,7 +699,7 @@ export default function ReadingScreen() {
             boxSizing: 'border-box',
             zIndex: 12000,
           }}
-          className="rounded-xl border border-outline-variant bg-surface p-1.5 text-on-surface shadow-2xl"
+          className="rounded-lg border border-outline-variant bg-surface p-1.5 text-on-surface shadow-2xl"
         >
           {getTabContextMenuActions(tabs, tabMenu.tabId, lang, selectedTabIds).map((action) => (
             <div key={action.id}>
@@ -740,7 +740,7 @@ export default function ReadingScreen() {
                     role="menuitem"
                     onClick={() => closeTab(tab.id)}
                     aria-label={(lang === 'en' ? 'Close ' : 'סגור ') + (tab.kind === 'search' ? tab.query || (lang === 'en' ? 'search tab' : 'חיפוש') : tab.title)}
-                    className="rounded-full p-1.5 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <X size={14} />
                   </button>
@@ -811,10 +811,10 @@ export default function ReadingScreen() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="close-all-tabs-title"
-            className="fade-in w-full max-w-sm overflow-hidden rounded-2xl border border-outline-variant bg-surface text-on-surface shadow-2xl"
+            className="fade-in w-full max-w-sm overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface shadow-2xl"
           >
             <div className="flex items-start gap-3 border-b border-outline-variant bg-error/5 px-5 py-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-error/10 text-error">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-error/10 text-error">
                 <X size={20} strokeWidth={2.5} />
               </div>
               <div className="min-w-0 flex-1">
@@ -837,7 +837,7 @@ export default function ReadingScreen() {
               <button
                 type="button"
                 onClick={() => setConfirmCloseAll(false)}
-                className="rounded-xl border border-outline-variant px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="rounded-lg border border-outline-variant px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 {lang === 'en' ? 'Cancel' : 'ביטול'}
               </button>
@@ -847,7 +847,7 @@ export default function ReadingScreen() {
                   setConfirmCloseAll(false);
                   closeAllTabs();
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-error px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/50"
+                className="inline-flex items-center gap-2 rounded-lg bg-error px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/50"
               >
                 <X size={15} />
                 {lang === 'en' ? (closableTabs.length === tabs.length ? 'Close all tabs' : 'Close unpinned tabs') : (closableTabs.length === tabs.length ? 'סגור את כולן' : 'סגור את הלא מוצמדות')}

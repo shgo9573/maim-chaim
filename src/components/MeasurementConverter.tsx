@@ -117,7 +117,7 @@ export default function MeasurementConverter() {
     selectedUnit: string,
     onSelect: (unit: string) => void,
   ) => (
-    <section className="min-w-0 rounded-2xl border border-outline-variant bg-surface-1 p-4">
+    <section className="min-w-0 rounded-lg border border-outline-variant bg-surface-1 p-4">
       <h3 className="mb-3 flex items-center gap-2 text-base font-semibold text-primary">{title}</h3>
       <div className="space-y-3">
         <div>
@@ -130,7 +130,7 @@ export default function MeasurementConverter() {
                 aria-pressed={selectedUnit === unit}
                 onClick={() => onSelect(unit)}
                 className={[
-                  'rounded-full border px-3 py-1.5 text-sm transition-colors motion-reduce:transition-none',
+                  'rounded-lg border px-3 py-1.5 text-sm transition-colors motion-reduce:transition-none',
                   selectedUnit === unit
                     ? 'border-primary bg-primary-container font-semibold text-on-primary-container'
                     : 'border-outline-variant bg-surface text-on-surface hover:bg-surface-2',
@@ -151,7 +151,7 @@ export default function MeasurementConverter() {
                 aria-pressed={selectedUnit === unit}
                 onClick={() => onSelect(unit)}
                 className={[
-                  'rounded-full border px-3 py-1.5 text-sm transition-colors motion-reduce:transition-none',
+                  'rounded-lg border px-3 py-1.5 text-sm transition-colors motion-reduce:transition-none',
                   selectedUnit === unit
                     ? 'border-primary bg-primary-container font-semibold text-on-primary-container'
                     : 'border-outline-variant bg-surface text-on-surface hover:bg-surface-2',
@@ -187,7 +187,7 @@ export default function MeasurementConverter() {
             aria-selected={category === key}
             onClick={() => setCategory(key)}
             className={[
-              'flex items-center gap-2 rounded-full border px-3 py-2 text-sm transition-colors motion-reduce:transition-none',
+              'flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors motion-reduce:transition-none',
               category === key
                 ? 'border-primary bg-primary-container font-semibold text-on-primary-container'
                 : 'border-outline-variant bg-surface-1 text-on-surface hover:bg-surface-2',
@@ -199,7 +199,7 @@ export default function MeasurementConverter() {
         ))}
       </div>
 
-      <div className="rounded-2xl border border-outline-variant bg-surface-1 p-4">
+      <div className="rounded-lg border border-outline-variant bg-surface-1 p-4">
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(220px,0.8fr)]">
           <label className="block min-w-0">
             <span className="mb-2 block text-sm font-medium text-on-variant">ערך להמרה</span>
@@ -211,7 +211,7 @@ export default function MeasurementConverter() {
               inputMode="decimal"
               value={current.value}
               onChange={(event) => updateCurrent({ value: event.target.value.slice(0, 24) })}
-              className="w-full rounded-xl border border-outline bg-surface px-3 py-2.5 text-base text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-lg border border-outline bg-surface px-3 py-2.5 text-base text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               aria-invalid={invalidInput}
             />
             {invalidInput && <span className="mt-1 block text-xs text-error">נא להזין מספר חיובי או אפס.</span>}
@@ -223,7 +223,7 @@ export default function MeasurementConverter() {
               value={current.opinion}
               disabled={!showOpinion}
               onChange={(event) => updateCurrent({ opinion: event.target.value })}
-              className="w-full rounded-xl border border-outline bg-surface px-3 py-2.5 text-sm text-on-surface outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full rounded-lg border border-outline bg-surface px-3 py-2.5 text-sm text-on-surface outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-50"
             >
               {opinions.map((opinion) => <option key={opinion} value={opinion}>{opinion}</option>)}
             </select>
@@ -242,7 +242,7 @@ export default function MeasurementConverter() {
             onClick={swapUnits}
             aria-label="החלף יחידות"
             title="החלף יחידות"
-            className="flex h-11 w-11 items-center justify-center rounded-full border border-outline-variant bg-surface-1 text-primary transition-colors hover:bg-surface-2 motion-reduce:transition-none"
+            className="flex h-11 w-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-1 text-primary transition-colors hover:bg-surface-2 motion-reduce:transition-none"
           >
             <ArrowLeftRight size={19} />
           </button>
@@ -250,7 +250,7 @@ export default function MeasurementConverter() {
         {renderUnitCard('המר ל:', current.toUnit, (unit) => updateCurrent({ toUnit: unit }))}
       </div>
 
-      <div className="rounded-2xl bg-primary-container p-4 text-on-primary-container">
+      <div className="rounded-lg bg-primary-container p-4 text-on-primary-container">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-sm opacity-80">
@@ -265,7 +265,7 @@ export default function MeasurementConverter() {
             type="button"
             onClick={() => void copyResult()}
             disabled={result === null}
-            className="flex items-center gap-2 rounded-full border border-on-primary-container/30 px-3 py-2 text-sm font-medium transition-colors hover:bg-on-primary-container/10 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+            className="flex items-center gap-2 rounded-lg border border-on-primary-container/30 px-3 py-2 text-sm font-medium transition-colors hover:bg-on-primary-container/10 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
           >
             <Copy size={16} />
             העתק תוצאה

@@ -58,28 +58,28 @@ export default function CalendarZmanim() {
           type="date"
           value={iso}
           onChange={(e) => e.target.value && setIso(e.target.value)}
-          className="h-9 rounded-xl border border-outline bg-surface px-3 text-sm outline-none focus:border-primary"
+          className="h-9 rounded-lg border border-outline bg-surface px-3 text-sm outline-none focus:border-primary"
         />
         <div className="mr-auto flex items-center gap-1">
-          <button onClick={() => setOffset((o) => o - 1)} className="rounded-full px-3 py-1.5 text-sm hover:bg-surface-3">
+          <button onClick={() => setOffset((o) => o - 1)} className="rounded-lg px-3 py-1.5 text-sm hover:bg-surface-3">
             אתמול
           </button>
-          <button onClick={() => setOffset(0)} className={`rounded-full px-3 py-1.5 text-sm ${offset === 0 ? 'bg-sec-container text-on-sec-container' : 'hover:bg-surface-3'}`}>
+          <button onClick={() => setOffset(0)} className={`rounded-lg px-3 py-1.5 text-sm ${offset === 0 ? 'bg-sec-container text-on-sec-container' : 'hover:bg-surface-3'}`}>
             היום
           </button>
-          <button onClick={() => setOffset((o) => o + 1)} className="rounded-full px-3 py-1.5 text-sm hover:bg-surface-3">
+          <button onClick={() => setOffset((o) => o + 1)} className="rounded-lg px-3 py-1.5 text-sm hover:bg-surface-3">
             מחר
           </button>
         </div>
       </div>
 
-      <div className="mb-4 rounded-3xl bg-primary-container p-5 text-on-primary-container">
+      <div className="mb-4 rounded-lg bg-primary-container p-5 text-on-primary-container">
         <div className="text-2xl font-bold">{hebrewDate(date)}</div>
         <div className="text-sm opacity-80">{date.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
         {holidays.length > 0 && <div className="mt-2 text-sm font-medium">{holidays.join(' · ')}</div>}
       </div>
 
-      <div className="divide-y divide-outline-variant/60 overflow-hidden rounded-3xl border border-outline-variant bg-surface-1">
+      <div className="divide-y divide-outline-variant/60 overflow-hidden rounded-lg border border-outline-variant bg-surface-1">
         {rows.map((r) => (
           <div key={r.key} className="flex items-center justify-between px-5 py-2.5 text-sm">
             <span className="text-on-variant">{r.label}</span>
@@ -222,7 +222,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
         <button
           type="button"
           onClick={openNewEvent}
-          className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-on-primary transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           <CalendarPlus size={16} />
           הוסף אירוע
@@ -237,7 +237,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
             aria-pressed={view === option.value}
             onClick={() => setView(option.value)}
             className={
-              'rounded-full border px-3 py-1.5 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ' +
+              'rounded-lg border px-3 py-1.5 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ' +
               (view === option.value
                 ? 'border-primary bg-primary-container text-on-primary-container'
                 : 'border-outline-variant bg-surface-1 text-on-variant hover:bg-surface-3')
@@ -256,13 +256,13 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
           onChange={(event) => setQuery(event.target.value)}
           placeholder="חפש בכותרות ובתיאורי האירועים..."
           aria-label="חיפוש אירועים"
-          className="h-10 w-full rounded-xl border border-outline-variant bg-surface-1 pr-9 pl-10 text-sm outline-none transition focus:border-primary focus:bg-surface"
+          className="h-10 w-full rounded-lg border border-outline-variant bg-surface-1 pr-9 pl-10 text-sm outline-none transition focus:border-primary focus:bg-surface"
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery('')}
-            className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-on-variant hover:bg-surface-3"
+            className="absolute left-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-on-variant hover:bg-surface-3"
             aria-label="נקה חיפוש אירועים"
           >
             <X size={14} />
@@ -271,7 +271,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
       </div>
 
       {entries.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-outline-variant bg-surface-1 px-4 py-7 text-center">
+        <div className="rounded-lg border border-dashed border-outline-variant bg-surface-1 px-4 py-7 text-center">
           <CalendarPlus size={30} className="mx-auto mb-2 text-on-variant/70" />
           <div className="text-sm font-medium">{emptyTitle}</div>
           <div className="mt-1 text-xs text-on-variant">
@@ -285,9 +285,9 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
           {entries.map(({ event, date }) => (
             <article
               key={event.id}
-              className="flex min-w-0 items-start gap-3 rounded-2xl border border-outline-variant bg-surface-1 p-3"
+              className="flex min-w-0 items-start gap-3 rounded-lg border border-outline-variant bg-surface-1 p-3"
             >
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-container text-on-primary-container">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-container text-on-primary-container">
                 {event.startTime ? <Clock size={18} /> : <CalendarPlus size={18} />}
               </span>
               <div className="min-w-0 flex-1">
@@ -318,7 +318,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                 <button
                   type="button"
                   onClick={() => setDraft({ ...event })}
-                  className="rounded-full p-2 text-on-variant hover:bg-surface-3 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="rounded-lg p-2 text-on-variant hover:bg-surface-3 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   title="ערוך אירוע"
                   aria-label={'ערוך את האירוע ' + event.title}
                 >
@@ -327,7 +327,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                 <button
                   type="button"
                   onClick={() => deleteEvent(event)}
-                  className="rounded-full p-2 text-on-variant hover:bg-error/10 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40"
+                  className="rounded-lg p-2 text-on-variant hover:bg-error/10 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40"
                   title="מחק אירוע"
                   aria-label={'מחק את האירוע ' + event.title}
                 >
@@ -362,7 +362,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                 setDraft(null);
               }
             }}
-            className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-outline-variant bg-surface p-5 shadow-2xl"
+            className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-lg border border-outline-variant bg-surface p-5 shadow-2xl"
           >
             <div className="mb-4 flex items-center justify-between gap-3">
               <h3 id="calendar-event-dialog-title" className="text-lg font-semibold">
@@ -371,7 +371,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
               <button
                 type="button"
                 onClick={() => setDraft(null)}
-                className="rounded-full p-2 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="rounded-lg p-2 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 aria-label="סגור חלונית אירוע"
               >
                 <X size={18} />
@@ -387,7 +387,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                   maxLength={120}
                   value={draft.title}
                   onChange={(event) => setDraft({ ...draft, title: event.target.value })}
-                  className="mt-1 h-10 w-full rounded-xl border border-outline bg-surface-1 px-3 text-sm outline-none focus:border-primary"
+                  className="mt-1 h-10 w-full rounded-lg border border-outline bg-surface-1 px-3 text-sm outline-none focus:border-primary"
                   placeholder="לדוגמה: שיעור קבוע"
                 />
               </label>
@@ -399,7 +399,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                   maxLength={2000}
                   value={draft.description}
                   onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-                  className="mt-1 w-full rounded-xl border border-outline bg-surface-1 px-3 py-2 text-sm outline-none focus:border-primary"
+                  className="mt-1 w-full rounded-lg border border-outline bg-surface-1 px-3 py-2 text-sm outline-none focus:border-primary"
                   placeholder="פרטים והערות לאירוע"
                 />
               </label>
@@ -412,7 +412,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                     type="date"
                     value={draft.startDate}
                     onChange={(event) => setDraft({ ...draft, startDate: event.target.value })}
-                    className="mt-1 h-10 w-full rounded-xl border border-outline bg-surface-1 px-3 text-sm outline-none focus:border-primary"
+                    className="mt-1 h-10 w-full rounded-lg border border-outline bg-surface-1 px-3 text-sm outline-none focus:border-primary"
                   />
                 </label>
                 <label className="block text-sm font-medium">
@@ -422,7 +422,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                     min={draft.startDate}
                     value={draft.endDate ?? ''}
                     onChange={(event) => setDraft({ ...draft, endDate: event.target.value || undefined })}
-                    className="mt-1 h-10 w-full rounded-xl border border-outline bg-surface-1 px-3 text-sm outline-none focus:border-primary"
+                    className="mt-1 h-10 w-full rounded-lg border border-outline bg-surface-1 px-3 text-sm outline-none focus:border-primary"
                   />
                 </label>
               </div>
@@ -434,7 +434,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                     type="time"
                     value={draft.startTime ?? ''}
                     onChange={(event) => setDraft({ ...draft, startTime: event.target.value || undefined })}
-                    className="mt-1 h-10 w-full rounded-xl border border-outline bg-surface-1 px-3 text-sm outline-none focus:border-primary"
+                    className="mt-1 h-10 w-full rounded-lg border border-outline bg-surface-1 px-3 text-sm outline-none focus:border-primary"
                   />
                 </label>
                 <label className="block text-sm font-medium">
@@ -444,7 +444,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                     value={draft.endTime ?? ''}
                     disabled={!draft.startTime}
                     onChange={(event) => setDraft({ ...draft, endTime: event.target.value || undefined })}
-                    className="mt-1 h-10 w-full rounded-xl border border-outline bg-surface-1 px-3 text-sm outline-none disabled:opacity-50 focus:border-primary"
+                    className="mt-1 h-10 w-full rounded-lg border border-outline bg-surface-1 px-3 text-sm outline-none disabled:opacity-50 focus:border-primary"
                   />
                 </label>
               </div>
@@ -457,7 +457,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                     ...draft,
                     recurrence: event.target.value as CalendarEvent['recurrence'],
                   })}
-                  className="mt-1 h-10 w-full rounded-xl border border-outline bg-surface-1 px-3 text-sm outline-none focus:border-primary"
+                  className="mt-1 h-10 w-full rounded-lg border border-outline bg-surface-1 px-3 text-sm outline-none focus:border-primary"
                 >
                   <option value="none">ללא חזרה</option>
                   <option value="weekly">שבועי</option>
@@ -467,7 +467,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
               </label>
 
               {draft.recurrence === 'weekly' && (
-                <fieldset className="rounded-xl border border-outline-variant p-3">
+                <fieldset className="rounded-lg border border-outline-variant p-3">
                   <legend className="px-1 text-sm font-medium">ימי השבוע</legend>
                   <div className="flex flex-wrap gap-2">
                     {[
@@ -491,7 +491,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                           aria-pressed={active}
                           onClick={() => toggleWeekday(draft, day.value)}
                           className={
-                            'min-w-10 rounded-full border px-3 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ' +
+                            'min-w-10 rounded-lg border px-3 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ' +
                             (active
                               ? 'border-primary bg-primary-container text-on-primary-container'
                               : 'border-outline-variant bg-surface-1 text-on-variant hover:bg-surface-3')
@@ -513,7 +513,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                     min={draft.startDate}
                     value={draft.recurrenceUntil ?? ''}
                     onChange={(event) => setDraft({ ...draft, recurrenceUntil: event.target.value || undefined })}
-                    className="mt-1 h-10 w-full rounded-xl border border-outline bg-surface-1 px-3 text-sm outline-none focus:border-primary"
+                    className="mt-1 h-10 w-full rounded-lg border border-outline bg-surface-1 px-3 text-sm outline-none focus:border-primary"
                   />
                 </label>
               )}
@@ -522,13 +522,13 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                 <button
                   type="button"
                   onClick={() => setDraft(null)}
-                  className="rounded-full border border-outline-variant px-4 py-2 text-sm hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="rounded-lg border border-outline-variant px-4 py-2 text-sm hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   ביטול
                 </button>
                 <button
                   type="submit"
-                  className="rounded-full bg-primary px-5 py-2 text-sm font-medium text-on-primary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                  className="rounded-lg bg-primary px-5 py-2 text-sm font-medium text-on-primary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                 >
                   {events.some((item) => item.id === draft.id) ? 'שמור שינויים' : 'הוסף אירוע'}
                 </button>

@@ -108,7 +108,7 @@ export function DailyStudyStrip() {
                 openBook(ref, link.line);
               }}
               title={link ? `${link.book.title} · ${link.label}` : 'הספר לא נמצא בספרייה'}
-              className="min-w-[165px] max-w-[230px] shrink-0 rounded-2xl bg-primary-container px-4 py-2.5 text-start text-on-primary-container transition hover:brightness-95 disabled:opacity-50"
+              className="min-w-[165px] max-w-[230px] shrink-0 rounded-lg bg-primary-container px-4 py-2.5 text-start text-on-primary-container transition hover:brightness-95 disabled:opacity-50"
             >
               <div className="truncate text-xs opacity-75">{translate(t.label, lang)}</div>
               <div className="truncate text-sm font-medium" dir="auto">{values[t.key]}</div>
@@ -206,7 +206,7 @@ export default function DailyStudy() {
         <div className="text-sm text-on-variant">{hebrewDate(date)}</div>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-outline-variant bg-surface-1 px-4 py-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-outline-variant bg-surface-1 px-4 py-3">
         <Bell size={18} className="text-primary" />
         <span className="text-sm font-medium">{translate('תזכורת יומית', lang)}</span>
         <input
@@ -217,11 +217,11 @@ export default function DailyStudy() {
           aria-label={translate('שעת התזכורת', lang)}
         />
         {settings.dailyNotificationsEnabled ? (
-          <button onClick={() => updateSettings({ dailyNotificationsEnabled: false })} className="rounded-full bg-sec-container px-3 py-1.5 text-xs text-on-sec-container">
+          <button onClick={() => updateSettings({ dailyNotificationsEnabled: false })} className="rounded-lg bg-sec-container px-3 py-1.5 text-xs text-on-sec-container">
             {translate('התראות מופעלות', lang)} · {translate('ביטול', lang)}
           </button>
         ) : (
-          <button onClick={enableReminder} className="rounded-full bg-primary px-3 py-1.5 text-xs text-on-primary">
+          <button onClick={enableReminder} className="rounded-lg bg-primary px-3 py-1.5 text-xs text-on-primary">
             {translate('אפשר התראות', lang)}
           </button>
         )}
@@ -233,11 +233,11 @@ export default function DailyStudy() {
           type="date"
           value={iso}
           onChange={(e) => e.target.value && setIso(e.target.value)}
-          className="h-9 rounded-xl border border-outline bg-surface px-3 text-sm outline-none focus:border-primary"
+          className="h-9 rounded-lg border border-outline bg-surface px-3 text-sm outline-none focus:border-primary"
         />
-        <button onClick={() => shift(-1)} className="rounded-full px-3 py-1.5 text-sm hover:bg-surface-3">{translate('אתמול', lang)}</button>
-        <button onClick={() => setIso(dayKey(new Date()))} className={`rounded-full px-3 py-1.5 text-sm ${isToday ? 'bg-sec-container text-on-sec-container' : 'hover:bg-surface-3'}`}>{translate('היום', lang)}</button>
-        <button onClick={() => shift(1)} className="rounded-full px-3 py-1.5 text-sm hover:bg-surface-3">{translate('מחר', lang)}</button>
+        <button onClick={() => shift(-1)} className="rounded-lg px-3 py-1.5 text-sm hover:bg-surface-3">{translate('אתמול', lang)}</button>
+        <button onClick={() => setIso(dayKey(new Date()))} className={`rounded-lg px-3 py-1.5 text-sm ${isToday ? 'bg-sec-container text-on-sec-container' : 'hover:bg-surface-3'}`}>{translate('היום', lang)}</button>
+        <button onClick={() => shift(1)} className="rounded-lg px-3 py-1.5 text-sm hover:bg-surface-3">{translate('מחר', lang)}</button>
         <label className="mr-auto text-xs text-on-variant">
           {translate('מסלול הלכה יומית', lang)}
           <Select
@@ -273,7 +273,7 @@ export default function DailyStudy() {
           const doneToday = (progress[t.key]?.done ?? []).includes(iso);
           const link = links[t.key];
           return (
-            <div key={t.key} className={`flex items-center gap-2 rounded-2xl border px-4 py-3 ${on ? 'border-outline-variant bg-surface-1' : 'border-dashed border-outline-variant opacity-60'}`}>
+            <div key={t.key} className={`flex items-center gap-2 rounded-lg border px-4 py-3 ${on ? 'border-outline-variant bg-surface-1' : 'border-dashed border-outline-variant opacity-60'}`}>
               <button onClick={() => toggleTrack(t.key)} className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 ${on ? 'border-primary bg-primary' : 'border-outline'}`} title={on ? 'הסתר מסלול' : 'הצג מסלול'}>
                 {on && <Check size={13} className="text-on-primary" />}
               </button>
@@ -288,17 +288,17 @@ export default function DailyStudy() {
               </div>
               {on && (
                 <>
-                  <button onClick={() => markDone(t.key)} className={`shrink-0 rounded-full px-3 py-1 text-xs ${doneToday ? 'bg-primary text-on-primary' : 'bg-surface-3 text-on-variant'}`}>
+                  <button onClick={() => markDone(t.key)} className={`shrink-0 rounded-lg px-3 py-1 text-xs ${doneToday ? 'bg-primary text-on-primary' : 'bg-surface-3 text-on-variant'}`}>
                     {translate(doneToday ? 'נלמד' : 'סמן כנלמד', lang)}
                   </button>
-                  <button onClick={() => openTrack(t.key)} disabled={!link} className="shrink-0 rounded-full p-2 text-on-variant hover:bg-surface-3 disabled:opacity-40" title="פתח במקום המדויק">
+                  <button onClick={() => openTrack(t.key)} disabled={!link} className="shrink-0 rounded-lg p-2 text-on-variant hover:bg-surface-3 disabled:opacity-40" title="פתח במקום המדויק">
                     <BookOpen size={17} />
                   </button>
                 </>
               )}
               <div className="flex shrink-0 flex-col">
-                <button disabled={trackIndex === 0} onClick={() => moveTrack(t.key, -1)} title={translate('הזז למעלה', lang)} className="rounded-full p-0.5 text-on-variant hover:bg-surface-3 disabled:opacity-25"><ChevronUp size={15} /></button>
-                <button disabled={trackIndex === sortedTracks.length - 1} onClick={() => moveTrack(t.key, 1)} title={translate('הזז למטה', lang)} className="rounded-full p-0.5 text-on-variant hover:bg-surface-3 disabled:opacity-25"><ChevronDown size={15} /></button>
+                <button disabled={trackIndex === 0} onClick={() => moveTrack(t.key, -1)} title={translate('הזז למעלה', lang)} className="rounded-lg p-0.5 text-on-variant hover:bg-surface-3 disabled:opacity-25"><ChevronUp size={15} /></button>
+                <button disabled={trackIndex === sortedTracks.length - 1} onClick={() => moveTrack(t.key, 1)} title={translate('הזז למטה', lang)} className="rounded-lg p-0.5 text-on-variant hover:bg-surface-3 disabled:opacity-25"><ChevronDown size={15} /></button>
               </div>
             </div>
           );
@@ -315,7 +315,7 @@ export default function DailyStudy() {
       {adding && <CustomStudyForm onDone={() => setAdding(false)} />}
 
       {custom.length === 0 && !adding && (
-        <div className="rounded-2xl border border-dashed border-outline-variant p-6 text-center text-sm text-on-variant">
+        <div className="rounded-lg border border-dashed border-outline-variant p-6 text-center text-sm text-on-variant">
           אפשר להוסיף כל ספר כמסלול לימוד ולקבוע כמה פרקים או סעיפים ללמוד בכל יום.
         </div>
       )}
@@ -325,7 +325,7 @@ export default function DailyStudy() {
         const next = study.units.slice(study.current, study.current + study.unitsPerDay);
         const book = library?.byId.get(String(study.bookId));
         return (
-          <div key={study.id} className="mb-2 rounded-2xl border border-outline-variant bg-surface-1 p-4">
+          <div key={study.id} className="mb-2 rounded-lg border border-outline-variant bg-surface-1 p-4">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <div className="font-bold text-primary">{study.title}</div>
@@ -333,7 +333,7 @@ export default function DailyStudy() {
                   {study.bookTitle} · {study.unitsPerDay} {study.levelLabel} ליום · {study.current}/{study.units.length} ({pct}%)
                 </div>
               </div>
-              <button onClick={() => removeCustom(study.id)} className="rounded-full p-1.5 text-on-variant hover:bg-surface-3 hover:text-error" title="מחק מסלול">
+              <button onClick={() => removeCustom(study.id)} className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3 hover:text-error" title="מחק מסלול">
                 <Trash2 size={16} />
               </button>
             </div>
@@ -440,7 +440,7 @@ function CustomStudyForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <div className="mb-4 space-y-3 rounded-2xl border border-outline-variant bg-surface-1 p-4">
+    <div className="mb-4 space-y-3 rounded-lg border border-outline-variant bg-surface-1 p-4">
       <div>
         <div className="mb-1 text-xs text-on-variant">בחרו ספר</div>
         <input
@@ -450,7 +450,7 @@ function CustomStudyForm({ onDone }: { onDone: () => void }) {
             setBookId('');
           }}
           placeholder="שם הספר"
-          className="h-10 w-full rounded-xl border border-outline bg-surface px-3 text-sm outline-none focus:border-primary"
+          className="h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm outline-none focus:border-primary"
         />
         {!bookId &&
           matches.map((b) => (

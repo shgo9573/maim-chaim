@@ -80,7 +80,7 @@ export default function TzuratHaDafPage() {
                 <span
                   title="גרסת בטא — סביבת בדיקה"
                   aria-label="גרסת בטא — סביבת בדיקה"
-                  className="shrink-0 rounded-full border border-amber-500/50 bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                  className="shrink-0 rounded-lg border border-amber-500/50 bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-900 dark:bg-amber-950 dark:text-amber-200"
                 >
                   BETA
                 </span>

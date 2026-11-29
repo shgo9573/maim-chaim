@@ -569,7 +569,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
                 }
               }}
               placeholder={t('חיפוש בכל הספרייה', lang)}
-              className="h-11 w-full rounded-full border border-outline-variant bg-surface-2 pr-11 pl-10 text-[15px] outline-none focus:border-primary focus:bg-surface"
+              className="h-11 w-full rounded-lg border border-outline-variant bg-surface-2 pr-11 pl-10 text-[15px] outline-none focus:border-primary focus:bg-surface"
             />
             {q && (
               <button type="button" onClick={() => setQ('')} className="absolute left-3 top-1/2 -translate-y-1/2 text-on-variant">
@@ -583,7 +583,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
           <button
             type="button"
             onClick={() => setShowOpts((s) => !s)}
-            className={`flex h-10 items-center gap-1 rounded-full px-3 text-sm ${showOpts ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
+            className={`flex h-10 items-center gap-1 rounded-lg px-3 text-sm ${showOpts ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
             title="אפשרויות חיפוש"
           >
             <SlidersHorizontal size={18} /> <ChevronDown size={14} className={`transition ${showOpts ? 'rotate-180' : ''}`} />
@@ -591,7 +591,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
           <button
             type="button"
             onClick={() => setShowGeminiSettings((open) => !open)}
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition ${showGeminiSettings || geminiEnabled ? 'border-primary/50 bg-primary/5 text-primary' : 'border-outline-variant text-on-variant hover:bg-surface-3'}`}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition ${showGeminiSettings || geminiEnabled ? 'border-primary/50 bg-primary/5 text-primary' : 'border-outline-variant text-on-variant hover:bg-surface-3'}`}
             title="הגדרות חיפוש חכם"
             aria-label="הגדרות חיפוש חכם"
             aria-expanded={showGeminiSettings}
@@ -601,7 +601,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
         </form>
 
         {showOpts && (
-          <div className="fade-in mt-2 flex max-w-4xl flex-wrap items-end gap-3 rounded-2xl border border-outline-variant bg-surface-1 px-4 py-3">
+          <div className="fade-in mt-2 flex max-w-4xl flex-wrap items-end gap-3 rounded-lg border border-outline-variant bg-surface-1 px-4 py-3">
             <label className="text-xs text-on-variant">
               סוג חיפוש
               <Select
@@ -689,7 +689,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
         )}
 
         {showGeminiSettings && (
-          <section className="fade-in mt-2 max-w-3xl rounded-2xl border border-outline-variant bg-surface-1 px-4 py-3.5" dir="rtl" aria-label="הגדרות חיפוש חכם">
+          <section className="fade-in mt-2 max-w-3xl rounded-lg border border-outline-variant bg-surface-1 px-4 py-3.5" dir="rtl" aria-label="הגדרות חיפוש חכם">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
                 <input
@@ -725,7 +725,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
                 autoComplete="off"
                 spellCheck={false}
                 placeholder={geminiKeySaved ? 'מפתח שמור — הדבק כאן רק אם רוצים להחליף אותו' : 'הדבק כאן את המפתח האישי'}
-                className="h-10 w-full rounded-xl border border-outline-variant bg-surface px-3 text-sm outline-none focus:border-primary"
+                className="h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm outline-none focus:border-primary"
                 dir="ltr"
               />
               <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -733,7 +733,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
                   type="button"
                   onClick={saveGeminiKey}
                   disabled={!geminiKeyDraft.trim()}
-                  className="rounded-full bg-primary px-3.5 py-2 text-xs font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="rounded-lg bg-primary px-3.5 py-2 text-xs font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   שמירת המפתח בדפדפן
                 </button>
@@ -741,7 +741,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
                   <button
                     type="button"
                     onClick={removeGeminiKey}
-                    className="rounded-full border border-outline-variant px-3.5 py-2 text-xs text-on-variant transition hover:bg-surface-3"
+                    className="rounded-lg border border-outline-variant px-3.5 py-2 text-xs text-on-variant transition hover:bg-surface-3"
                   >
                     מחיקת המפתח
                   </button>
@@ -757,7 +757,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
               </div>
             </div>
 
-            <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-xs leading-5 text-on-variant">
+            <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-xs leading-5 text-on-variant">
               חשוב: אין להכניס מפתח שמחויב בתשלום או מפתח משותף — השתמשו במפתח אישי עם מכסה חינמית בלבד, ובדקו את התנאים והמכסה בחשבון Google. המפתח נשמר באחסון המקומי של הדפדפן ונשלח ישירות ל-Google; אין אחריות לדליפה, לשימוש לא מורשה, לחריגה מהמכסה או לחיובים.
             </p>
           </section>
@@ -768,7 +768,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
         {/* results – right side (first in RTL) */}
         <section className="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pb-8 md:px-6" style={{ order: 1 }}>
           {loading && <Spinner label={geminiEnabled ? (geminiStatus || 'מחפש...') : 'מחפש...'} />}
-          {error && !loading && <div className="m-4 rounded-xl bg-surface-2 p-4 text-sm text-error">{error}</div>}
+          {error && !loading && <div className="m-4 rounded-lg bg-surface-2 p-4 text-sm text-error">{error}</div>}
 
           {!loading && !results && !error && !q.trim() && recentSearches.length > 0 && (
             <div className="mx-auto max-w-3xl py-4">
@@ -781,7 +781,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
                 </button>
               </div>
               {recentSearches.map((item) => (
-                <div key={`${item.query}-${item.searchedAt}`} className="mb-1 flex items-center rounded-xl hover:bg-surface-3">
+                <div key={`${item.query}-${item.searchedAt}`} className="mb-1 flex items-center rounded-lg hover:bg-surface-3">
                   <button
                     onClick={() => {
                       setQ(item.query);
@@ -792,7 +792,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
                     <Search size={16} className="shrink-0 text-on-variant" />
                     <span className="truncate">{item.query}</span>
                   </button>
-                  <button onClick={() => removeRecentSearch(item.query)} className="rounded-full p-2 text-on-variant hover:bg-surface-2" title="מחק חיפוש">
+                  <button onClick={() => removeRecentSearch(item.query)} className="rounded-lg p-2 text-on-variant hover:bg-surface-2" title="מחק חיפוש">
                     <X size={16} />
                   </button>
                 </div>
@@ -837,7 +837,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
                         setOpts(nextOpts);
                         if (lastQ.trim()) void submitSearch(lastQ, nextOpts);
                       }}
-                      className={`rounded-full border px-3 py-1 text-xs transition ${
+                      className={`rounded-lg border px-3 py-1 text-xs transition ${
                         opts.sortBy === v ? 'border-transparent bg-sec-container text-on-sec-container' : 'border-outline-variant text-on-variant hover:bg-surface-3'
                       }`}
                     >
@@ -856,7 +856,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
                     <button
                       key={v}
                       onClick={() => setOpts((o) => ({ ...o, grouping: v }))}
-                      className={`rounded-full border px-3 py-1 text-xs transition ${
+                      className={`rounded-lg border px-3 py-1 text-xs transition ${
                         opts.grouping === v ? 'border-transparent bg-sec-container text-on-sec-container' : 'border-outline-variant text-on-variant hover:bg-surface-3'
                       }`}
                     >
@@ -900,7 +900,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
                             const rect = event.currentTarget.getBoundingClientRect();
                             openResultContextMenu(r, rect.left + Math.min(rect.width / 2, 180), rect.bottom, event.currentTarget);
                           }}
-                          className={`fade-in block w-full rounded-2xl border px-4 py-3 pe-10 text-start transition ${sel ? 'border-primary/50 bg-primary/5' : 'border-outline-variant bg-surface-1 hover:bg-surface-3'}`}
+                          className={`fade-in block w-full rounded-lg border px-4 py-3 pe-10 text-start transition ${sel ? 'border-primary/50 bg-primary/5' : 'border-outline-variant bg-surface-1 hover:bg-surface-3'}`}
                         >
                         <div className="flex items-baseline gap-2">
                           <span className="font-bold text-primary">{r.bookTitle}</span>
@@ -910,7 +910,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
                             (() => {
                               const era = library?.byId.get(String(r.bookId))?.heEra;
                               return era ? (
-                                <span className="shrink-0 rounded-full bg-sec-container px-2 py-0.5 text-[11px] text-on-sec-container">
+                                <span className="shrink-0 rounded-lg bg-sec-container px-2 py-0.5 text-[11px] text-on-sec-container">
                                   {era}
                                 </span>
                               ) : null;
@@ -979,7 +979,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
                     {selectedResult.categoryPath && ` · ${selectedResult.categoryPath}`}
                   </div>
                 </div>
-                <button onClick={() => setPreviewKey(null)} className="rounded-full p-1 text-on-variant hover:bg-surface-3" aria-label="סגור תצוגה מקדימה">
+                <button onClick={() => setPreviewKey(null)} className="rounded-lg p-1 text-on-variant hover:bg-surface-3" aria-label="סגור תצוגה מקדימה">
                   <X size={18} />
                 </button>
               </div>
@@ -1020,7 +1020,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
           role="menu"
           aria-label={lang === 'en' ? 'Search result actions' : 'פעולות תוצאת חיפוש'}
           dir="rtl"
-          className="fixed z-[140] flex w-[min(260px,calc(100vw-16px))] max-h-[calc(100vh-16px)] flex-col overflow-y-auto rounded-xl border border-outline-variant bg-surface-2 p-1.5 text-sm text-on-surface shadow-2xl motion-reduce:transition-none"
+          className="fixed z-[140] flex w-[min(260px,calc(100vw-16px))] max-h-[calc(100vh-16px)] flex-col overflow-y-auto rounded-lg border border-outline-variant bg-surface-2 p-1.5 text-sm text-on-surface shadow-2xl motion-reduce:transition-none"
           style={{
             left: contextMenuPosition?.left ?? contextMenu.x,
             top: contextMenuPosition?.top ?? contextMenu.y,

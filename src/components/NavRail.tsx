@@ -72,7 +72,7 @@ export default function NavRail() {
     <>
       {/* מובייל: סרגל תחתון אופקי (NavigationBar) */}
       <nav
-        className="flex shrink-0 flex-row items-center justify-around overflow-x-auto border-t border-outline-variant bg-surface-2 px-1 py-1 md:hidden"
+        className="flex shrink-0 flex-row items-center justify-around overflow-x-auto border-t border-outline-variant bg-topbar px-1 py-1 md:hidden"
         aria-label="ניווט ראשי"
       >
         {[...top, ...bottom].map((it) => (
@@ -99,7 +99,7 @@ export default function NavRail() {
 
       {/* דסקטופ: עמודת סרגל צדדית (NavRailColumn: items, Spacer, settings) */}
       <nav
-        className="hidden shrink-0 flex-col items-center overflow-y-auto bg-surface-2 py-1 md:flex"
+        className="hidden shrink-0 flex-col items-center overflow-y-auto bg-topbar py-1 md:flex"
         style={{ width: RAIL_WIDTH, borderInlineEnd: '1px solid color-mix(in srgb, var(--c-outline-variant) 70%, transparent)' }}
         aria-label="ניווט ראשי"
       >

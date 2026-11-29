@@ -710,7 +710,7 @@ export const FindRefView: React.FC<FindRefViewProps> = ({ catalog, settings, onO
           {selectedBook ? (
             <>
               {/* Selected Book Header Card */}
-              <div className={`border rounded-2xl p-5 shadow-xs flex items-center justify-between ${
+              <div className={`border rounded-lg p-5 shadow-xs flex items-center justify-between ${
                 isDark ? 'bg-[#211711] border-stone-800' : 'bg-white border-stone-200'
               }`}>
                 <div>
@@ -729,7 +729,7 @@ export const FindRefView: React.FC<FindRefViewProps> = ({ catalog, settings, onO
 
                 <button
                   onClick={() => handleOpenAtLine()}
-                  className="px-4 py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-semibold shadow-xs flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-2 cursor-pointer"
                 >
                   <span>פתח ספר זה</span>
                   <ArrowRight className="w-3.5 h-3.5 rotate-180" />
@@ -743,7 +743,7 @@ export const FindRefView: React.FC<FindRefViewProps> = ({ catalog, settings, onO
                   value={tocFilterQuery}
                   onChange={e => setTocFilterQuery(e.target.value)}
                   placeholder={`סנן ראשי פרקים ב-${selectedBook.title} (למשל: פרק ג, הלכות שבת, סימן קנט)...`}
-                  className={`w-full rounded-xl pr-9 pl-3 py-2.5 text-xs font-serif focus:outline-none focus:ring-2 focus:ring-amber-700/50 ${
+                  className={`w-full rounded-lg pr-9 pl-3 py-2.5 text-xs font-serif focus:outline-none focus:ring-2 focus:ring-amber-700/50 ${
                     isDark
                       ? 'bg-stone-900 border border-stone-700 text-stone-100 placeholder-stone-500'
                       : 'bg-stone-50 border border-stone-300 text-stone-900 placeholder-stone-400'
@@ -762,7 +762,7 @@ export const FindRefView: React.FC<FindRefViewProps> = ({ catalog, settings, onO
                 </div>
               ) : filteredTocList.length > 0 ? (
                 /* Filtered Search Results from TOC */
-                <div className={`border rounded-2xl p-5 shadow-xs flex flex-col gap-2 ${
+                <div className={`border rounded-lg p-5 shadow-xs flex flex-col gap-2 ${
                   isDark ? 'bg-[#211711] border-stone-800' : 'bg-white border-stone-200'
                 }`}>
                   <h4 className="text-xs font-bold text-amber-800 dark:text-amber-300 mb-2">
@@ -775,7 +775,7 @@ export const FindRefView: React.FC<FindRefViewProps> = ({ catalog, settings, onO
                         <button
                           key={i}
                           onClick={() => handleOpenAtLine(idx, node.title)}
-                          className={`text-right p-3 rounded-xl border text-xs font-serif font-bold transition-all cursor-pointer flex items-center justify-between ${
+                          className={`text-right p-3 rounded-lg border text-xs font-serif font-bold transition-all cursor-pointer flex items-center justify-between ${
                             isDark
                               ? 'bg-stone-900 border-stone-700 hover:border-amber-600 text-stone-200'
                               : 'bg-stone-50 border-stone-200 hover:border-amber-400 text-stone-800'
@@ -801,7 +801,7 @@ export const FindRefView: React.FC<FindRefViewProps> = ({ catalog, settings, onO
                 /* Display REAL TOC Headings & Sections */
                 <div className="flex flex-col gap-6">
                   {/* Level 1: Primary Chapter / Section Headings */}
-                  <div className={`border rounded-2xl p-5 shadow-xs ${
+                  <div className={`border rounded-lg p-5 shadow-xs ${
                     isDark ? 'bg-[#211711] border-stone-800' : 'bg-white border-stone-200'
                   }`}>
                     <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 border-b pb-2 ${isDark ? 'border-stone-800' : 'border-stone-100'}`}>
@@ -864,7 +864,7 @@ export const FindRefView: React.FC<FindRefViewProps> = ({ catalog, settings, onO
                           <button
                             key={idx}
                             onClick={() => handleSelectChapterNode(node)}
-                            className={`p-3 rounded-xl text-xs font-serif font-bold text-right transition-all border cursor-pointer flex flex-col justify-between gap-1.5 ${
+                            className={`p-3 rounded-lg text-xs font-serif font-bold text-right transition-all border cursor-pointer flex flex-col justify-between gap-1.5 ${
                               isSelected
                                 ? 'bg-amber-800 border-amber-800 text-white shadow-xs scale-[1.02]'
                                 : isDark
@@ -895,7 +895,7 @@ export const FindRefView: React.FC<FindRefViewProps> = ({ catalog, settings, onO
 
                   {/* Level 2: Sub-sections / Verses / Halachot / Seifim */}
                   {selectedChapterNode && selectedChapterNode.children && selectedChapterNode.children.length > 0 && (
-                    <div className={`border rounded-2xl p-5 shadow-xs ${
+                    <div className={`border rounded-lg p-5 shadow-xs ${
                       isDark ? 'bg-[#211711] border-stone-800' : 'bg-white border-stone-200'
                     }`}>
                       <div className={`flex items-center justify-between mb-3 border-b pb-2 ${isDark ? 'border-stone-800' : 'border-stone-100'}`}>
@@ -923,7 +923,7 @@ export const FindRefView: React.FC<FindRefViewProps> = ({ catalog, settings, onO
                                 setSelectedSectionNode(subNode);
                                 handleOpenAtLine(subIdx, subNode.title);
                               }}
-                              className={`p-2.5 rounded-xl text-xs font-serif font-bold text-center transition-all border flex flex-col items-center justify-center gap-0.5 ${
+                              className={`p-2.5 rounded-lg text-xs font-serif font-bold text-center transition-all border flex flex-col items-center justify-center gap-0.5 ${
                                 !exists
                                   ? 'opacity-40 cursor-not-allowed border-dashed bg-stone-100 dark:bg-stone-900/50 text-stone-400 select-none'
                                   : isSelected
@@ -949,7 +949,7 @@ export const FindRefView: React.FC<FindRefViewProps> = ({ catalog, settings, onO
                   <div className="mt-2 flex items-center justify-end">
                     <button
                       onClick={() => handleOpenAtLine()}
-                      className="px-6 py-3 bg-amber-800 hover:bg-amber-900 text-white rounded-2xl text-sm font-bold shadow-md flex items-center gap-2.5 transition-transform active:scale-95 cursor-pointer"
+                      className="px-6 py-3 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-sm font-bold shadow-md flex items-center gap-2.5 transition-transform active:scale-95 cursor-pointer"
                     >
                       <BookOpen className="w-4 h-4" />
                       <span>
@@ -965,7 +965,7 @@ export const FindRefView: React.FC<FindRefViewProps> = ({ catalog, settings, onO
                 </div>
               ) : (
                 /* Fallback for books without pre-generated TOC tree */
-                <div className={`border rounded-2xl p-6 shadow-xs flex flex-col items-center text-center gap-4 ${
+                <div className={`border rounded-lg p-6 shadow-xs flex flex-col items-center text-center gap-4 ${
                   isDark ? 'bg-[#211711] border-stone-800' : 'bg-white border-stone-200'
                 }`}>
                   <BookOpen className="w-10 h-10 text-amber-600" />
@@ -979,7 +979,7 @@ export const FindRefView: React.FC<FindRefViewProps> = ({ catalog, settings, onO
                   </div>
                   <button
                     onClick={() => handleOpenAtLine(1, 'תחילת הספר')}
-                    className="px-6 py-2.5 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs"
+                    className="px-6 py-2.5 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-xs font-bold cursor-pointer shadow-xs"
                   >
                     פתח את הספר מתחילתו
                   </button>

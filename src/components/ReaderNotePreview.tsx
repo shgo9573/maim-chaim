@@ -53,7 +53,7 @@ export default function ReaderNotePreview({
         role="dialog"
         aria-modal="false"
         aria-label="הערות אישיות"
-        className="fixed flex flex-col overflow-hidden rounded-xl border border-outline-variant bg-surface shadow-2xl"
+        className="fixed flex flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface shadow-2xl"
         style={{ left, top, width: panelWidth, maxHeight: panelMaxHeight }}
         onPointerDown={(event) => event.stopPropagation()}
       >
@@ -66,7 +66,7 @@ export default function ReaderNotePreview({
             ref={closeButtonRef}
             type="button"
             onClick={onClose}
-            className="rounded-full p-1.5 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label="סגור הערות"
           >
             <X size={16} />

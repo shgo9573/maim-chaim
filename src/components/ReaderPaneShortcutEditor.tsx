@@ -92,7 +92,7 @@ export default function ReaderPaneShortcutEditor({
         role="dialog"
         aria-modal="true"
         aria-labelledby="reader-pane-shortcut-title"
-        className="w-full max-w-md rounded-2xl border border-outline-variant bg-surface p-5 shadow-2xl"
+        className="w-full max-w-md rounded-lg border border-outline-variant bg-surface p-5 shadow-2xl"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <h2 id="reader-pane-shortcut-title" className="text-base font-bold text-on-surface">
@@ -100,7 +100,7 @@ export default function ReaderPaneShortcutEditor({
         </h2>
         <p className="mt-1 text-sm text-on-variant">{actionLabel}</p>
 
-        <div className="mt-4 rounded-xl border border-outline-variant bg-surface-1 p-4 text-center">
+        <div className="mt-4 rounded-lg border border-outline-variant bg-surface-1 p-4 text-center">
           <p className="text-xs text-on-variant">
             {recording ? 'ממתין לצירוף מקשים…' : candidate ? 'הקיצור שנקלט' : 'הקיצור הנוכחי'}
           </p>
@@ -125,21 +125,21 @@ export default function ReaderPaneShortcutEditor({
               setError('');
               setRecording(true);
             }}
-            className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-on-primary"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary"
           >
             התחל הקלטה
           </button>
           <button
             type="button"
             onClick={() => onSave(defaultValue)}
-            className="rounded-full border border-outline px-4 py-2 text-sm text-on-surface hover:bg-surface-2"
+            className="rounded-lg border border-outline px-4 py-2 text-sm text-on-surface hover:bg-surface-2"
           >
             ברירת מחדל
           </button>
           <button
             type="button"
             onClick={() => onSave('')}
-            className="rounded-full border border-outline px-4 py-2 text-sm text-on-surface hover:bg-surface-2"
+            className="rounded-lg border border-outline px-4 py-2 text-sm text-on-surface hover:bg-surface-2"
           >
             ללא קיצור
           </button>
@@ -149,7 +149,7 @@ export default function ReaderPaneShortcutEditor({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full px-4 py-2 text-sm text-on-variant hover:bg-surface-2"
+            className="rounded-lg px-4 py-2 text-sm text-on-variant hover:bg-surface-2"
           >
             ביטול
           </button>
@@ -157,7 +157,7 @@ export default function ReaderPaneShortcutEditor({
             type="button"
             disabled={!candidate || candidateConflicts}
             onClick={() => candidate && !candidateConflicts && onSave(candidate)}
-            className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-40"
           >
             שמור קיצור
           </button>

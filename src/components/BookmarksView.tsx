@@ -22,11 +22,11 @@ export const BookmarksView: React.FC<BookmarksViewProps> = ({
       isDark ? 'bg-[#18110D] text-stone-100' : 'bg-[#FAF8F5] text-stone-900'
     }`}>
       <div className="max-w-4xl w-full mx-auto flex flex-col gap-6">
-        <div className={`p-6 rounded-3xl border shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
+        <div className={`p-6 rounded-lg border shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
           isDark ? 'bg-[#211711] border-stone-800' : 'bg-white border-stone-200'
         }`}>
           <div className="flex items-center gap-3">
-            <div className="p-3 bg-amber-800 text-amber-100 rounded-2xl shadow-inner">
+            <div className="p-3 bg-amber-800 text-amber-100 rounded-lg shadow-inner">
               <Bookmark className="w-6 h-6 text-amber-200" />
             </div>
             <div>
@@ -40,7 +40,7 @@ export const BookmarksView: React.FC<BookmarksViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className={`text-xs px-3 py-1 rounded-full font-bold ${
+            <span className={`text-xs px-3 py-1 rounded-lg font-bold ${
               isDark ? 'bg-amber-950 text-amber-300 border border-amber-800' : 'bg-amber-100 text-amber-900'
             }`}>
               {bookmarks.length} סימניות
@@ -49,7 +49,7 @@ export const BookmarksView: React.FC<BookmarksViewProps> = ({
         </div>
 
         {bookmarks.length === 0 ? (
-          <div className={`p-12 rounded-3xl border text-center flex flex-col items-center justify-center ${
+          <div className={`p-12 rounded-lg border text-center flex flex-col items-center justify-center ${
             isDark ? 'bg-[#211711] border-stone-800 text-stone-400' : 'bg-white border-stone-200 text-stone-500'
           }`}>
             <Bookmark className={`w-12 h-12 mb-3 stroke-[1.5] ${isDark ? 'text-amber-600' : 'text-amber-300'}`} />
@@ -66,7 +66,7 @@ export const BookmarksView: React.FC<BookmarksViewProps> = ({
               <div
                 key={bm.id}
                 onClick={() => onOpenBookAtLine(bm.bookId, bm.bookTitle, bm.lineIndex)}
-                className={`group p-5 rounded-2xl border shadow-xs hover:shadow-md transition-all cursor-pointer flex items-start justify-between gap-4 ${
+                className={`group p-5 rounded-lg border shadow-xs hover:shadow-md transition-all cursor-pointer flex items-start justify-between gap-4 ${
                   isDark
                     ? 'bg-[#211711] border-stone-800 hover:border-amber-700/60'
                     : 'bg-white border-stone-200 hover:border-amber-400'
@@ -84,7 +84,7 @@ export const BookmarksView: React.FC<BookmarksViewProps> = ({
                       • שורה #{bm.lineIndex}
                     </span>
                   </div>
-                  <p className={`text-sm font-serif leading-relaxed p-3 rounded-xl border ${
+                  <p className={`text-sm font-serif leading-relaxed p-3 rounded-lg border ${
                     isDark
                       ? 'bg-stone-900/80 border-stone-800 text-stone-200'
                       : 'bg-stone-50 border-stone-200/80 text-stone-800'
@@ -98,7 +98,7 @@ export const BookmarksView: React.FC<BookmarksViewProps> = ({
                     e.stopPropagation();
                     onRemoveBookmark(bm.id);
                   }}
-                  className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                  className={`p-2 rounded-lg transition-colors cursor-pointer ${
                     isDark ? 'text-stone-400 hover:text-red-400 hover:bg-red-950/40' : 'text-stone-400 hover:text-red-700 hover:bg-red-50'
                   }`}
                   title="מחק סימנייה"

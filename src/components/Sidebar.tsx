@@ -73,7 +73,7 @@ const NavButton: React.FC<NavButtonProps> = ({
       aria-label={tooltip}
       className={`
         nav-shimmer
-        relative w-full py-2.5 px-1 rounded-xl overflow-hidden
+        relative w-full py-2.5 px-1 rounded-lg overflow-hidden
         flex flex-col items-center justify-center gap-1
         group select-none
         transition-all duration-300 ease-out

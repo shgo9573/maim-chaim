@@ -79,7 +79,7 @@ function Shell() {
       )}
       {dialog === 'workspace' && <WorkspaceManager onClose={() => setDialog(null)} />}
       {toastMsg && (
-        <div className="fade-in fixed bottom-20 right-1/2 z-[60] translate-x-1/2 rounded-xl bg-on-surface px-5 py-3 text-sm text-surface shadow-lg md:bottom-6">
+        <div className="fade-in fixed bottom-20 right-1/2 z-[60] translate-x-1/2 rounded-lg bg-on-surface px-5 py-3 text-sm text-surface shadow-lg md:bottom-6">
           {toastMsg}
         </div>
       )}
@@ -96,7 +96,7 @@ function Shell() {
       <button
         type="button"
         onClick={() => setShowFeedback(true)}
-        className="fixed bottom-3 left-3 z-[65] inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-white shadow-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+        className="fixed bottom-3 left-3 z-[65] inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white shadow-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
         aria-label="שליחת משוב"
         dir="rtl"
       >
@@ -104,10 +104,10 @@ function Shell() {
       </button>
       {showFeedback && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-3" role="dialog" aria-modal="true" aria-label="שליחת משוב" dir="rtl">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-surface p-4 shadow-2xl md:p-6">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-surface p-4 shadow-2xl md:p-6">
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">שליחת משוב</h2>
-              <button type="button" onClick={() => setShowFeedback(false)} className="rounded-full px-3 py-2 text-sm hover:bg-surface-2" aria-label="סגירה">סגירה ✕</button>
+              <button type="button" onClick={() => setShowFeedback(false)} className="rounded-lg px-3 py-2 text-sm hover:bg-surface-2" aria-label="סגירה">סגירה ✕</button>
             </div>
             <Feedback />
           </div>

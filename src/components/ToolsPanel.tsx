@@ -229,7 +229,7 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
           {/* Daily Study Schedule */}
           {activeTool === 'daily' && (
             <div className="max-w-4xl space-y-4">
-              <div className={`${isDark ? 'bg-[#1C140F] border-stone-800 text-stone-100' : 'bg-white border-stone-200 text-stone-900'} border rounded-2xl p-5 shadow-xs`}>
+              <div className={`${isDark ? 'bg-[#1C140F] border-stone-800 text-stone-100' : 'bg-white border-stone-200 text-stone-900'} border rounded-lg p-5 shadow-xs`}>
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                   <div>
                     <h3 className="text-base font-bold font-serif flex items-center gap-2">
@@ -243,7 +243,7 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
 
                   <button
                     onClick={() => setIsCustomStudyModalOpen(true)}
-                    className="px-3.5 py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95"
+                    className="px-3.5 py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95"
                   >
                     <Plus className="w-4 h-4" />
                     <span>הוסף לימוד יומי מותאם אישית</span>
@@ -254,7 +254,7 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
                   {dailyItems.map((item) => (
                     <div
                       key={item.id}
-                      className={`border rounded-2xl p-4 transition-all flex flex-col justify-between gap-3 group ${
+                      className={`border rounded-lg p-4 transition-all flex flex-col justify-between gap-3 group ${
                         isDark
                           ? 'border-stone-800 bg-stone-900/60 hover:bg-stone-900 hover:border-amber-700/60'
                           : 'border-stone-200 bg-stone-50/70 hover:bg-amber-50/50 hover:border-amber-300 shadow-2xs'
@@ -331,7 +331,7 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
                             onOpenBookTitle(item.bookTitle);
                           }
                         }}
-                        className={`w-full py-2 border rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs ${
+                        className={`w-full py-2 border rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs ${
                           isDark
                             ? 'bg-stone-800 hover:bg-amber-800 text-stone-200 hover:text-white border-stone-700 hover:border-amber-800'
                             : 'bg-white hover:bg-amber-800 text-stone-800 hover:text-white border-stone-200 hover:border-amber-800'
@@ -350,7 +350,7 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
           {/* Reading History */}
           {activeTool === 'history' && (
             <div className="max-w-3xl space-y-4">
-              <div className={`${isDark ? 'bg-[#1C140F] border-stone-800' : 'bg-white border-stone-200'} border rounded-xl p-5 shadow-xs`}>
+              <div className={`${isDark ? 'bg-[#1C140F] border-stone-800' : 'bg-white border-stone-200'} border rounded-lg p-5 shadow-xs`}>
                 <div className="flex items-center justify-between mb-1">
                   <h3 className={`text-base font-bold font-serif ${isDark ? 'text-stone-100' : 'text-stone-900'} flex items-center gap-2`}>
                     <History className="w-4 h-4 text-amber-500" />
@@ -382,7 +382,7 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
                       <div
                         key={hist.id}
                         onClick={() => onOpenBookAtLine(hist.bookId, hist.bookTitle, hist.lastPosition || 1)}
-                        className={`border ${isDark ? 'border-stone-800 bg-[#251B14] hover:bg-[#2F2117] hover:border-amber-700' : 'border-stone-200 bg-stone-50/50 hover:bg-amber-50/50 hover:border-amber-300'} rounded-xl p-3.5 flex items-center justify-between gap-4 transition-colors cursor-pointer group`}
+                        className={`border ${isDark ? 'border-stone-800 bg-[#251B14] hover:bg-[#2F2117] hover:border-amber-700' : 'border-stone-200 bg-stone-50/50 hover:bg-amber-50/50 hover:border-amber-300'} rounded-lg p-3.5 flex items-center justify-between gap-4 transition-colors cursor-pointer group`}
                       >
                         <div className="flex items-center gap-3">
                           <div className="p-2 rounded-lg bg-amber-800 text-amber-100 group-hover:bg-amber-700 transition-colors">
@@ -413,7 +413,7 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
           {/* Bookmarks */}
           {activeTool === 'bookmarks' && (
             <div className="max-w-3xl space-y-4">
-              <div className={`${isDark ? 'bg-[#1C140F] border-stone-800' : 'bg-white border-stone-200'} border rounded-xl p-5 shadow-xs`}>
+              <div className={`${isDark ? 'bg-[#1C140F] border-stone-800' : 'bg-white border-stone-200'} border rounded-lg p-5 shadow-xs`}>
                 <h3 className={`text-base font-bold font-serif ${isDark ? 'text-stone-100' : 'text-stone-900'} mb-1 flex items-center gap-2`}>
                   <Bookmark className="w-4 h-4 text-amber-500" />
                   <span>סימניות שמורות ({bookmarks.length})</span>
@@ -432,7 +432,7 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
                     {bookmarks.map(bm => (
                       <div
                         key={bm.id}
-                        className={`border ${isDark ? 'border-stone-800 bg-[#251B14] hover:bg-[#2F2117] hover:border-amber-700' : 'border-stone-200 bg-stone-50/50 hover:bg-white'} rounded-xl p-3.5 flex items-center justify-between gap-4 transition-colors`}
+                        className={`border ${isDark ? 'border-stone-800 bg-[#251B14] hover:bg-[#2F2117] hover:border-amber-700' : 'border-stone-200 bg-stone-50/50 hover:bg-white'} rounded-lg p-3.5 flex items-center justify-between gap-4 transition-colors`}
                       >
                         <div
                           className="flex-1 cursor-pointer truncate"
@@ -477,7 +477,7 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
           {/* Gematria Calculator */}
           {activeTool === 'gematria' && (
             <div className="max-w-2xl space-y-5">
-              <div className={`${isDark ? 'bg-[#1C140F] border-stone-800' : 'bg-white border-stone-200'} border rounded-xl p-6 shadow-xs space-y-4`}>
+              <div className={`${isDark ? 'bg-[#1C140F] border-stone-800' : 'bg-white border-stone-200'} border rounded-lg p-6 shadow-xs space-y-4`}>
                 <h3 className={`text-base font-bold font-serif ${isDark ? 'text-stone-100' : 'text-stone-900'} flex items-center gap-2`}>
                   <Calculator className="w-4 h-4 text-amber-500" />
                   <span>מחשבון גימטריה</span>
@@ -492,7 +492,7 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
                     value={gematriaInput}
                     onChange={e => setGematriaInput(e.target.value)}
                     placeholder="הקלד כאן (למשל: תורה, שבת קודש, ישראל)..."
-                    className={`w-full ${isDark ? 'bg-[#251B14] border-stone-700 text-stone-100 placeholder-stone-500' : 'bg-stone-50 border-stone-300 text-stone-900'} border rounded-xl p-3 text-base font-serif focus:outline-none focus:ring-2 focus:ring-amber-700/50`}
+                    className={`w-full ${isDark ? 'bg-[#251B14] border-stone-700 text-stone-100 placeholder-stone-500' : 'bg-stone-50 border-stone-300 text-stone-900'} border rounded-lg p-3 text-base font-serif focus:outline-none focus:ring-2 focus:ring-amber-700/50`}
                     autoFocus
                   />
                   {gematriaInput && (
@@ -503,7 +503,7 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
                 </div>
 
                 {/* Result Display */}
-                <div className={`${isDark ? 'bg-amber-950/60 border-amber-900/60' : 'bg-amber-50/70 border-amber-200/80'} border rounded-xl p-5 flex items-center justify-between`}>
+                <div className={`${isDark ? 'bg-amber-950/60 border-amber-900/60' : 'bg-amber-50/70 border-amber-200/80'} border rounded-lg p-5 flex items-center justify-between`}>
                   <div>
                     <span className={`text-xs font-semibold ${isDark ? 'text-amber-300' : 'text-amber-900'}`}>ערך הגימטריה:</span>
                     <div className={`text-3xl font-serif font-black ${isDark ? 'text-amber-200' : 'text-amber-950'} mt-0.5`}>
@@ -541,13 +541,13 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
           {/* Hebrew Calendar & Times */}
           {activeTool === 'calendar' && (
             <div className="max-w-2xl space-y-4">
-              <div className={`${isDark ? 'bg-[#1C140F] border-stone-800' : 'bg-white border-stone-200'} border rounded-xl p-6 shadow-xs space-y-4`}>
+              <div className={`${isDark ? 'bg-[#1C140F] border-stone-800' : 'bg-white border-stone-200'} border rounded-lg p-6 shadow-xs space-y-4`}>
                 <h3 className={`text-base font-bold font-serif ${isDark ? 'text-stone-100' : 'text-stone-900'} flex items-center gap-2`}>
                   <Calendar className="w-4 h-4 text-amber-500" />
                   <span>לוח שנה עברי וזמני היום</span>
                 </h3>
 
-                <div className={`p-4 ${isDark ? 'bg-amber-950/60 border-amber-900/60' : 'bg-amber-50/60 border-amber-200'} border rounded-xl flex items-center justify-between`}>
+                <div className={`p-4 ${isDark ? 'bg-amber-950/60 border-amber-900/60' : 'bg-amber-50/60 border-amber-200'} border rounded-lg flex items-center justify-between`}>
                   <div>
                     <div className="text-xs text-amber-500">התאריך העברי:</div>
                     <div className={`text-xl font-bold font-serif ${isDark ? 'text-amber-200' : 'text-amber-950'} mt-0.5`}>
@@ -562,7 +562,7 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
                   </div>
                 </div>
 
-                <div className={`border ${isDark ? 'border-stone-800' : 'border-stone-200'} rounded-xl overflow-hidden text-xs`}>
+                <div className={`border ${isDark ? 'border-stone-800' : 'border-stone-200'} rounded-lg overflow-hidden text-xs`}>
                   <div className={`${isDark ? 'bg-stone-800/80 text-stone-200 border-stone-800' : 'bg-stone-100 text-stone-800 border-stone-200'} font-bold p-3 border-b`}>
                     זמני היום המשוערים (אופק {settings?.calendarLocation || 'ירושלים'})
                   </div>
@@ -599,7 +599,7 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
 
           {/* Personal Notes */}
           {activeTool === 'notes' && (
-            <div className={`max-w-2xl ${isDark ? 'bg-[#1C140F] border-stone-800' : 'bg-white border-stone-200'} border rounded-xl p-6 shadow-xs space-y-4`}>
+            <div className={`max-w-2xl ${isDark ? 'bg-[#1C140F] border-stone-800' : 'bg-white border-stone-200'} border rounded-lg p-6 shadow-xs space-y-4`}>
               <h3 className={`text-base font-bold font-serif ${isDark ? 'text-stone-100' : 'text-stone-900'} flex items-center gap-2`}>
                 <FileText className="w-4 h-4 text-amber-500" />
                 <span>הערות וחידושי תורה אישיים</span>
@@ -613,7 +613,7 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
                 onChange={e => setNoteContent(e.target.value)}
                 placeholder="כתוב כאן חידוש תורה, הערה על ספר, או סיכום לימוד..."
                 rows={9}
-                className={`w-full ${isDark ? 'bg-[#251B14] border-stone-700 text-stone-100 placeholder-stone-500' : 'bg-stone-50 border-stone-300 text-stone-900'} border rounded-xl p-3 text-sm leading-relaxed font-serif focus:outline-none focus:ring-2 focus:ring-amber-700/50`}
+                className={`w-full ${isDark ? 'bg-[#251B14] border-stone-700 text-stone-100 placeholder-stone-500' : 'bg-stone-50 border-stone-300 text-stone-900'} border rounded-lg p-3 text-sm leading-relaxed font-serif focus:outline-none focus:ring-2 focus:ring-amber-700/50`}
               />
 
               <div className="flex items-center justify-between">

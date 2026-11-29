@@ -49,7 +49,7 @@ test('quick actions retain the existing order and do not introduce unimplemented
 
 test('personal-note and personal-note-editor menus keep their separate presentation', () => {
   assert.ok(menu.includes("contextMenu.kind !== 'commentary'"));
-  assert.ok(menu.includes('rounded-xl border border-outline-variant bg-surface p-1.5 text-on-surface shadow-2xl'));
+  assert.ok(menu.includes('rounded-lg border border-outline-variant bg-surface p-1.5 text-on-surface shadow-2xl'));
   assert.ok(menu.includes("contextMenu.kind === 'personal-note' ? 'הערה אישית' : 'עריכת הערה'"));
 });
 

@@ -1,21 +1,36 @@
-// Build a Material-ish tonal palette from a single seed colour.
+// ערכת הצבעים של אוצריא — בנויה בדיוק כמו ColorScheme.fromSeed של Flutter
+// (Material 3 HCT, tonalSpot; monochrome לזרעים נייטרליים) עם הווריאנטים
+// לבן/פרגמנט והמשטחים של AppSurfaceColors (app_theme_data.dart + app_surface_colors.dart).
+import {
+  argbFromHex,
+  hexFromArgb,
+  Hct,
+  SchemeTonalSpot,
+  SchemeMonochrome,
+} from '@material/material-color-utilities';
+
+export function isValidHex(v: string): boolean {
+  return /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v.trim());
+}
+
+export type ThemeName = 'light' | 'sepia' | 'dark';
+
+function normSeed(seed: string): string {
+  const h = seed.replace('#', '').trim();
+  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.slice(0, 6);
+  return '#' + full.toUpperCase();
+}
 
 function hexToRgb(hex: string): [number, number, number] {
-  const h = hex.replace('#', '').trim();
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
-  const n = parseInt(full.slice(0, 6) || '7a5640', 16);
+  const n = parseInt(normSeed(hex).slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
-  r /= 255;
-  g /= 255;
-  b /= 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
   const l = (max + min) / 2;
-  let h = 0;
-  let s = 0;
+  let h = 0, s = 0;
   if (max !== min) {
     const d = max - min;
     s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
@@ -26,116 +41,176 @@ function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   return [h * 360, s * 100, l * 100];
 }
 
-function hsl(h: number, s: number, l: number): string {
-  return `hsl(${Math.round(((h % 360) + 360) % 360)} ${Math.max(0, Math.min(100, s)).toFixed(1)}% ${Math.max(0, Math.min(100, l)).toFixed(1)}%)`;
+/** ערבוב אלפא (Color.alphaBlend של Flutter) */
+function alphaBlend(fgHex: string, bgHex: string, alpha: number): string {
+  const [fr, fgc, fb] = hexToRgb(fgHex);
+  const [br, bgc, bb] = hexToRgb(bgHex);
+  const r = Math.round(fr * alpha + br * (1 - alpha));
+  const g = Math.round(fgc * alpha + bgc * (1 - alpha));
+  const b = Math.round(fb * alpha + bb * (1 - alpha));
+  return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase();
 }
 
-export function isValidHex(v: string): boolean {
-  return /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v.trim());
+function rgba(hex: string, alpha: number): string {
+  const [r, g, b] = hexToRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-export type ThemeName = 'light' | 'sepia' | 'dark';
+// ── וריאנטי משטחים (AppThemeVariant) — ערכי _lightSurfaces מהמקור ──
+const WHITE_SURFACES = ['#FFFFFF', '#FFFFFF', '#FEFEFE', '#FDFDFD', '#FCFCFC', '#F5F5F5'];
+const PARCHMENT_SURFACES = ['#F5EDDC', '#FAF5EA', '#F2E8D5', '#EEE3CD', '#E9DDC5', '#E3D6BC'];
+const WHITE_SELECTED_FILL = '#E0E0E0';
+const DARK_SCAFFOLD = '#242424';
 
 /**
- * CSS custom properties for the given seed colour + theme.
- * `brightness` shifts every surface/text lightness: -100 = much darker, +100 = much lighter.
+ * CSS custom properties לזרע ולמצב — מדויק לפי המקור.
+ * `brightness` מזיז בהירות (פיצ'ר מקומי; 0 = מדויק לחלוטין).
  */
 export function paletteFor(seed: string, theme: ThemeName, brightness = 0): Record<string, string> {
-  const [r, g, b] = hexToRgb(seed);
-  const [h, rawS] = rgbToHsl(r, g, b);
-  const s = Math.max(12, Math.min(90, rawS));
-  const neutral = Math.min(s * 0.22, 14);
-  // surfaces move the full amount, text moves the opposite way so contrast survives
-  const bg = (brightness / 100) * 12;
-  const fg = (brightness / 100) * -6;
-  const hslB = (hue: number, sat: number, light: number) => hsl(hue, sat, light + bg);
-  const hslT = (hue: number, sat: number, light: number) => hsl(hue, sat, light + fg);
+  const seedNorm = normSeed(seed);
+  const dark = theme === 'dark';
+  // זרע נייטרלי (רוויה < 0.1) מקבל monochrome, אחרת tonalSpot (createColorScheme)
+  const [, sat] = rgbToHsl(...hexToRgb(seedNorm));
+  const scheme = sat < 0.1
+    ? new SchemeMonochrome(Hct.fromInt(argbFromHex(seedNorm)), dark, 0)
+    : new SchemeTonalSpot(Hct.fromInt(argbFromHex(seedNorm)), dark, 0);
 
-  if (theme === 'dark') {
-    return {
-      '--c-surface': hslB(h, neutral * 0.7, 8),
-      '--c-surface-1': hslB(h, neutral * 0.7, 11),
-      '--c-surface-2': hslB(h, neutral * 0.7, 14),
-      '--c-surface-3': hslB(h, neutral * 0.7, 18),
-      '--c-on-surface': hsl(h, 8, 92 - fg),
-      '--c-on-variant': hsl(h, 8, 78 - fg),
-      '--c-primary': hsl(h, Math.max(s, 40), 78),
-      '--c-on-primary': hsl(h, Math.max(s, 40), 18),
-      '--c-primary-container': hslB(h, Math.max(s, 35), 30),
-      '--c-on-primary-container': hsl(h, 40, 92),
-      '--c-sec-container': hslB(h, Math.min(s, 25), 27),
-      '--c-on-sec-container': hsl(h, 25, 92),
-      '--c-outline': hsl(h, 10, 58),
-      '--c-outline-variant': hslB(h, 10, 30),
-      '--c-error': '#f2b8b5',
-      'color-scheme': 'dark',
-    };
+  const role = (k: string) => hexFromArgb(scheme[k as keyof typeof scheme] as number);
+  const surface = role('surface');
+  const onSurface = role('onSurface');
+
+  // וריאנטים — רק בבהיר (AppThemeVariant.ofSeed)
+  const isWhite = seedNorm === '#FFFFFF';
+  const isParchment = seedNorm === '#D7CCC8' || theme === 'sepia';
+  let surfaces = [
+    surface,
+    role('surfaceContainerLowest'),
+    role('surfaceContainerLow'),
+    role('surfaceContainer'),
+    role('surfaceContainerHigh'),
+    role('surfaceContainerHighest'),
+  ];
+  let secContainer = role('secondaryContainer');
+  if (!dark && isWhite) {
+    surfaces = [...WHITE_SURFACES];
+    secContainer = WHITE_SELECTED_FILL;
+  } else if (!dark && isParchment) {
+    surfaces = [...PARCHMENT_SURFACES];
   }
-  if (theme === 'sepia') {
-    return {
-      '--c-surface': hslB(h, Math.min(s, 45), 93),
-      '--c-surface-1': hslB(h, Math.min(s, 42), 89),
-      '--c-surface-2': hslB(h, Math.min(s, 40), 85),
-      '--c-surface-3': hslB(h, Math.min(s, 38), 81),
-      '--c-on-surface': hslT(h, 32, 16),
-      '--c-on-variant': hslT(h, 24, 30),
-      '--c-primary': hslT(h, Math.max(s, 45), 32),
-      '--c-on-primary': '#ffffff',
-      '--c-primary-container': hslB(h, Math.min(s, 55), 80),
-      '--c-on-primary-container': hslT(h, 60, 14),
-      '--c-sec-container': hslB(h, Math.min(s, 40), 82),
-      '--c-on-sec-container': hslT(h, 40, 16),
-      '--c-outline': hslT(h, 18, 48),
-      '--c-outline-variant': hslB(h, 22, 68),
-      '--c-error': '#ba1a1a',
-      'color-scheme': 'light',
-    };
-  }
-  return {
-    '--c-surface': hslB(h, Math.min(s, 50), 98),
-    '--c-surface-1': hslB(h, Math.min(s, 45), 95),
-    '--c-surface-2': hslB(h, Math.min(s, 42), 92),
-    '--c-surface-3': hslB(h, Math.min(s, 40), 88),
-    '--c-on-surface': hslT(h, 28, 12),
-    '--c-on-variant': hslT(h, 16, 32),
-    '--c-primary': hslT(h, Math.max(s, 38), 36),
-    '--c-on-primary': '#ffffff',
-    '--c-primary-container': hslB(h, Math.min(Math.max(s, 40), 70), 86),
-    '--c-on-primary-container': hslT(h, 55, 13),
-    '--c-sec-container': hslB(h, Math.min(s, 35), 88),
-    '--c-on-sec-container': hslT(h, 35, 14),
-    '--c-outline': hslT(h, 12, 48),
-    '--c-outline-variant': hslB(h, 16, 78),
-    '--c-error': '#ba1a1a',
-    'color-scheme': 'light',
+  const [srf, scrLowest, scrLow, scr, scrHigh, scrHighest] = surfaces;
+
+  // משטחים (AppSurfaceColors.fromScheme)
+  const panelBg = dark ? scrLow : alphaBlend(scrHighest, srf, 0.475);
+  const readerBg = dark ? DARK_SCAFFOLD : srf;
+  const card = dark ? scr : srf;
+  const regionBorder = isWhite && !dark ? alphaBlend(onSurface, srf, 0.42) : null;
+
+  const p: Record<string, string> = {
+    '--c-surface': srf,
+    '--c-surface-1': scrLow,
+    '--c-surface-2': scr,
+    '--c-surface-3': scrHigh,
+    '--c-surface-4': scrHighest,
+    '--c-panel': panelBg,
+    '--c-reader-bg': readerBg,
+    '--c-topbar': scrHigh,
+    '--c-card': card,
+    '--c-row-divider': panelBg,
+    '--c-bar-selected': rgba(onSurface, 0.12),
+    '--c-hover': rgba(onSurface, 0.08),
+    '--c-focused': rgba(role('primary'), 0.08),
+    '--c-scrim-dialog': 'rgba(0, 0, 0, 0.13)',
+    '--c-on-surface': onSurface,
+    '--c-on-variant': role('onSurfaceVariant'),
+    '--c-primary': role('primary'),
+    '--c-on-primary': role('onPrimary'),
+    '--c-primary-container': role('primaryContainer'),
+    '--c-on-primary-container': role('onPrimaryContainer'),
+    '--c-sec-container': secContainer,
+    '--c-on-sec-container': role('onSecondaryContainer'),
+    '--c-secondary': role('secondary'),
+    '--c-on-secondary': role('onSecondary'),
+    '--c-outline': role('outline'),
+    '--c-outline-variant': role('outlineVariant'),
+    '--c-error': role('error'),
+    'color-scheme': dark ? 'dark' : 'light',
   };
+  if (regionBorder) p['--c-region-border'] = regionBorder;
+
+  // הזזת בהירות (ברירת מחדל 0 = מדויק)
+  if (brightness) {
+    const bgShift = (brightness / 100) * 12;
+    const fgShift = (brightness / 100) * -6;
+    const shift = (hex: string, d: number): string => {
+      const [r, g, b] = hexToRgb(hex);
+      const [h, s, l] = rgbToHsl(r, g, b);
+      const l2 = Math.max(0, Math.min(100, l + d));
+      const c = (v: number) => Math.round(v);
+      // HSL→RGB
+      const hh = h / 360, ss = s / 100;
+      const k = (n: number) => (n + hh * 12) % 12;
+      const a = ss * Math.min(l2, 100 - l2) / 100;
+      const f = (n: number) => l2 / 100 - a * Math.max(-1, Math.min(Math.min(k(n) - 3, 9 - k(n)), 1));
+      return '#' + ((1 << 24) + (c(f(0) * 255) << 16) + (c(f(8) * 255) << 8) + c(f(4) * 255)).toString(16).slice(1).padStart(7, '0').slice(0, 6).toUpperCase();
+    };
+    const surfaceKeys = ['--c-surface', '--c-surface-1', '--c-surface-2', '--c-surface-3', '--c-surface-4', '--c-panel', '--c-topbar', '--c-card', '--c-row-divider', '--c-reader-bg'];
+    const textKeys = ['--c-on-surface', '--c-on-variant'];
+    for (const k of surfaceKeys) if (p[k] && !p[k].startsWith('rgba')) p[k] = shift(p[k], bgShift);
+    for (const k of textKeys) if (p[k]) p[k] = shift(p[k], fgShift);
+  }
+  return p;
 }
 
-const DEFAULT_SEEDS: Record<ThemeName, string> = { light: '#7a5640', sepia: '#8a5a1f', dark: '#7a5640' };
+const DEFAULT_SEEDS: Record<ThemeName, string> = { light: '#2C1B02', sepia: '#D7CCC8', dark: '#2C1B02' };
+
+const ALL_KEYS = ['--c-surface', '--c-surface-1', '--c-surface-2', '--c-surface-3', '--c-surface-4', '--c-panel', '--c-reader-bg', '--c-topbar', '--c-card', '--c-row-divider', '--c-bar-selected', '--c-hover', '--c-focused', '--c-scrim-dialog', '--c-on-surface', '--c-on-variant', '--c-primary', '--c-on-primary', '--c-primary-container', '--c-on-primary-container', '--c-sec-container', '--c-on-sec-container', '--c-secondary', '--c-on-secondary', '--c-outline', '--c-outline-variant', '--c-error', '--c-region-border'];
 
 export function applyTheme(theme: ThemeName, seed?: string, brightness = 0) {
   const root = document.documentElement;
-  root.setAttribute('data-theme', theme);
-  const keys = ['--c-surface', '--c-surface-1', '--c-surface-2', '--c-surface-3', '--c-on-surface', '--c-on-variant', '--c-primary', '--c-on-primary', '--c-primary-container', '--c-on-primary-container', '--c-sec-container', '--c-on-sec-container', '--c-outline', '--c-outline-variant', '--c-error', 'color-scheme'];
+  root.setAttribute('data-theme', theme === 'sepia' ? 'sepia' : theme);
   const custom = seed && isValidHex(seed);
   if (!custom && !brightness) {
-    for (const k of keys) root.style.removeProperty(k);
+    for (const k of ALL_KEYS) root.style.removeProperty(k);
     return;
   }
   const base = custom ? (seed!.startsWith('#') ? seed! : '#' + seed!) : DEFAULT_SEEDS[theme];
   const p = paletteFor(base, theme, brightness);
   for (const [k, v] of Object.entries(p)) root.style.setProperty(k, v);
+  if (!('regionBorder' in p)) root.style.removeProperty('--c-region-border');
 }
 
-export const PRESET_COLORS = [
-  { hex: '#7a5640', name: 'חום קלאסי' },
-  { hex: '#1b6b4c', name: 'ירוק' },
-  { hex: '#15607a', name: 'תכלת' },
-  { hex: '#2b4c9b', name: 'כחול' },
-  { hex: '#5b3fa8', name: 'סגול' },
-  { hex: '#9b2d6f', name: 'ורוד' },
-  { hex: '#a33030', name: 'אדום' },
-  { hex: '#a86b12', name: 'זהב' },
-  { hex: '#4a5568', name: 'אפור' },
-  { hex: '#0f766e', name: 'טורקיז' },
+// ── צבעי הבסיס הרשמיים (AppSeedColors) ──
+export const APP_SEED_COLORS: { hex: string; name: string; swatch?: string }[] = [
+  { hex: '#F44336', name: 'אדום' },
+  { hex: '#FF9800', name: 'כתום' },
+  { hex: '#FFC107', name: 'ענבר' },
+  { hex: '#4CAF50', name: 'ירוק' },
+  { hex: '#009688', name: 'טורקיז' },
+  { hex: '#2196F3', name: 'כחול' },
+  { hex: '#607D8B', name: 'אפור גרפיט' },
+  { hex: '#001A33', name: 'כחול כהה' },
+  { hex: '#9C27B0', name: 'סגול' },
+  { hex: '#795548', name: 'חום' },
+  { hex: '#D7CCC8', name: "פרגמנט / בז'", swatch: '#DCC7A1' },
+  { hex: '#FFFFFF', name: 'לבן' },
+  { hex: '#9E9E9E', name: 'אפור' },
+  { hex: '#2C1B02', name: 'חום זהבהב', swatch: '#805610' },
 ];
+
+/** השם העברי של זרע, או null */
+export function seedName(color: string): string | null {
+  const n = normSeed(color);
+  return APP_SEED_COLORS.find((c) => normSeed(c.hex) === n)?.name ?? null;
+}
+
+/** צבע העיגול בבורר: הזרע עצמו, חוץ מזרעים שאינם נראים כמו הערכה שנוצרת מהם (swatchOf) */
+export function swatchOf(seed: string): string {
+  const n = normSeed(seed);
+  const entry = APP_SEED_COLORS.find((c) => normSeed(c.hex) === n);
+  return entry?.swatch ?? n;
+}
+
+export const DEFAULT_SEED = '#2C1B02';
+
+/** תאימות לאחור: הצבעים המוכנים הרשמיים (AppSeedColors.options) */
+export const PRESET_COLORS = APP_SEED_COLORS.map(({ hex, name }) => ({ hex, name }));

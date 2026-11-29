@@ -1468,8 +1468,8 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
 
   return (
     <div ref={readerRootRef} className="flex h-full min-h-0 flex-col bg-surface">
-      {/* toolbar — שחזור AppTopBar של מסך הספר (text_book_screen._buildReaderAppBar) */}
-      <div className="flex items-center gap-1 border-b border-outline-variant bg-surface px-2 py-1.5">
+      {/* toolbar — AppTopBar: גובה 56, רקע surfaceContainerHigh, elevation 1 */}
+      <div className="flex items-center gap-1 border-b border-outline-variant bg-topbar px-2 shadow-[0_1px_2px_rgba(0,0,0,0.08)]" style={{ minHeight: 56 }}>
         {/* פתיחה (צד ימין): הצג/הסתר ניווט + חזרה למיקום הקודם (ReaderBackButton) */}
         <IconBtn title={sidebarOpen ? 'הסתר ניווט' : 'הצג ניווט'} onClick={() => setSidebarOpen((o) => !o)}>
           {sidebarOpen ? <PanelRightClose size={20} /> : <PanelRightOpen size={20} />}
@@ -1480,7 +1480,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
           onClick={() => navigateHistory('back')}
           title={backLine === undefined ? 'חזרה למיקום הקודם' : `חזרה אל ${navigationLabel(backLine)}`}
           aria-label={backLine === undefined ? 'חזרה למיקום הקודם' : `חזרה אל ${navigationLabel(backLine)}`}
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-35 ${backLine === undefined ? '' : 'text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'}`}
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-35 ${backLine === undefined ? '' : 'text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'}`}
         >
           <ArrowLeft size={18} />
         </button>
@@ -1494,7 +1494,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
             <ChevronLeft size={18} />
           </IconBtn>
           <div className="min-w-0 px-2 text-center" style={{ height: 36, maxWidth: 340 }}>
-            <div className="truncate text-[15px] font-medium leading-tight">{title}</div>
+            <div className="truncate text-[18px] font-semibold leading-tight text-on-surface">{title}</div>
             <div className="truncate text-xs leading-tight text-on-variant tabular-nums" style={{ minHeight: 16 }}>
               {refLabel}
             </div>
@@ -1508,20 +1508,20 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
         </div>
 
         {hl?.matches && hl.matches.length > 0 && (
-          <div className="hidden items-center gap-0.5 rounded-full bg-sec-container px-1.5 py-0.5 text-xs text-on-sec-container sm:flex" title="תוצאות החיפוש בספר זה">
-            <button onClick={() => gotoMatch(-1)} className="rounded-full p-1 hover:bg-surface-3/40" aria-label="תוצאה קודמת">
+          <div className="hidden items-center gap-0.5 rounded-lg bg-sec-container px-1.5 py-0.5 text-xs text-on-sec-container sm:flex" title="תוצאות החיפוש בספר זה">
+            <button onClick={() => gotoMatch(-1)} className="rounded-lg p-1 hover:bg-surface-3/40" aria-label="תוצאה קודמת">
               <ChevronUp size={14} />
             </button>
             <span className="tabular-nums">
               {matchPos >= 0 ? matchPos + 1 : '–'}/{hl.matches.length}
             </span>
-            <button onClick={() => gotoMatch(1)} className="rounded-full p-1 hover:bg-surface-3/40" aria-label="תוצאה הבאה">
+            <button onClick={() => gotoMatch(1)} className="rounded-lg p-1 hover:bg-surface-3/40" aria-label="תוצאה הבאה">
               <ChevronDown size={14} />
             </button>
           </div>
         )}
         {hl && (
-          <button onClick={() => updateTab(tab.id, { highlight: undefined })} className="hidden items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1 text-xs sm:flex" title="נקה הדגשה">
+          <button onClick={() => updateTab(tab.id, { highlight: undefined })} className="hidden items-center gap-1 rounded-lg bg-primary/15 px-2.5 py-1 text-xs sm:flex" title="נקה הדגשה">
             <X size={12} /> הדגשה
           </button>
         )}
@@ -1533,7 +1533,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
             onClick={() => navigateHistory('forward')}
             title={`מעבר קדימה אל ${navigationLabel(forwardLine)}`}
             aria-label={`מעבר קדימה אל ${navigationLabel(forwardLine)}`}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-on-variant transition-colors hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-on-variant transition-colors hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <ArrowRight size={18} />
           </button>
@@ -1551,7 +1551,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
           {viewMenuOpen && (
             <>
               <div className="fixed inset-0 z-20" onClick={() => setViewMenuOpen(false)} />
-              <div className="absolute end-0 top-full z-30 mt-1 w-56 overflow-hidden rounded-xl border border-outline-variant bg-surface py-1 shadow-xl">
+              <div className="absolute end-0 top-full z-30 mt-1 w-56 overflow-hidden rounded-lg border border-outline-variant bg-surface-3 py-1 shadow-[0_3px_8px_rgba(0,0,0,0.16)]">
                 <button
                   onClick={() => openCommentaryInView('below')}
                   className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
@@ -1605,7 +1605,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
           {nikudMenuOpen && (
             <>
               <div className="fixed inset-0 z-20" onClick={() => setNikudMenuOpen(false)} />
-              <div className="absolute end-0 top-full z-30 mt-1 w-64 overflow-hidden rounded-xl border border-outline-variant bg-surface py-1 shadow-xl">
+              <div className="absolute end-0 top-full z-30 mt-1 w-64 overflow-hidden rounded-lg border border-outline-variant bg-surface-3 py-1 shadow-[0_3px_8px_rgba(0,0,0,0.16)]">
                 <button
                   onClick={() => updateSettings({ showNikud: settings.showNikud === false })}
                   className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
@@ -1668,7 +1668,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
           {moreMenuOpen && (
             <>
               <div className="fixed inset-0 z-20" onClick={() => setMoreMenuOpen(false)} />
-              <div className="absolute end-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-xl border border-outline-variant bg-surface py-1 shadow-xl">
+              <div className="absolute end-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-lg border border-outline-variant bg-surface-3 py-1 shadow-[0_3px_8px_rgba(0,0,0,0.16)]">
                 <button
                   onClick={() => { setMoreMenuOpen(false); addMark(); }}
                   className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
@@ -1780,7 +1780,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
             {loading && lines.length === 0 && <Spinner label="טוען את הספר..." />}
             {error && (
               <EmptyState icon={<Search size={48} />} title="שגיאה בטעינת הספר" hint={error}>
-                <button onClick={() => updateTab(tab.id, { jump: { line: tab.line, n: Date.now() } })} className="rounded-full bg-primary px-5 py-2 text-sm text-on-primary">
+                <button onClick={() => updateTab(tab.id, { jump: { line: tab.line, n: Date.now() } })} className="rounded-lg bg-primary px-5 py-2 text-sm text-on-primary">
                   נסה שוב
                 </button>
               </EmptyState>
@@ -2305,7 +2305,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="reader-note-title"
-            className="w-full max-w-lg rounded-2xl border border-outline-variant bg-surface p-4 shadow-2xl"
+            className="w-full max-w-lg rounded-lg border border-outline-variant bg-surface p-4 shadow-2xl"
           >
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
@@ -2314,7 +2314,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
               </div>
               <button
                 type="button"
-                className="rounded-full p-1.5 text-on-variant hover:bg-surface-3"
+                className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3"
                 aria-label="סגור"
                 onClick={() => { setNoteDraft(null); setNoteText(''); }}
               >
@@ -2332,12 +2332,12 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
               onChange={(event) => setNoteText(event.target.value)}
               rows={6}
               placeholder="כתוב כאן את ההערה או החידוש..."
-              className="w-full resize-y rounded-xl border border-outline-variant bg-surface-1 p-3 text-sm leading-relaxed text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+              className="w-full resize-y rounded-lg border border-outline-variant bg-surface-1 p-3 text-sm leading-relaxed text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
             <div className="mt-3 flex items-center justify-end gap-2">
               <button
                 type="button"
-                className="rounded-full px-4 py-2 text-sm text-on-variant hover:bg-surface-3"
+                className="rounded-lg px-4 py-2 text-sm text-on-variant hover:bg-surface-3"
                 onClick={() => { setNoteDraft(null); setNoteText(''); }}
               >
                 ביטול
@@ -2345,7 +2345,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
               <button
                 type="button"
                 disabled={!noteText.trim()}
-                className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40"
                 onClick={saveContextNote}
               >
                 שמור הערה
@@ -2373,7 +2373,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="reader-acronym-title"
-            className="w-full max-w-md rounded-2xl border border-outline-variant bg-surface p-4 shadow-2xl"
+            className="w-full max-w-md rounded-lg border border-outline-variant bg-surface p-4 shadow-2xl"
           >
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
@@ -2383,7 +2383,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
               <button
                 type="button"
                 autoFocus
-                className="rounded-full p-1.5 text-on-variant hover:bg-surface-3"
+                className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3"
                 aria-label="סגור"
                 onClick={() => setAcronymMeaningDialog(null)}
               >
@@ -2394,7 +2394,7 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
             <div className="mt-3 flex items-center justify-end gap-2">
               <button
                 type="button"
-                className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:brightness-95"
+                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:brightness-95"
                 onClick={() => {
                   void copy(acronymMeaningDialog.acronym + ' — ' + acronymMeaningDialog.meaning, 'הפירוש הועתק');
                   setAcronymMeaningDialog(null);
@@ -2409,23 +2409,23 @@ export default function BookViewer({ tab }: { tab: BookTab }) {
 
       {selMenu && !contextMenu && !noteDraft && (
         <div
-          className="fixed z-[80] flex -translate-x-1/2 items-center gap-0.5 rounded-2xl border border-outline-variant bg-surface-2 p-1 text-[13px] text-on-surface shadow-xl"
+          className="fixed z-[80] flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-outline-variant bg-surface-2 p-1 text-[13px] text-on-surface shadow-xl"
           style={{ left: selMenu.left, top: selMenu.top }}
           onMouseDown={(e) => e.preventDefault()}
         >
-          <button onClick={() => copy(selMenu.text, 'הטקסט הועתק')} className="flex items-center gap-1 rounded-xl px-2.5 py-1.5 hover:bg-surface-3">
+          <button onClick={() => copy(selMenu.text, 'הטקסט הועתק')} className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 hover:bg-surface-3">
             <Copy size={14} /> העתק טקסט
           </button>
-          <button onClick={() => copy(buildDeepLink({ book: String(tab.bookId), title, line: selMenu.line }), 'הקישור לשורה הועתק')} className="rounded-xl px-2.5 py-1.5 hover:bg-surface-3">
+          <button onClick={() => copy(buildDeepLink({ book: String(tab.bookId), title, line: selMenu.line }), 'הקישור לשורה הועתק')} className="rounded-lg px-2.5 py-1.5 hover:bg-surface-3">
             קישור לשורה
           </button>
           <button
             onClick={copySelectionAsLink}
-            className="rounded-xl bg-sec-container px-2.5 py-1.5 text-on-sec-container hover:brightness-95"
+            className="rounded-lg bg-sec-container px-2.5 py-1.5 text-on-sec-container hover:brightness-95"
           >
             העתק טקסט כקישור
           </button>
-          <button onClick={() => setSelMenu(null)} className="rounded-full p-1.5 text-on-variant hover:bg-surface-3" aria-label="סגור">
+          <button onClick={() => setSelMenu(null)} className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3" aria-label="סגור">
             <X size={14} />
           </button>
         </div>

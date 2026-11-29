@@ -445,11 +445,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   return (
     <div className={`flex-1 flex flex-col h-full select-none overflow-hidden ${
-      isDark ? 'bg-[#18110D] text-stone-100' : 'bg-[#FAF8F5] text-stone-900'
+      isDark ? 'bg-panel text-on-surface' : 'bg-panel text-on-surface'
     }`}>
       {/* Top Search & Breadcrumb Bar */}
-      <div className={`px-6 py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b shadow-xs ${
-        isDark ? 'bg-[#211711] border-stone-800' : 'bg-white border-stone-200'
+      <div className={`px-6 py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b shadow-xs bg-topbar ${
+        isDark ? 'border-outline-variant' : 'border-outline-variant'
       }`}>
         {/* Breadcrumb Navigation */}
         <div className="flex items-center gap-1.5 text-xs overflow-x-auto scrollbar-none py-1">
@@ -516,13 +516,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <div ref={scrollContainerRef} className="flex-1 h-full min-h-0 overflow-y-auto pr-1 relative">
           {/* Restore Previous Session Banner */}
           {!searchQuery && currentPath.length === 0 && hasRestorableSession && onRestoreSession && (
-            <div className={`mb-4 p-3 rounded-2xl border flex items-center justify-between shadow-2xs transition-all ${
+            <div className={`mb-4 p-3 rounded-lg border flex items-center justify-between shadow-2xs transition-all ${
               isDark
                 ? 'bg-gradient-to-r from-amber-950/40 via-stone-900 to-stone-900 border-amber-800/40 text-stone-200'
                 : 'bg-gradient-to-r from-amber-100/90 via-amber-50 to-white border-amber-200 text-stone-900'
             }`}>
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-amber-800 text-amber-100 flex items-center justify-center font-bold shadow-xs shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-amber-800 text-amber-100 flex items-center justify-center font-bold shadow-xs shrink-0">
                   <RotateCcw className="w-4 h-4 text-amber-200" />
                 </div>
                 <div>
@@ -537,7 +537,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
               <button
                 onClick={onRestoreSession}
-                className="px-3.5 py-1.5 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
+                className="px-3.5 py-1.5 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>פתח ספרים שהיו פתוחים</span>
@@ -547,7 +547,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
           {/* Compact Single-Row Daily Studies Banner - Scrolls up naturally with the library */}
           {!searchQuery && currentPath.length === 0 && showDailyBanner && dailyStudyList.length > 0 && (
-            <div className={`mb-5 p-2 rounded-xl border flex items-center gap-2 shadow-2xs ${
+            <div className={`mb-5 p-2 rounded-lg border flex items-center gap-2 shadow-2xs ${
               isDark
                 ? 'bg-[#201610] border-amber-900/40 text-stone-200'
                 : 'bg-gradient-to-l from-amber-100/70 via-amber-50/50 to-white border-amber-200/90 text-stone-900'
@@ -563,7 +563,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
                 <button
                   onClick={() => setIsCustomModalOpen(true)}
-                  className="p-1 text-amber-800 hover:text-amber-900 dark:text-amber-300 dark:hover:text-amber-100 hover:bg-amber-800/10 rounded-md transition-colors cursor-pointer"
+                  className="p-1 text-amber-800 hover:text-amber-900 dark:text-amber-300 dark:hover:text-amber-100 hover:bg-amber-800/10 rounded-lg transition-colors cursor-pointer"
                   title="הוסף לימוד יומי מותאם אישית"
                 >
                   <Plus className="w-4 h-4" />
@@ -572,7 +572,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 {onOpenSettings && (
                   <button
                     onClick={onOpenSettings}
-                    className={`p-1 rounded-md transition-colors cursor-pointer ${
+                    className={`p-1 rounded-lg transition-colors cursor-pointer ${
                       isDark
                         ? 'text-stone-400 hover:text-stone-200 hover:bg-stone-800'
                         : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60'
@@ -587,7 +587,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               {/* Scroll Right Button */}
               <button
                 onClick={() => handleScrollBanner('right')}
-                className={`p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
+                className={`p-1 rounded-lg transition-colors cursor-pointer shrink-0 ${
                   isDark ? 'hover:bg-stone-800 text-stone-400' : 'hover:bg-amber-100 text-stone-600'
                 }`}
                 title="גלול ימינה"
@@ -644,7 +644,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               {/* Scroll Left Button */}
               <button
                 onClick={() => handleScrollBanner('left')}
-                className={`p-1 rounded-md transition-colors cursor-pointer shrink-0 ${
+                className={`p-1 rounded-lg transition-colors cursor-pointer shrink-0 ${
                   isDark ? 'hover:bg-stone-800 text-stone-400' : 'hover:bg-amber-100 text-stone-600'
                 }`}
                 title="גלול שמאלה"
@@ -667,7 +667,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <button
                     key={`cat-${cat.id || cat.name}-${catIdx}`}
                     onClick={() => navigateToCategory(cat.name)}
-                    className={`p-3 border rounded-xl text-right flex flex-col justify-between h-24 transition-all duration-150 shadow-xs hover:shadow-sm group cursor-pointer ${
+                    className={`p-3 border rounded-lg text-right flex flex-col justify-between h-24 transition-all duration-150 shadow-xs hover:shadow-sm group cursor-pointer ${
                       isDark
                         ? 'bg-[#211711] hover:bg-[#2D1F17] border-stone-800 hover:border-amber-700/60'
                         : 'bg-white hover:bg-amber-50/60 border-stone-200 hover:border-amber-300'
@@ -710,7 +710,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               </div>
 
               {filteredBooks.length === 0 ? (
-                <div className={`text-center py-12 border rounded-xl p-8 ${
+                <div className={`text-center py-12 border rounded-lg p-8 ${
                   isDark ? 'bg-[#211711] border-stone-800 text-stone-400' : 'bg-white border-stone-200 text-stone-700'
                 }`}>
                   <BookOpen className={`w-10 h-10 mx-auto mb-2 ${isDark ? 'text-stone-600' : 'text-stone-300'}`} />
@@ -747,7 +747,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                                   key={`book-${book.id}-${bookIndex}`}
                                   onClick={() => setPreviewBook(book)}
                                   onDoubleClick={() => onOpenBook(book.id, book.title)}
-                                  className={`p-3 border rounded-xl flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+                                  className={`p-3 border rounded-lg flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                                     isSelected
                                       ? isDark
                                         ? 'border-amber-600 ring-2 ring-amber-600/30 bg-amber-950/40'
@@ -776,7 +776,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                                       e.stopPropagation();
                                       onOpenBook(book.id, book.title);
                                     }}
-                                    className="px-3 py-1 bg-amber-800 hover:bg-amber-900 text-white rounded-md text-xs font-semibold shrink-0 cursor-pointer"
+                                    className="px-3 py-1 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-xs font-semibold shrink-0 cursor-pointer"
                                   >
                                     פתח
                                   </button>
@@ -799,7 +799,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                                   key={`book-${book.id}-${bookIndex}`}
                                   onClick={() => setPreviewBook(book)}
                                   onDoubleClick={() => onOpenBook(book.id, book.title)}
-                                  className={`p-3.5 border rounded-xl flex flex-col justify-between gap-3 cursor-pointer transition-all duration-150 shadow-xs hover:shadow-sm ${
+                                  className={`p-3.5 border rounded-lg flex flex-col justify-between gap-3 cursor-pointer transition-all duration-150 shadow-xs hover:shadow-sm ${
                                     isSelected
                                       ? isDark
                                         ? 'border-amber-600 ring-2 ring-amber-600/30 bg-amber-950/40'
@@ -847,7 +847,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                                         e.stopPropagation();
                                         onOpenBook(book.id, book.title);
                                       }}
-                                      className="px-2.5 py-1 bg-amber-800 hover:bg-amber-900 text-white rounded-md text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                      className="px-2.5 py-1 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                                     >
                                       <span>פתח</span>
                                       <ChevronLeft className="w-3 h-3" />
@@ -871,7 +871,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         {previewBook && (
           <aside
             aria-label="ראשי פרקים ופרטי ספר"
-            className={`w-80 md:w-88 lg:w-96 border rounded-2xl shadow-sm flex flex-col shrink-0 h-full max-h-full overflow-hidden transition-all duration-150 ${
+            className={`w-80 md:w-88 lg:w-96 border rounded-lg shadow-sm flex flex-col shrink-0 h-full max-h-full overflow-hidden transition-all duration-150 ${
               isDark ? 'bg-[#211711] border-stone-800 text-stone-100' : 'bg-white border-stone-200 text-stone-900'
             }`}
           >
@@ -884,7 +884,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </span>
                 <button
                   onClick={() => setPreviewBook(null)}
-                  className={`w-6 h-6 flex items-center justify-center rounded-md cursor-pointer transition-colors ${
+                  className={`w-6 h-6 flex items-center justify-center rounded-lg cursor-pointer transition-colors ${
                     isDark ? 'text-stone-400 hover:text-stone-200 hover:bg-stone-800' : 'text-stone-500 hover:text-stone-800 hover:bg-stone-200/60'
                   }`}
                   title="סגור חלונית"

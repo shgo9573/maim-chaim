@@ -45,13 +45,13 @@ export default function MoreScreen() {
   }, [refreshUser]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-surface md:flex-row">
-      <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-outline-variant bg-surface p-2 md:w-56 md:flex-col md:overflow-visible md:border-b-0 md:border-l md:p-3">
+    <div className="flex h-full min-h-0 flex-col bg-panel md:flex-row">
+      <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-outline-variant bg-panel p-2 md:w-56 md:flex-col md:overflow-visible md:border-b-0 md:border-l md:p-3">
         {TOOLS.map((t) => (
           <button
             key={t.key}
             onClick={() => setTool(t.key)}
-            className={`flex shrink-0 items-center gap-3 rounded-full px-4 py-2.5 text-sm transition ${
+            className={`flex shrink-0 items-center gap-3 rounded-lg px-4 py-2.5 text-sm transition ${
               tool === t.key ? 'bg-sec-container font-medium text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
             }`}
           >
@@ -343,7 +343,7 @@ export function Bookmarks() {
             type="button"
             data-bookmark-delete-control="true"
             onClick={() => void deleteBookmark(b.id)}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-on-variant transition-colors hover:bg-surface-3 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40 motion-reduce:transition-none"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-on-variant transition-colors hover:bg-surface-3 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40 motion-reduce:transition-none"
             title="מחק"
             aria-label={`מחק סימניה של ${b.bookTitle}`}
           >
@@ -406,7 +406,7 @@ export function Bookmarks() {
             aria-modal="true"
             aria-labelledby="bookmark-description-title"
             dir="rtl"
-            className="w-full max-w-md rounded-2xl border border-outline-variant bg-surface p-5 shadow-2xl"
+            className="w-full max-w-md rounded-lg border border-outline-variant bg-surface p-5 shadow-2xl"
             onKeyDown={(event) => {
               if (event.key === 'Escape' && !savingDescription) {
                 event.preventDefault();
@@ -424,7 +424,7 @@ export function Bookmarks() {
                   setDescriptionDraft('');
                 }}
                 disabled={savingDescription}
-                className="rounded-full p-2 text-on-variant hover:bg-surface-3 disabled:opacity-40"
+                className="rounded-lg p-2 text-on-variant hover:bg-surface-3 disabled:opacity-40"
                 aria-label="סגירה"
               >
                 <X size={18} />
@@ -439,7 +439,7 @@ export function Bookmarks() {
               rows={4}
               aria-label="תיאור הסימניה"
               placeholder="הוסף תיאור קצר לסימניה..."
-              className="w-full resize-y rounded-xl border border-outline-variant bg-surface-1 p-3 text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+              className="w-full resize-y rounded-lg border border-outline-variant bg-surface-1 p-3 text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
             <div className="mt-1 text-end text-xs text-on-variant">{descriptionDraft.length}/500</div>
             <div className="mt-4 flex justify-end gap-2">
@@ -450,7 +450,7 @@ export function Bookmarks() {
                   setDescriptionDraft('');
                 }}
                 disabled={savingDescription}
-                className="rounded-full px-4 py-2 text-sm text-on-variant hover:bg-surface-3 disabled:opacity-40"
+                className="rounded-lg px-4 py-2 text-sm text-on-variant hover:bg-surface-3 disabled:opacity-40"
               >
                 ביטול
               </button>
@@ -458,7 +458,7 @@ export function Bookmarks() {
                 type="button"
                 onClick={() => void saveDescription()}
                 disabled={savingDescription}
-                className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {savingDescription ? 'שומר...' : 'שמור'}
               </button>
@@ -755,7 +755,7 @@ function NotesView() {
           <h2 className="text-xl font-semibold text-on-surface">הערות אישיות</h2>
           <p className="mt-1 text-xs text-on-variant">ניהול החידושים שנשמרו במהלך הלימוד</p>
         </div>
-        <span className="rounded-full border border-outline-variant bg-surface-1 px-3 py-1 text-xs font-semibold text-on-variant">
+        <span className="rounded-lg border border-outline-variant bg-surface-1 px-3 py-1 text-xs font-semibold text-on-variant">
           {visibleNotes.length} מתוך {notes.length} הערות
         </span>
       </header>
@@ -768,16 +768,16 @@ function NotesView() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="חפש בהערות..."
             aria-label="חיפוש בהערות"
-            className="h-9 w-full rounded-full border border-outline-variant bg-surface-1 pr-9 pl-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+            className="h-9 w-full rounded-lg border border-outline-variant bg-surface-1 pr-9 pl-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
           {query && (
-            <button type="button" onClick={() => setQuery('')} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-on-variant hover:bg-surface-3" aria-label="נקה חיפוש">
+            <button type="button" onClick={() => setQuery('')} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-lg p-0.5 text-on-variant hover:bg-surface-3" aria-label="נקה חיפוש">
               <X size={13} />
             </button>
           )}
         </label>
 
-        <label className="flex h-9 items-center gap-2 rounded-full border border-outline-variant bg-surface-1 px-3 text-xs text-on-variant">
+        <label className="flex h-9 items-center gap-2 rounded-lg border border-outline-variant bg-surface-1 px-3 text-xs text-on-variant">
           <span>מיון</span>
           <select
             value={sortOrder}
@@ -791,13 +791,13 @@ function NotesView() {
           </select>
         </label>
 
-        <button type="button" onClick={exportJson} disabled={!visibleNotes.length} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-outline-variant px-3 text-xs font-medium text-on-variant transition hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40">
+        <button type="button" onClick={exportJson} disabled={!visibleNotes.length} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-outline-variant px-3 text-xs font-medium text-on-variant transition hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40">
           <Download size={15} /> גיבוי כל ההערות
         </button>
-        <button type="button" onClick={exportText} disabled={!visibleNotes.length} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-outline-variant px-3 text-xs font-medium text-on-variant transition hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40">
+        <button type="button" onClick={exportText} disabled={!visibleNotes.length} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-outline-variant px-3 text-xs font-medium text-on-variant transition hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40">
           <Download size={15} /> ייצוא טקסט
         </button>
-        <button type="button" onClick={() => importInput.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-on-primary transition hover:brightness-95">
+        <button type="button" onClick={() => importInput.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-on-primary transition hover:brightness-95">
           <Upload size={15} /> ייבוא גיבוי
         </button>
         <input
@@ -814,7 +814,7 @@ function NotesView() {
       </div>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 md:grid-cols-[230px_minmax(0,1fr)]">
-        <aside className="max-h-56 overflow-y-auto rounded-xl border border-outline-variant bg-surface-1 p-2 md:max-h-none">
+        <aside className="max-h-56 overflow-y-auto rounded-lg border border-outline-variant bg-surface-1 p-2 md:max-h-none">
           <button
             type="button"
             onClick={() => { setBookFilter('all'); setCategoryFilter('all'); }}
@@ -856,16 +856,16 @@ function NotesView() {
           ))}
         </aside>
 
-        <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-outline-variant bg-surface">
+        <section className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface">
           <div className="flex flex-wrap items-center gap-2 border-b border-outline-variant bg-surface-1 px-3 py-2">
             <span className="text-xs font-semibold text-on-variant">סינון לפי תאריך עדכון</span>
             <label className="flex items-center gap-1 text-[11px] text-on-variant">
               <span>מ־</span>
-              <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} className="h-7 rounded-md border border-outline-variant bg-surface px-1.5 text-xs text-on-surface" />
+              <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} className="h-7 rounded-lg border border-outline-variant bg-surface px-1.5 text-xs text-on-surface" />
             </label>
             <label className="flex items-center gap-1 text-[11px] text-on-variant">
               <span>עד</span>
-              <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(event) => setDateTo(event.target.value)} className="h-7 rounded-md border border-outline-variant bg-surface px-1.5 text-xs text-on-surface" />
+              <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(event) => setDateTo(event.target.value)} className="h-7 rounded-lg border border-outline-variant bg-surface px-1.5 text-xs text-on-surface" />
             </label>
             {(query || bookFilter !== 'all' || categoryFilter !== 'all' || dateFrom || dateTo) && (
               <button type="button" onClick={clearFilters} className="mr-auto text-xs font-medium text-primary hover:underline">נקה סינון</button>
@@ -882,7 +882,7 @@ function NotesView() {
             ) : (
               <div className="flex flex-col gap-2">
                 {visibleNotes.map(({ note, bookTitle, categoryPath }) => (
-                  <article key={note.id} className="group flex items-start gap-2 rounded-xl border border-outline-variant bg-surface-1 p-2 transition hover:border-primary/40 hover:bg-surface-2">
+                  <article key={note.id} className="group flex items-start gap-2 rounded-lg border border-outline-variant bg-surface-1 p-2 transition hover:border-primary/40 hover:bg-surface-2">
                     <button type="button" onClick={() => openNote(note)} className="min-w-0 flex-1 rounded-lg px-2 py-1 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-primary">
                         <BookOpen size={14} className="shrink-0" />
@@ -894,10 +894,10 @@ function NotesView() {
                       <div className="mt-2 text-[10px] text-on-variant">{timeAgo(note.updatedAt)}</div>
                     </button>
                     <div className="flex shrink-0 flex-col gap-1 pt-1">
-                      <button type="button" onClick={() => { setEditing(note); setDraft(note.text); }} className="rounded-full p-2 text-on-variant transition hover:bg-surface-3 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" title="ערוך חידוש" aria-label="ערוך חידוש">
+                      <button type="button" onClick={() => { setEditing(note); setDraft(note.text); }} className="rounded-lg p-2 text-on-variant transition hover:bg-surface-3 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" title="ערוך חידוש" aria-label="ערוך חידוש">
                         <PenLine size={16} />
                       </button>
-                      <button type="button" onClick={() => removeNote(note)} className="rounded-full p-2 text-on-variant transition hover:bg-error/10 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40" title="מחק חידוש" aria-label="מחק חידוש">
+                      <button type="button" onClick={() => removeNote(note)} className="rounded-lg p-2 text-on-variant transition hover:bg-error/10 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40" title="מחק חידוש" aria-label="מחק חידוש">
                         <Trash2 size={16} />
                       </button>
                     </div>
@@ -911,13 +911,13 @@ function NotesView() {
 
       {editing && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/45 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditing(null); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="edit-personal-note-title" className="w-full max-w-xl overflow-hidden rounded-2xl border border-outline-variant bg-surface text-on-surface shadow-2xl">
+          <section role="dialog" aria-modal="true" aria-labelledby="edit-personal-note-title" className="w-full max-w-xl overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface shadow-2xl">
             <header className="flex items-center justify-between border-b border-outline-variant px-5 py-4">
               <div>
                 <h3 id="edit-personal-note-title" className="font-semibold">עריכת חידוש תורה</h3>
                 <p className="mt-1 text-xs text-on-variant">{library?.byId.get(String(editing.bookId))?.title || String(editing.bookId)} · {editing.heRef || `שורה ${editing.line + 1}`}</p>
               </div>
-              <button type="button" onClick={() => setEditing(null)} className="rounded-full p-2 text-on-variant hover:bg-surface-3" aria-label="סגור"><X size={18} /></button>
+              <button type="button" onClick={() => setEditing(null)} className="rounded-lg p-2 text-on-variant hover:bg-surface-3" aria-label="סגור"><X size={18} /></button>
             </header>
             <div className="p-5">
               <textarea
@@ -925,14 +925,14 @@ function NotesView() {
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 rows={9}
-                className="w-full resize-y rounded-xl border border-outline-variant bg-surface-1 p-3 text-base leading-7 text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="w-full resize-y rounded-lg border border-outline-variant bg-surface-1 p-3 text-base leading-7 text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
                 style={{ fontFamily: '"Frank Ruhl Libre", serif' }}
                 aria-label="תוכן החידוש"
               />
             </div>
             <footer className="flex justify-end gap-2 border-t border-outline-variant bg-surface-1 px-5 py-3">
-              <button type="button" onClick={() => setEditing(null)} className="rounded-full px-4 py-2 text-sm text-on-variant hover:bg-surface-3">ביטול</button>
-              <button type="button" onClick={saveEditedNote} disabled={!draft.trim()} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary disabled:opacity-40">
+              <button type="button" onClick={() => setEditing(null)} className="rounded-lg px-4 py-2 text-sm text-on-variant hover:bg-surface-3">ביטול</button>
+              <button type="button" onClick={saveEditedNote} disabled={!draft.trim()} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary disabled:opacity-40">
                 <Check size={15} /> שמור
               </button>
             </footer>
@@ -942,7 +942,7 @@ function NotesView() {
 
       {pendingImport && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/45 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingImport(null); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="import-personal-notes-title" className="w-full max-w-lg overflow-hidden rounded-2xl border border-outline-variant bg-surface text-on-surface shadow-2xl">
+          <section role="dialog" aria-modal="true" aria-labelledby="import-personal-notes-title" className="w-full max-w-lg overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface shadow-2xl">
             <header className="border-b border-outline-variant px-5 py-4">
               <h3 id="import-personal-notes-title" className="font-semibold">ייבוא הערות אישיות</h3>
               <p className="mt-1 text-xs text-on-variant">{importFileName} · {pendingImport.length} הערות תקינות · {conflicts} מזהים שכבר קיימים</p>
@@ -951,10 +951,10 @@ function NotesView() {
               בחר כיצד לטפל בהערות שהמזהה שלהן כבר קיים. מיזוג שומר את הטקסט הקיים ומוסיף אחריו את הטקסט החדש, אם הוא שונה.
             </div>
             <div className="grid grid-cols-1 gap-2 px-5 pb-5 sm:grid-cols-2">
-              <button type="button" onClick={() => applyImport('merge')} className="rounded-xl border border-outline-variant px-3 py-2.5 text-sm hover:bg-surface-2">מזג הערות</button>
-              <button type="button" onClick={() => applyImport('skip')} className="rounded-xl border border-outline-variant px-3 py-2.5 text-sm hover:bg-surface-2">דלג על כפולים</button>
-              <button type="button" onClick={() => applyImport('keepBoth')} className="rounded-xl border border-outline-variant px-3 py-2.5 text-sm hover:bg-surface-2">שמור גם וגם</button>
-              <button type="button" onClick={() => applyImport('overwrite')} className="rounded-xl bg-error px-3 py-2.5 text-sm font-semibold text-white hover:brightness-95">דרוס קיימות</button>
+              <button type="button" onClick={() => applyImport('merge')} className="rounded-lg border border-outline-variant px-3 py-2.5 text-sm hover:bg-surface-2">מזג הערות</button>
+              <button type="button" onClick={() => applyImport('skip')} className="rounded-lg border border-outline-variant px-3 py-2.5 text-sm hover:bg-surface-2">דלג על כפולים</button>
+              <button type="button" onClick={() => applyImport('keepBoth')} className="rounded-lg border border-outline-variant px-3 py-2.5 text-sm hover:bg-surface-2">שמור גם וגם</button>
+              <button type="button" onClick={() => applyImport('overwrite')} className="rounded-lg bg-error px-3 py-2.5 text-sm font-semibold text-white hover:brightness-95">דרוס קיימות</button>
             </div>
             <div className="border-t border-outline-variant px-5 py-3 text-end">
               <button type="button" onClick={() => setPendingImport(null)} className="text-sm text-on-variant hover:underline">ביטול ייבוא</button>
@@ -1047,13 +1047,13 @@ export function HistoryView() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="חיפוש בהיסטוריית הקריאה והחיפושים..."
             aria-label="חיפוש בהיסטוריה"
-            className="h-11 w-full rounded-xl border border-outline-variant bg-surface-1 pr-10 pl-10 text-sm outline-none transition focus:border-primary focus:bg-surface"
+            className="h-11 w-full rounded-lg border border-outline-variant bg-surface-1 pr-10 pl-10 text-sm outline-none transition focus:border-primary focus:bg-surface"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-on-variant hover:bg-surface-3"
+              className="absolute left-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-on-variant hover:bg-surface-3"
               aria-label="נקה חיפוש"
             >
               <X size={15} />
@@ -1068,7 +1068,7 @@ export function HistoryView() {
               type="button"
               aria-pressed={filter === option.value}
               onClick={() => setFilter(option.value)}
-              className={`rounded-full border px-3 py-1.5 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              className={`rounded-lg border px-3 py-1.5 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 filter === option.value
                   ? 'border-primary bg-primary-container text-on-primary-container'
                   : 'border-outline-variant bg-surface-1 text-on-variant hover:bg-surface-3'
@@ -1091,7 +1091,7 @@ export function HistoryView() {
           {entries.map((entry) => (
             <div
               key={entry.key}
-              className="flex min-w-0 items-center gap-2 rounded-2xl border border-outline-variant bg-surface-1 pl-2 transition hover:bg-surface-3"
+              className="flex min-w-0 items-center gap-2 rounded-lg border border-outline-variant bg-surface-1 pl-2 transition hover:bg-surface-3"
             >
               {entry.kind === 'book' ? (
                 <>
@@ -1117,7 +1117,7 @@ export function HistoryView() {
                   <button
                     type="button"
                     onClick={() => void removeHistoryItem(entry.item)}
-                    className="rounded-full p-2 text-on-variant hover:bg-surface-3 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40"
+                    className="rounded-lg p-2 text-on-variant hover:bg-surface-3 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40"
                     title="הסר מההיסטוריה"
                     aria-label={`הסר את ${entry.item.bookTitle} מההיסטוריה`}
                   >
@@ -1142,7 +1142,7 @@ export function HistoryView() {
                   <button
                     type="button"
                     onClick={() => removeRecentSearch(entry.item.query)}
-                    className="rounded-full p-2 text-on-variant hover:bg-surface-3 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40"
+                    className="rounded-lg p-2 text-on-variant hover:bg-surface-3 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40"
                     title="הסר חיפוש"
                     aria-label={`הסר את החיפוש ${entry.item.query}`}
                   >
@@ -1186,10 +1186,10 @@ function Gematria() {
         onChange={(e) => setText(e.target.value)}
         placeholder="הקלידו מילה או משפט..."
         rows={4}
-        className="w-full rounded-2xl border border-outline bg-surface-1 p-4 text-xl outline-none focus:border-primary"
+        className="w-full rounded-lg border border-outline bg-surface-1 p-4 text-xl outline-none focus:border-primary"
         style={{ fontFamily: '"Frank Ruhl Libre"' }}
       />
-      <div className="mt-4 rounded-3xl bg-primary-container p-6 text-center text-on-primary-container">
+      <div className="mt-4 rounded-lg bg-primary-container p-6 text-center text-on-primary-container">
         <div className="text-sm opacity-80">ערך גימטרי</div>
         <div className="text-5xl font-bold">{value}</div>
       </div>
@@ -1228,14 +1228,14 @@ export function Feedback() {
     <div>
       <h2 className="mb-2 text-xl font-medium">שליחת משוב</h2>
       <p className="mb-4 text-sm text-on-variant">אפשר לדווח כאן על תקלה, להציע שיפור או לשלוח הערה. המשוב יגיע למערכת הניהול.</p>
-      <div className="rounded-3xl border border-outline-variant bg-surface-1 p-5">
+      <div className="rounded-lg border border-outline-variant bg-surface-1 p-5">
         <textarea
           value={message}
           onChange={(e) => setMessage(e.target.value.slice(0, 5000))}
           placeholder="כתבו כאן את המשוב..."
           rows={8}
           maxLength={5000}
-          className="w-full resize-y rounded-2xl border border-outline bg-surface p-4 text-base leading-relaxed outline-none focus:border-primary"
+          className="w-full resize-y rounded-lg border border-outline bg-surface p-4 text-base leading-relaxed outline-none focus:border-primary"
         />
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs text-on-variant">{message.length.toLocaleString('he-IL')} / 5,000 תווים</span>
@@ -1289,9 +1289,9 @@ function Status() {
         </Btn>
       </div>
       {loading && <Spinner />}
-      {err && <div className="rounded-2xl bg-surface-2 p-4 text-error">{err}</div>}
+      {err && <div className="rounded-lg bg-surface-2 p-4 text-error">{err}</div>}
       {st && (
-        <div className="divide-y divide-outline-variant/60 overflow-hidden rounded-3xl border border-outline-variant bg-surface-1">
+        <div className="divide-y divide-outline-variant/60 overflow-hidden rounded-lg border border-outline-variant bg-surface-1">
           {rows.map(([k, v]) => (
             <div key={k} className="flex justify-between gap-4 px-5 py-3 text-sm">
               <span className="text-on-variant">{k}</span>

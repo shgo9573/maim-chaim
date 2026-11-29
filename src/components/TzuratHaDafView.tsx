@@ -929,7 +929,7 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                     value={activePageSource}
                     onChange={(event) => changePageSource(event.target.value as 'local' | 'shas' | 'hebrewbooks')}
                     aria-label="מקור PDF ל־HTML ולבועות"
-                    className="max-w-[150px] rounded-md border border-outline-variant bg-surface px-1.5 py-1 text-xs text-on-surface"
+                    className="max-w-[150px] rounded-lg border border-outline-variant bg-surface px-1.5 py-1 text-xs text-on-surface"
                   >
                     <option value="local">הקובץ המקומי</option>
                     <option value="shas">SHAS.org</option>
@@ -1089,7 +1089,7 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                       allow="clipboard-read; clipboard-write"
                     />
                     {htmlFrameStatus?.error && (
-                      <div role="alert" className="absolute inset-x-3 bottom-3 z-40 flex items-center justify-between gap-3 rounded-xl border border-error/40 bg-surface px-3 py-2 text-sm text-error shadow-lg">
+                      <div role="alert" className="absolute inset-x-3 bottom-3 z-40 flex items-center justify-between gap-3 rounded-lg border border-error/40 bg-surface px-3 py-2 text-sm text-error shadow-lg">
                         <span>{htmlFrameStatus.message}</span>
                         <button type="button" onClick={() => setHtmlView(false)} className="shrink-0 rounded-lg px-2 py-1 font-medium hover:bg-surface-2">חזור ל־PDF</button>
                       </div>
@@ -1150,7 +1150,7 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                 : selectedBubble || sidebarTab === 'search'
                   ? isFullscreen
                     ? 'flex relative z-30'
-                    : 'flex fixed inset-x-2 bottom-2 top-[38%] z-30 rounded-xl shadow-2xl md:static md:rounded-none md:shadow-none'
+                    : 'flex fixed inset-x-2 bottom-2 top-[38%] z-30 rounded-lg shadow-2xl md:static md:rounded-none md:shadow-none'
                   : 'hidden md:flex'}`}
             >
               <div className="flex shrink-0 border-b border-outline-variant">
@@ -1175,7 +1175,7 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                         value={query}
                         onChange={event => setQuery(event.target.value)}
                         placeholder="חיפוש בצורת הדף (Enter)"
-                        className="h-9 w-full rounded-full border border-outline-variant bg-surface pr-9 pl-8 text-sm outline-none focus:border-primary"
+                        className="h-9 w-full rounded-lg border border-outline-variant bg-surface pr-9 pl-8 text-sm outline-none focus:border-primary"
                       />
                       {query && (
                         <button
@@ -1203,10 +1203,10 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                       <span className="flex-1">
                         {activeResult >= 0 ? `${activeResult + 1} / ${results.length}` : `${results.length} תוצאות`}
                       </span>
-                      <button onClick={() => stepResult(-1)} className="rounded-full p-1 hover:bg-surface-3" title="תוצאה קודמת">
+                      <button onClick={() => stepResult(-1)} className="rounded-lg p-1 hover:bg-surface-3" title="תוצאה קודמת">
                         <ChevronUp size={16} />
                       </button>
-                      <button onClick={() => stepResult(1)} className="rounded-full p-1 hover:bg-surface-3" title="תוצאה הבאה">
+                      <button onClick={() => stepResult(1)} className="rounded-lg p-1 hover:bg-surface-3" title="תוצאה הבאה">
                         <ChevronDown size={16} />
                       </button>
                     </div>
@@ -1253,7 +1253,7 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setSelectedBubble(null)}
-                          className="rounded-full px-2 py-1 text-xs text-on-variant hover:bg-surface-3"
+                          className="rounded-lg px-2 py-1 text-xs text-on-variant hover:bg-surface-3"
                         >
                           סגור
                         </button>
@@ -1294,10 +1294,10 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
           </div>
         ) : (
           /* Non-Talmud Book Fallback Card */
-          <div className={`max-w-3xl w-full p-8 rounded-3xl border shadow-xl flex flex-col items-center text-center gap-6 my-auto ${
+          <div className={`max-w-3xl w-full p-8 rounded-lg border shadow-xl flex flex-col items-center text-center gap-6 my-auto ${
             isDarkTheme ? 'bg-[#1C140F] border-stone-800 text-stone-100' : 'bg-white border-amber-200 text-stone-900'
           }`}>
-            <div className="p-4 bg-amber-800/10 text-amber-800 dark:text-amber-300 rounded-3xl border border-amber-800/20">
+            <div className="p-4 bg-amber-800/10 text-amber-800 dark:text-amber-300 rounded-lg border border-amber-800/20">
               <BookMarked className="w-12 h-12" />
             </div>
 
@@ -1315,7 +1315,7 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                 href={hebrewBooksSearchUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-center gap-2 bg-amber-800 hover:bg-amber-900 text-white font-serif font-bold px-6 py-3 rounded-2xl shadow-md transition-all w-full sm:w-auto cursor-pointer"
+                className="flex items-center justify-center gap-2 bg-amber-800 hover:bg-amber-900 text-white font-serif font-bold px-6 py-3 rounded-lg shadow-md transition-all w-full sm:w-auto cursor-pointer"
               >
                 <Search className="w-4 h-4" />
                 <span>חפש מהדורת דפוס ב-HebrewBooks</span>
@@ -1326,7 +1326,7 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                 href="https://hebrewbooks.org/"
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-center gap-2 bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 font-serif font-bold px-5 py-3 rounded-2xl transition-all w-full sm:w-auto cursor-pointer"
+                className="flex items-center justify-center gap-2 bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 font-serif font-bold px-5 py-3 rounded-lg transition-all w-full sm:w-auto cursor-pointer"
               >
                 <span>ספריית HebrewBooks</span>
                 <ExternalLink className="w-3.5 h-3.5" />

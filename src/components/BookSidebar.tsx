@@ -362,7 +362,7 @@ export default function BookSidebar({
                 onKeyDown={handleTocFilterKeyDown}
                 placeholder="סינון תוכן העניינים"
                 aria-label="סינון תוכן העניינים"
-                className="h-9 w-full rounded-full border border-outline-variant bg-surface pr-9 pl-3 text-sm outline-none focus:border-primary"
+                className="h-9 w-full rounded-lg border border-outline-variant bg-surface pr-9 pl-3 text-sm outline-none focus:border-primary"
               />
             </div>
             {hasExpandableNodes && !normalizedFilter && (
@@ -375,7 +375,7 @@ export default function BookSidebar({
                   aria-haspopup="menu"
                   aria-expanded={expandMenuOpen}
                   title="הרחבה וכיווץ של הכותרות"
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <ChevronDown size={18} />
                 </button>
@@ -385,7 +385,7 @@ export default function BookSidebar({
                     role="menu"
                     aria-label="אפשרויות הרחבת תוכן העניינים"
                     onKeyDown={handleExpansionMenuKeyDown}
-                    className="absolute left-0 top-full z-50 mt-1 min-w-[220px] rounded-xl border border-outline-variant bg-surface-1 p-1 shadow-lg"
+                    className="absolute left-0 top-full z-50 mt-1 min-w-[220px] rounded-lg border border-outline-variant bg-surface-1 p-1 shadow-lg"
                     dir="rtl"
                   >
                     <button
@@ -532,7 +532,7 @@ export default function BookSidebar({
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="חיפוש בתוך הספר (Enter)"
-                className="h-9 w-full rounded-full border border-outline-variant bg-surface pr-9 pl-8 text-sm outline-none focus:border-primary"
+                className="h-9 w-full rounded-lg border border-outline-variant bg-surface pr-9 pl-8 text-sm outline-none focus:border-primary"
               />
               {q && (
                 <button type="button" onClick={() => { setQ(''); setResults(null); }} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-variant">
@@ -546,10 +546,10 @@ export default function BookSidebar({
               <span className="flex-1">
                 {cursor >= 0 ? `${cursor + 1} / ${results.length}` : `${results.length} תוצאות`}
               </span>
-              <button type="button" onClick={() => goResult(cursor <= 0 ? results.length - 1 : cursor - 1)} className="rounded-full p-1 hover:bg-surface-3" title="תוצאה קודמת">
+              <button type="button" onClick={() => goResult(cursor <= 0 ? results.length - 1 : cursor - 1)} className="rounded-lg p-1 hover:bg-surface-3" title="תוצאה קודמת">
                 <ChevronUp size={16} />
               </button>
-              <button type="button" onClick={() => goResult(cursor >= results.length - 1 ? 0 : cursor + 1)} className="rounded-full p-1 hover:bg-surface-3" title="תוצאה הבאה">
+              <button type="button" onClick={() => goResult(cursor >= results.length - 1 ? 0 : cursor + 1)} className="rounded-lg p-1 hover:bg-surface-3" title="תוצאה הבאה">
                 <ChevronDown size={16} />
               </button>
             </div>

@@ -65,7 +65,7 @@ export default function AppTitleBar() {
   return (
     <div
       dir="rtl"
-      className="hidden shrink-0 items-center bg-surface-2 md:flex"
+      className="hidden shrink-0 items-center bg-topbar md:flex"
       style={{ height: TOP_BAR_HEIGHT, borderBottom: '1px solid color-mix(in srgb, var(--c-outline-variant) 60%, transparent)' }}
     >
       {/* כפתורי הפעולה — תמיד מוצגים (_buildActionButtons) */}
@@ -113,11 +113,11 @@ export default function AppTitleBar() {
           className="flex items-center gap-2 rounded-lg py-1 pe-1 ps-2 hover:bg-surface-3"
         >
           {isBetaDeployment && (
-            <span className="rounded-full border border-amber-500/50 bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+            <span className="rounded-lg border border-amber-500/50 bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-900 dark:bg-amber-950 dark:text-amber-200">
               BETA
             </span>
           )}
-          <img src="./icon.svg?v=20261012-goldbook" alt="" className="h-6 w-6 rounded-md object-contain" />
+          <img src="./icon.svg?v=20261012-goldbook" alt="" className="h-6 w-6 rounded-lg object-contain" />
           <span className="text-[13px] font-bold leading-tight text-primary">{lang === 'en' ? 'Mayim Chaim' : 'מיים חיים'}</span>
         </button>
       </div>

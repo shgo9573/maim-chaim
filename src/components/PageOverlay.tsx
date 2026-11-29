@@ -125,7 +125,7 @@ export const PageOverlay: React.FC<PageOverlayProps> = ({
       {/* Main Page Area */}
       <div className="flex-1 flex flex-col h-full overflow-hidden relative">
         {/* Floating Controls Bar */}
-        <div className="absolute top-3 right-1/2 translate-x-1/2 z-30 flex items-center gap-1.5 px-3 py-1.5 rounded-2xl shadow-2xl border bg-white/95 dark:bg-stone-900/95 border-amber-300/80 dark:border-stone-700 backdrop-blur-md transition-all flex-wrap">
+        <div className="absolute top-3 right-1/2 translate-x-1/2 z-30 flex items-center gap-1.5 px-3 py-1.5 rounded-lg shadow-2xl border bg-white/95 dark:bg-stone-900/95 border-amber-300/80 dark:border-stone-700 backdrop-blur-md transition-all flex-wrap">
           {/* Zoom controls */}
           <button
             onClick={() => setZoomScale(s => Math.min(2.5, +(s + 0.15).toFixed(2)))}

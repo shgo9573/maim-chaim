@@ -7,7 +7,7 @@ import {
 import { useApp } from '../store';
 import type { ReaderSettings } from '../types';
 import { OTZARIA_FONTS } from '../utils/fontHelper';
-import { isValidHex } from '../utils/theme';
+import { isValidHex, APP_SEED_COLORS, swatchOf, DEFAULT_SEED } from '../utils/theme';
 import ReaderPaneShortcutEditor from './ReaderPaneShortcutEditor';
 import {
   DEFAULT_READER_PANE_SHORTCUTS,
@@ -76,6 +76,7 @@ function TileIcon({ children }: { children: ReactNode }) {
   );
 }
 
+// מתג M3: מסילה 52×32, ידית 16→24, כמו SwitchTheme של Flutter
 function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button
@@ -83,12 +84,16 @@ function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? 'bg-primary' : 'bg-on-surface/25'}`}
+      className={`relative h-8 w-[52px] shrink-0 rounded-full border-2 transition-colors ${
+        checked ? 'border-primary bg-primary' : 'border-outline bg-surface-4'
+      }`}
       aria-label="מתג"
     >
       <span
-        className="absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-all"
-        style={checked ? { left: 22 } : { right: 2 }}
+        className={`absolute top-1/2 -translate-y-1/2 rounded-full transition-all ${
+          checked ? 'h-6 w-6 bg-on-primary' : 'h-4 w-4 bg-outline'
+        }`}
+        style={checked ? { left: 3 } : { left: 7 }}
       />
     </button>
   );
@@ -101,14 +106,16 @@ function SwitchTile({ icon, title, subtitle, value, onChange }: {
     <div className="flex items-center gap-3 px-4 py-3">
       {icon && <TileIcon>{icon}</TileIcon>}
       <div className="min-w-0 flex-1">
-        <div className="text-[14px] text-on-surface">{title}</div>
-        {subtitle && <div className="mt-0.5 text-xs leading-snug text-on-variant">{subtitle}</div>}
+        <div className="text-[16px] text-on-surface">{title}</div>
+        {subtitle && <div className="mt-0.5 text-[13px] leading-snug text-on-variant">{subtitle}</div>}
       </div>
       <Switch checked={value} onChange={onChange} />
     </div>
   );
 }
 
+// בורר מקטעים (AppSegmentedControl): מקטע נבחר = secondaryContainer,
+// לא נבחר = surface עם onSurfaceVariant, פינות 8, תווית labelLarge 14
 function SegmentedTile<T extends string | number | boolean>({ icon, title, options, value, onChange }: {
   icon?: ReactNode;
   title: string;
@@ -120,9 +127,9 @@ function SegmentedTile<T extends string | number | boolean>({ icon, title, optio
     <div className="px-4 py-3">
       <div className="mb-2 flex items-center gap-3">
         {icon && <TileIcon>{icon}</TileIcon>}
-        <div className="text-[14px] text-on-surface">{title}</div>
+        <div className="text-[16px] text-on-surface">{title}</div>
       </div>
-      <div className="flex flex-wrap gap-1.5 rounded-lg border border-outline-variant bg-surface-2 p-1.5">
+      <div className="flex flex-wrap items-stretch gap-1.5">
         {options.map((opt) => {
           const sel = opt.value === value;
           return (
@@ -130,12 +137,14 @@ function SegmentedTile<T extends string | number | boolean>({ icon, title, optio
               key={String(opt.value)}
               type="button"
               onClick={() => onChange(opt.value)}
-              className={`min-w-[88px] flex-1 rounded-md px-3 py-2 text-center transition-colors ${
-                sel ? 'bg-sec-container text-on-sec-container shadow-sm' : 'text-on-variant hover:bg-surface-3'
+              className={`min-w-[88px] flex-1 rounded-lg border px-3 py-2.5 text-center transition-colors ${
+                sel
+                  ? 'border-transparent bg-sec-container text-on-sec-container'
+                  : 'border-outline-variant bg-surface text-on-variant hover:bg-hover'
               }`}
               title={opt.subtitle}
             >
-              <span className={`block text-[13px] ${sel ? 'font-semibold' : ''}`}>{opt.label}</span>
+              <span className={`block text-sm ${sel ? 'font-medium' : ''}`}>{opt.label}</span>
               {opt.subtitle && <span className="mt-0.5 block text-[11px] leading-tight opacity-80">{opt.subtitle}</span>}
             </button>
           );
@@ -157,8 +166,8 @@ function DropdownTile<T extends string>({ icon, title, subtitle, value, options,
     <div className="flex items-center gap-3 px-4 py-3">
       {icon && <TileIcon>{icon}</TileIcon>}
       <div className="min-w-0 flex-1">
-        <div className="text-[14px] text-on-surface">{title}</div>
-        {subtitle && <div className="mt-0.5 text-xs leading-snug text-on-variant">{subtitle}</div>}
+        <div className="text-[16px] text-on-surface">{title}</div>
+        {subtitle && <div className="mt-0.5 text-[13px] leading-snug text-on-variant">{subtitle}</div>}
       </div>
       <select
         value={value}
@@ -181,8 +190,8 @@ function SliderTile({ icon, label, value, min, max, step = 1, onChange }: {
       {icon && <TileIcon>{icon}</TileIcon>}
       <div className="min-w-0 flex-1">
         <div className="mb-1 flex items-center justify-between">
-          <span className="text-[14px] text-on-surface">{label}</span>
-          <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs tabular-nums text-on-variant">{step < 1 ? value.toFixed(1) : value}</span>
+          <span className="text-[16px] text-on-surface">{label}</span>
+          <span className="rounded-lg bg-surface-2 px-2 py-0.5 text-xs tabular-nums text-on-variant">{step < 1 ? value.toFixed(1) : value}</span>
         </div>
         <input
           type="range"
@@ -205,8 +214,8 @@ function TextTile({ icon, title, subtitle, action }: {
     <div className="flex items-center gap-3 px-4 py-3">
       {icon && <TileIcon>{icon}</TileIcon>}
       <div className="min-w-0 flex-1">
-        <div className="text-[14px] text-on-surface">{title}</div>
-        {subtitle && <div className="mt-0.5 text-xs leading-snug text-on-variant">{subtitle}</div>}
+        <div className="text-[16px] text-on-surface">{title}</div>
+        {subtitle && <div className="mt-0.5 text-[13px] leading-snug text-on-variant">{subtitle}</div>}
       </div>
       {action}
     </div>
@@ -219,7 +228,7 @@ function ActionBtn({ onClick, children, primary }: { onClick: () => void; childr
       type="button"
       onClick={onClick}
       className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] transition-colors ${
-        primary ? 'bg-primary text-on-primary hover:opacity-90' : 'text-on-variant hover:bg-surface-3 hover:text-on-surface'
+        primary ? 'bg-primary text-on-primary hover:opacity-90' : 'text-on-variant hover:bg-hover hover:text-on-surface'
       }`}
     >
       {children}
@@ -227,31 +236,28 @@ function ActionBtn({ onClick, children, primary }: { onClick: () => void; childr
   );
 }
 
-// ── כרטיס (SettingsCard): כותרת מקטע + גוף ממסגרת ──
+// ── כרטיס (SettingsCard): כותרת מעל הכרטיס (AppSectionLabel, titleMedium
+// בצבע primary) ואז AppCard.section — פינות 8, מסגרת outlineVariant, בלי
+// מפרידים; רווח 1.5px בין שורות (AppCard.sectionSpacing) ──
 function SettingsCard({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-[18px] border border-outline-variant bg-surface-1">
+    <section>
       {title && (
-        <div className="px-4 pb-1 pt-4">
-          <h3 className="text-[13px] font-bold uppercase tracking-wide text-primary">{title}</h3>
+        <div className="pb-3 pe-4 ps-4 pt-6">
+          <h3 className="text-[16px] font-bold leading-tight text-primary">{title}</h3>
         </div>
       )}
-      <div className="divide-y divide-outline-variant/60">{children}</div>
+      <div className="overflow-hidden rounded-lg border border-outline-variant bg-card">
+        <div className="flex flex-col gap-[1.5px]">{children}</div>
+      </div>
     </section>
   );
 }
 
-const CARD_GAP = <div className="h-4" />;
+// בין מקטעים — sectionGap 24 (AppTokens.sectionGap)
+const CARD_GAP = <div className="h-6" />;
 
-// ── ערכי ברירת מחדל של צבעי בסיס (AppSeedColors) ──
-const SEED_PRESETS: { label: string; hex: string }[] = [
-  { label: 'חום', hex: '#7a5640' },
-  { label: 'אדום', hex: '#a03a2a' },
-  { label: 'ירוק', hex: '#3e6b4f' },
-  { label: 'כחול', hex: '#3c5a78' },
-  { label: 'סגול', hex: '#5d4a78' },
-  { label: 'כתום', hex: '#9a5b23' },
-];
+// ── צבעי הבסיס הרשמיים (AppSeedColors.options, כולל swatchOf) ──
 
 function ColorPickerTile({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
   return (
@@ -259,31 +265,35 @@ function ColorPickerTile({ value, onChange }: { value: string; onChange: (hex: s
       <div className="mb-2 flex items-center gap-3">
         <TileIcon><Palette size={20} /></TileIcon>
         <div className="min-w-0 flex-1">
-          <div className="text-[14px] text-on-surface">צבע בסיס</div>
-          <div className="mt-0.5 text-xs text-on-variant">צבע ראשי של ערכת הנושא</div>
+          <div className="text-[16px] text-on-surface">צבע בסיס</div>
+          <div className="mt-0.5 text-[13px] text-on-variant">צבע ראשי של ערכת הנושא</div>
         </div>
         <input
           type="color"
-          value={isValidHex(value) ? (value.startsWith('#') ? value : `#${value}`) : '#7a5640'}
+          value={isValidHex(value) ? (value.startsWith('#') ? value : `#${value}`) : DEFAULT_SEED}
           onChange={(e) => onChange(e.target.value)}
           className="h-9 w-14 cursor-pointer rounded-lg border border-outline-variant bg-surface p-0.5"
           aria-label="בחירת צבע בסיס"
         />
       </div>
       <div className="flex flex-wrap justify-end gap-1.5 ps-11">
-        {SEED_PRESETS.map((c) => (
-          <button
-            key={c.hex}
-            type="button"
-            title={c.label}
-            aria-label={`צבע בסיס ${c.label}`}
-            onClick={() => onChange(c.hex)}
-            className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-105 ${
-              value.toLowerCase() === c.hex.toLowerCase() ? 'border-primary' : 'border-transparent'
-            }`}
-            style={{ backgroundColor: c.hex }}
-          />
-        ))}
+        {APP_SEED_COLORS.map((c) => {
+          const swatch = swatchOf(c.hex);
+          const sel = value.toUpperCase() === c.hex.toUpperCase();
+          return (
+            <button
+              key={c.hex}
+              type="button"
+              title={c.name}
+              aria-label={`צבע בסיס ${c.name}`}
+              onClick={() => onChange(c.hex)}
+              className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-105 ${
+                sel ? 'border-primary' : 'border-transparent'
+              }`}
+              style={{ backgroundColor: swatch }}
+            />
+          );
+        })}
       </div>
     </div>
   );
@@ -321,7 +331,7 @@ function FontDropdown({ label, value, bold, onBoldChange, options, onChange }: {
             title={bold ? 'ביטול הדגשה' : 'הדגשה'}
             aria-pressed={Boolean(bold)}
             className={`h-9 w-9 shrink-0 rounded-lg border text-[15px] font-bold transition-colors ${
-              bold ? 'border-primary bg-sec-container text-on-sec-container' : 'border-outline-variant bg-surface text-on-variant hover:bg-surface-3'
+              bold ? 'border-primary bg-sec-container text-on-sec-container' : 'border-outline-variant bg-surface text-on-variant hover:bg-hover'
             }`}
           >
             ד
@@ -861,7 +871,7 @@ function AboutTab({ version, bookCount }: { version: string; bookCount: number |
       <SettingsCard title="אודות">
         <div className="px-4 py-4">
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-3xl font-black text-on-primary">מ</div>
+            <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-primary text-3xl font-black text-on-primary">מ</div>
             <div>
               <div className="text-xl font-bold text-on-surface">מיים חיים</div>
               <div className="text-sm text-on-variant">מאגר ספרים תורני מקוון – מבוסס על אוצריא</div>
@@ -939,7 +949,7 @@ export default function SettingsScreen() {
       type="button"
       onClick={() => { setSelected(selected); setSearchQuery(''); }}
       className={`flex w-full items-center gap-2.5 rounded-lg px-[14px] py-2.5 text-start text-[14px] transition-colors ${
-        false ? 'bg-sec-container font-bold text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
+        false ? 'bg-sec-container font-bold text-on-sec-container' : 'text-on-variant hover:bg-hover'
       }`}
     />
   );
@@ -950,17 +960,17 @@ export default function SettingsScreen() {
     if (!mobileMenuOpen) {
       return (
         <div className="flex h-full min-h-0 flex-col bg-panel">
-          <div className="flex shrink-0 items-center gap-2 bg-surface px-4 py-3">
-            <button type="button" onClick={() => setMobileMenuOpen(true)} className="rounded-lg p-2 text-on-variant hover:bg-surface-3" aria-label="חזור">
+          <div className="flex shrink-0 items-center gap-2 bg-panel px-4 py-3">
+            <button type="button" onClick={() => setMobileMenuOpen(true)} className="rounded-lg p-2 text-on-variant hover:bg-hover" aria-label="חזור">
               <X size={20} className="rotate-180" />
             </button>
             <h1 className="text-[18px] font-bold text-on-surface">{activeLabel}</h1>
           </div>
           <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto p-3">
-            <div className="mx-auto flex flex-col gap-4" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
+            <div className="mx-auto flex flex-col gap-6" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
               {searchQuery.trim() ? (
                 searchResults.length ? searchResults.map((r) => (
-                  <button key={r.title} type="button" onClick={() => { setSelected(r.tab); setSearchQuery(''); }} className="rounded-lg px-3 py-2 text-start hover:bg-surface-3">
+                  <button key={r.title} type="button" onClick={() => { setSelected(r.tab); setSearchQuery(''); }} className="rounded-lg px-3 py-2 text-start hover:bg-hover">
                     <div className="text-[14px] text-on-surface">{r.title}</div>
                     <div className="text-xs text-on-variant">{r.subtitle}</div>
                   </button>
@@ -978,7 +988,7 @@ export default function SettingsScreen() {
           {MOBILE_GROUPS.map((group) => (
             <div key={group.label} className="mb-5">
               <div className="mb-1.5 text-[13px] font-bold text-on-variant">{group.label}</div>
-              <div className="overflow-hidden rounded-[18px] border border-outline-variant bg-surface-1">
+              <div className="overflow-hidden rounded-lg border border-outline-variant bg-card">
                 {group.keys.map((key) => {
                   const tab = TABS.find((t) => t.key === key)!;
                   return (
@@ -986,7 +996,7 @@ export default function SettingsScreen() {
                       key={key}
                       type="button"
                       onClick={() => { setSelected(key); setMobileMenuOpen(false); setSearchQuery(''); }}
-                      className="flex w-full items-center gap-3 border-b border-outline-variant/60 px-4 py-3 text-start text-[14px] text-on-surface last:border-b-0 hover:bg-surface-3"
+                      className="flex w-full items-center gap-3 px-4 py-3 text-start text-[14px] text-on-surface last:border-b-0 hover:bg-hover"
                     >
                       <span className="text-on-variant">{tab.icon}</span>
                       <span className="flex-1">{tab.label}</span>
@@ -1003,7 +1013,7 @@ export default function SettingsScreen() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="חיפוש בהגדרות"
-                className="h-11 w-full rounded-full border border-outline-variant bg-surface ps-10 pe-4 text-sm outline-none focus:border-primary"
+                className="h-11 w-full rounded-lg border border-outline-variant bg-surface ps-10 pe-4 text-sm outline-none focus:border-primary"
               />
             </div>
           </div>
@@ -1015,13 +1025,13 @@ export default function SettingsScreen() {
   // ── דסקטופ ──
   return (
     <div className="flex h-full min-h-0" dir="rtl">
-      {/* Sidebar */}
+      {/* Sidebar — 210, ריפוד 10/28, כותרת headlineSmall bold, SidebarNavItem */}
       <aside
         className="flex w-[210px] shrink-0 flex-col overflow-y-auto bg-panel"
         style={{ padding: '28px 10px' }}
       >
-        <h1 className="mb-5 px-3 text-2xl font-bold leading-tight text-on-surface">הגדרות</h1>
-        <div className="flex flex-col gap-1">
+        <h1 className="mb-5 px-3 text-[22px] font-bold leading-tight text-on-surface">הגדרות</h1>
+        <div className="flex flex-col gap-0.5">
           {TABS.map((tab) => {
             const sel = !searchQuery.trim() && selected === tab.key;
             return (
@@ -1031,7 +1041,9 @@ export default function SettingsScreen() {
                 onClick={() => { setSelected(tab.key); setSearchQuery(''); }}
                 aria-current={sel ? 'page' : undefined}
                 className={`flex items-center gap-2.5 rounded-lg px-[14px] py-2.5 text-start text-[14px] transition-colors ${
-                  sel ? 'bg-sec-container font-bold text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
+                  sel
+                    ? 'bg-sec-container font-bold text-on-sec-container'
+                    : 'text-on-variant hover:bg-hover'
                 }`}
               >
                 <span className={sel ? 'text-on-sec-container' : 'text-on-variant'}>{tab.icon}</span>
@@ -1042,27 +1054,27 @@ export default function SettingsScreen() {
         </div>
       </aside>
 
-      {/* אזור תוכן */}
+      {/* אזור תוכן — כותרת headlineMedium bold + שדה חיפוש 260, תוכן עד 860 */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-panel">
-        <div className="flex shrink-0 items-center gap-3 border-b border-outline-variant/60 px-5 py-3">
-          <h2 className="text-[18px] font-bold text-on-surface">{activeLabel}</h2>
+        <div className="mx-auto flex w-full shrink-0 items-center gap-3 px-4 pb-1 pt-7" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
+          <h2 className="flex-1 text-[28px] font-bold leading-tight text-on-surface">{activeLabel}</h2>
           <div className="relative ms-auto w-full max-w-[260px]">
-            <Search size={15} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-on-variant" />
+            <Search size={15} className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-on-variant" />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="חיפוש בהגדרות"
-              className="h-9 w-full rounded-full border border-outline-variant bg-surface ps-9 pe-8 text-[13px] outline-none focus:border-primary"
+              className="h-9 w-full rounded-lg border-none bg-[var(--c-hover)] ps-9 pe-8 text-[13px] text-on-surface outline-none placeholder:text-on-variant focus:bg-primary/10"
             />
             {searchQuery && (
-              <button type="button" onClick={() => setSearchQuery('')} aria-label="נקה" className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-on-variant hover:bg-surface-3">
+              <button type="button" onClick={() => setSearchQuery('')} aria-label="נקה" className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-on-variant hover:bg-hover">
                 <X size={14} />
               </button>
             )}
           </div>
         </div>
-        <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto p-4">
-          <div className="mx-auto flex flex-col gap-4" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
+        <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto flex flex-col gap-6 px-4 pb-6" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
             {searchQuery.trim() ? (
               searchResults.length ? (
                 <SettingsCard title="תוצאות חיפוש">
@@ -1071,7 +1083,7 @@ export default function SettingsScreen() {
                       key={r.title + r.tab}
                       type="button"
                       onClick={() => { setSelected(r.tab); setSearchQuery(''); }}
-                      className="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-surface-3"
+                      className="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-hover"
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block text-[14px] text-on-surface">{r.title}</span>

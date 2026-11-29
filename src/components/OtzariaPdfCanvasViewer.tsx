@@ -85,7 +85,7 @@ export const OtzariaPdfCanvasViewer: React.FC<OtzariaPdfCanvasViewerProps> = ({
   return (
     <div className="relative w-full h-full flex flex-col items-center justify-between overflow-hidden select-none">
       {/* Floating Zoom & Controls Bar */}
-      <div className="absolute top-3 z-30 flex items-center gap-1.5 px-3 py-1.5 rounded-xl shadow-xl border bg-white/95 dark:bg-stone-900/95 border-amber-300 dark:border-stone-700 backdrop-blur-md transition-all flex-wrap">
+      <div className="absolute top-3 z-30 flex items-center gap-1.5 px-3 py-1.5 rounded-lg shadow-xl border bg-white/95 dark:bg-stone-900/95 border-amber-300 dark:border-stone-700 backdrop-blur-md transition-all flex-wrap">
         {/* Fit / Zoom */}
         <button
           onClick={() => setZoomScale(s => (s === 1.0 ? 1.25 : 1.0))}
@@ -152,7 +152,7 @@ export const OtzariaPdfCanvasViewer: React.FC<OtzariaPdfCanvasViewerProps> = ({
 
         {/* Vector Pristine PDF Embedded Frame */}
         <div
-          className="w-full h-full max-w-5xl rounded-xl shadow-2xl overflow-hidden border border-stone-300 dark:border-stone-800 bg-white transition-all duration-150"
+          className="w-full h-full max-w-5xl rounded-lg shadow-2xl overflow-hidden border border-stone-300 dark:border-stone-800 bg-white transition-all duration-150"
           style={{
             filter: invertDark ? 'invert(0.92) hue-rotate(180deg) contrast(1.05)' : 'none'
           }}
@@ -162,7 +162,7 @@ export const OtzariaPdfCanvasViewer: React.FC<OtzariaPdfCanvasViewerProps> = ({
             src={pdfStreamUrl}
             title={`${title} ${dafLabel}`}
             onLoad={() => setLoading(false)}
-            className="w-full h-full border-none rounded-xl bg-white"
+            className="w-full h-full border-none rounded-lg bg-white"
           />
         </div>
       </div>

@@ -7,7 +7,7 @@ export function AboutDialog() {
     <Modal title="אודות מיים חיים" onClose={() => setDialog(null)}>
       <div className="space-y-4 px-6 pb-6 text-sm leading-relaxed">
         <div className="flex items-center gap-4">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-3xl font-black text-on-primary" style={{ fontFamily: '"Frank Ruhl Libre"' }}>
+          <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-primary text-3xl font-black text-on-primary" style={{ fontFamily: '"Frank Ruhl Libre"' }}>
             מ
           </div>
           <div>

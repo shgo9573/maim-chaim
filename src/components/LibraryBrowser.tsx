@@ -550,7 +550,7 @@ function BreadcrumbBar({ crumbs, onNavigate, onHome }: { crumbs: string[]; onNav
       ];
   return (
     <div className="flex items-center overflow-x-auto whitespace-nowrap px-3 pt-1">
-      <button type="button" onClick={onHome} title="חזרה לתיקיה הראשית" className="rounded-md p-1.5 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface">
+      <button type="button" onClick={onHome} title="חזרה לתיקיה הראשית" className="rounded-lg p-1.5 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface">
         <House size={16} />
       </button>
       {segments.map((seg) => (
@@ -561,7 +561,7 @@ function BreadcrumbBar({ crumbs, onNavigate, onHome }: { crumbs: string[]; onNav
           ) : seg.index === crumbs.length - 1 ? (
             <span className="px-1.5 py-1 text-xs font-semibold text-primary">{seg.title}</span>
           ) : (
-            <button type="button" onClick={() => onNavigate(seg.index)} className="rounded-md px-1.5 py-1 text-xs text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface">
+            <button type="button" onClick={() => onNavigate(seg.index)} className="rounded-lg px-1.5 py-1 text-xs text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface">
               {seg.title}
             </button>
           )}
@@ -1187,7 +1187,7 @@ export default function LibraryBrowser() {
                     type="button"
                     onClick={() => setQuery('')}
                     title="נקה"
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface"
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface"
                   >
                     <X size={18} />
                   </button>
@@ -1414,7 +1414,7 @@ export default function LibraryBrowser() {
                   <h2 className="truncate text-base font-bold text-on-surface">{previewBook.title}</h2>
                   <p className="truncate text-xs text-on-variant">{[previewBook.author, previewBook.categoryPath].filter(Boolean).join(' · ')}</p>
                 </div>
-                <button type="button" onClick={() => setPreviewBook(null)} className="rounded-full p-2 text-on-variant hover:bg-surface-3 hover:text-on-surface" title="סגור"><X size={18} /></button>
+                <button type="button" onClick={() => setPreviewBook(null)} className="rounded-lg p-2 text-on-variant hover:bg-surface-3 hover:text-on-surface" title="סגור"><X size={18} /></button>
               </div>
               <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
                 {tocLoading && <Spinner label="טוען תוכן עניינים..." />}

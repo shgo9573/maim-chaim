@@ -303,7 +303,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
           <button
             type="button"
             onClick={() => setShowPreviewPane(!showPreviewPane)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
               showPreviewPane
                 ? 'bg-amber-800 text-white border-amber-800'
                 : isDark
@@ -336,7 +336,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
             : 'max-w-4xl w-full mx-auto'
         }`}>
           {/* כרטיס שדה החיפוש */}
-          <div className={`p-4 md:p-5 rounded-3xl border shadow-xs flex flex-col gap-3 shrink-0 ${
+          <div className={`p-4 md:p-5 rounded-lg border shadow-xs flex flex-col gap-3 shrink-0 ${
             isDark ? 'bg-[#211711] border-stone-800 text-stone-100' : 'bg-white border-stone-200 text-stone-900'
           }`}>
             <form onSubmit={handleSearch} className="relative flex items-center">
@@ -345,7 +345,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
                 value={question}
                 onChange={e => setQuestion(e.target.value)}
                 placeholder="הקלד שאלה חופשית... למשל: מה הסיבה שלא תוקעים בשופר בשבת?"
-                className={`w-full rounded-2xl pr-10 pl-28 py-3 text-sm font-serif focus:outline-none focus:ring-2 focus:ring-amber-700/50 ${
+                className={`w-full rounded-lg pr-10 pl-28 py-3 text-sm font-serif focus:outline-none focus:ring-2 focus:ring-amber-700/50 ${
                   isDark
                     ? 'bg-stone-900 border border-stone-700 text-stone-100 placeholder-stone-500'
                     : 'bg-stone-50 border border-stone-300 text-stone-900 placeholder-stone-400'
@@ -356,7 +356,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
               <button
                 type="submit"
                 disabled={loading || !question.trim()}
-                className="absolute left-1.5 bg-amber-800 hover:bg-amber-900 text-amber-50 px-4 py-1.5 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50"
+                className="absolute left-1.5 bg-amber-800 hover:bg-amber-900 text-amber-50 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50"
               >
                 {loading ? (
                   <span className="inline-block animate-spin rounded-full h-3.5 w-3.5 border-2 border-amber-100 border-t-transparent" />
@@ -372,7 +372,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
 
           {/* הודעת סטטוס מהבהבת לאט בזמן חיפוש */}
           {loading && (
-            <div className={`p-8 rounded-3xl border shadow-xs flex flex-col items-center justify-center gap-3 text-center transition-all ${
+            <div className={`p-8 rounded-lg border shadow-xs flex flex-col items-center justify-center gap-3 text-center transition-all ${
               isDark ? 'bg-[#211711] border-stone-800' : 'bg-white border-stone-200'
             }`}>
               <div className="text-base md:text-lg font-serif font-bold text-amber-900 dark:text-amber-200 animate-pulse duration-1000 px-4 leading-relaxed">
@@ -386,7 +386,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
 
           {/* שגיאה */}
           {error && !loading && (
-            <div className="p-4 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-800 dark:text-red-200 rounded-2xl text-xs font-serif">
+            <div className="p-4 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-800 dark:text-red-200 rounded-lg text-xs font-serif">
               ⚠️ {error}
             </div>
           )}
@@ -410,7 +410,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
                       setSelectedHitIndex(0);
                       if (!showPreviewPane) setShowPreviewPane(true);
                     }}
-                    className={`group p-4 rounded-2xl border shadow-xs transition-all cursor-pointer flex flex-col gap-2.5 relative ${
+                    className={`group p-4 rounded-lg border shadow-xs transition-all cursor-pointer flex flex-col gap-2.5 relative ${
                       isBookSelected
                         ? isDark
                           ? 'bg-amber-950/40 border-amber-600 text-stone-100 ring-2 ring-amber-600/50'
@@ -481,7 +481,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
                                 setSelectedHitIndex(hitIdx);
                                 if (!showPreviewPane) setShowPreviewPane(true);
                               }}
-                              className={`px-2 py-0.5 rounded-md text-[11px] font-sans font-semibold transition-colors cursor-pointer border ${
+                              className={`px-2 py-0.5 rounded-lg text-[11px] font-sans font-semibold transition-colors cursor-pointer border ${
                                 isHitSelected
                                   ? 'bg-amber-800 text-white border-amber-800 shadow-2xs font-bold'
                                   : isDark
@@ -498,7 +498,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
 
                     {/* ציטוט השורה הפעילה */}
                     <p
-                      className={`text-xs font-serif leading-relaxed p-2.5 rounded-xl border ${
+                      className={`text-xs font-serif leading-relaxed p-2.5 rounded-lg border ${
                         isBookSelected
                           ? isDark
                             ? 'bg-stone-900/90 border-amber-700/50 text-stone-100'
@@ -519,7 +519,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
 
           {/* ללא תוצאות */}
           {!loading && finalResults.length === 0 && !error && question.trim() && (
-            <div className={`p-8 text-center rounded-2xl border text-xs font-serif ${
+            <div className={`p-8 text-center rounded-lg border text-xs font-serif ${
               isDark ? 'bg-stone-900 border-stone-800 text-stone-400' : 'bg-white border-stone-200 text-stone-500'
             }`}>
               לא נמצאו תוצאות מתאימות עבור שאלתך. נסה לנסח במילים אחרות.
@@ -529,7 +529,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
 
         {/* צד שמאל: פאנל תצוגה מקדימה מלא (Preview Pane) */}
         {showPreviewPane && hasResults && activeBook && activeHit && (
-          <div className={`flex-1 flex flex-col rounded-3xl border shadow-sm overflow-hidden min-w-0 ${
+          <div className={`flex-1 flex flex-col rounded-lg border shadow-sm overflow-hidden min-w-0 ${
             isDark ? 'bg-[#211711] border-stone-800' : 'bg-white border-stone-200'
           }`}>
             {/* כותרת התצוגה המקדימה */}
@@ -537,7 +537,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
               isDark ? 'bg-stone-900 border-stone-800' : 'bg-amber-50/80 border-stone-200'
             }`}>
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="p-2 bg-amber-800 text-amber-100 rounded-xl shrink-0">
+                <div className="p-2 bg-amber-800 text-amber-100 rounded-lg shrink-0">
                   <BookOpen className="w-5 h-5 text-amber-200" />
                 </div>
                 <div className="min-w-0 flex flex-col">
@@ -576,7 +576,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
                       window.location.href = `/book/${activeBook.bookId}?line=${activeHit.line_index}`;
                     }
                   }}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-800 hover:bg-amber-900 text-white shadow-xs transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-amber-800 hover:bg-amber-900 text-white shadow-xs transition-colors cursor-pointer"
                 >
                   <span>פתח בלשונית חדשה</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -585,7 +585,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
                 <button
                   type="button"
                   onClick={() => setShowPreviewPane(false)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                     isDark
                       ? 'bg-stone-800 border-stone-700 text-stone-300 hover:bg-stone-700'
                       : 'bg-stone-100 border-stone-300 text-stone-800 hover:bg-stone-200'
@@ -613,7 +613,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
                       <div
                         key={line.lineIndex}
                         ref={isActive ? activeLineRef : null}
-                        className={`p-3 rounded-xl border transition-all flex items-start gap-3 ${
+                        className={`p-3 rounded-lg border transition-all flex items-start gap-3 ${
                           isActive
                             ? isDark
                               ? 'bg-amber-950/60 border-amber-700/80 text-amber-100 shadow-md ring-2 ring-amber-600/40'

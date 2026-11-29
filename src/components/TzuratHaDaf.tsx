@@ -49,12 +49,12 @@ export default function TzuratHaDaf() {
           : 'בחרו מסכת ודף כדי לפתוח את הגמרא בתצוגת צורת הדף לצד המפרשים.'}
       </p>
 
-      <div className="mb-6 flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-surface-1 p-3">
+      <div className="mb-6 flex flex-wrap items-center justify-center gap-2 rounded-lg bg-surface-1 p-3">
         <Select value={masechta} onChange={(m) => { setMasechta(m); setDaf(2); setAmud('a'); }} options={MASECHTOT.map((m) => ({ value: m.he, label: m.he }))} />
         <Select value={daf} onChange={setDaf} options={Array.from({ length: last - 1 }, (_, i) => ({ value: i + 2, label: toHebrewNumber(i + 2) }))} />
         <Select value={amud} onChange={setAmud} options={[{ value: 'a' as const, label: 'ע"א' }, { value: 'b' as const, label: 'ע"ב' }]} />
-        <button onClick={() => step(-1)} className="rounded-full p-2 text-on-variant hover:bg-surface-3" title="עמוד קודם"><ChevronRight size={18} /></button>
-        <button onClick={() => step(1)} className="rounded-full p-2 text-on-variant hover:bg-surface-3" title="עמוד הבא"><ChevronLeft size={18} /></button>
+        <button onClick={() => step(-1)} className="rounded-lg p-2 text-on-variant hover:bg-surface-3" title="עמוד קודם"><ChevronRight size={18} /></button>
+        <button onClick={() => step(1)} className="rounded-lg p-2 text-on-variant hover:bg-surface-3" title="עמוד הבא"><ChevronLeft size={18} /></button>
       </div>
 
       {today && (
@@ -67,7 +67,7 @@ export default function TzuratHaDaf() {
               setAmud('a');
             }
           }}
-          className="mb-4 rounded-full bg-sec-container px-3 py-1 text-xs text-on-sec-container"
+          className="mb-4 rounded-lg bg-sec-container px-3 py-1 text-xs text-on-sec-container"
         >
           {lang === 'en' ? 'Today’s daf' : 'הדף היומי'}: {today.label}
         </button>
