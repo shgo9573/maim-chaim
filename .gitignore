@@ -25,3 +25,9 @@ build/
 
 # Runtime user data and feedback (never commit)
 /data/
+
+# python cache
+__pycache__/
+
+# image search scratch
+image-search/
