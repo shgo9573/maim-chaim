@@ -78,6 +78,7 @@ export default function ReaderPaneShortcutEditor({
 
   const candidateConflicts = candidate !== null &&
     isReaderPaneShortcutConflict(candidate, otherShortcut);
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
   return (
     <div
@@ -106,7 +107,7 @@ export default function ReaderPaneShortcutEditor({
           <kbd className="mt-2 inline-flex min-h-10 items-center rounded-lg bg-surface-2 px-4 py-2 text-base font-semibold" dir="ltr" aria-live="polite">
             {recording
               ? 'לחץ על צירוף מקשים'
-              : formatReaderPaneShortcut(candidate ?? currentValue)}
+              : formatReaderPaneShortcut(candidate ?? currentValue, isMac)}
           </kbd>
         </div>
 
