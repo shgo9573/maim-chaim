@@ -9,6 +9,7 @@ export interface WindowLayout {
   usesSideNavigation: boolean;
   captionHeight: number;
   tabBodyHeight: number;
+  tabShapeHeight: number;
   bottomNavigationBarHeight: number;
   navRailWidth: number;
   topBarHeight: number;
@@ -23,6 +24,8 @@ export function resolveWindowLayout(width: number, height: number, isMobile: boo
   const isCompact = isMobile
     ? Math.min(safeWidth, safeHeight) < 600
     : safeWidth < 600 || isShort;
+  const captionHeight = isCompact ? 32 : 40;
+  const tabBodyHeight = isCompact ? 26 : 32;
 
   return {
     width: safeWidth,
@@ -31,8 +34,9 @@ export function resolveWindowLayout(width: number, height: number, isMobile: boo
     isCompact,
     isShort,
     usesSideNavigation: safeWidth >= 600 || isShort,
-    captionHeight: isCompact ? 32 : 40,
-    tabBodyHeight: isCompact ? 26 : 32,
+    captionHeight,
+    tabBodyHeight,
+    tabShapeHeight: captionHeight - (captionHeight - tabBodyHeight) / 2,
     bottomNavigationBarHeight: isCompact ? 48 : 64,
     navRailWidth: isCompact ? 52 : 74,
     topBarHeight: isCompact ? 44 : 56,
