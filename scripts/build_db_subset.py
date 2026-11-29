@@ -35,7 +35,7 @@ TOP_ORDER = [
 
 # Per-top-category book caps (keeps the subset DB small enough for dev)
 BOOK_CAPS = {
-    'תנ"ך': 36,
+    'תנך': 40,
     'תלמוד בבלי': 45,
     'מדרש': 20,
 }
@@ -114,7 +114,8 @@ def collect_books(src: str):
 
     selected = []
     for top, blist in by_top.items():
-        cap = BOOK_CAPS.get(top, DEFAULT_CAP)
+        # caps are keyed by the on-disk spelling (no gershayim); compare stripped
+        cap = BOOK_CAPS.get(top) or BOOK_CAPS.get(top.replace('"', '').replace("'", '')) or DEFAULT_CAP
         # prefer core books (תורה, סדרי הש"ס), then shallow paths, then name order
         blist.sort(key=lambda b: (selection_priority(b[0]), b[2], b[0]))
         chosen = blist[:cap]
