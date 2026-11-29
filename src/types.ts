@@ -176,6 +176,11 @@ export interface CalendarEvent {
   createdAt: string;
 }
 
+export interface ReaderPaneShortcutSettings {
+  navigation: string;
+  commentary: string;
+}
+
 export interface ReaderSettings {
   fontFamily: string;
   fontSize: number;
@@ -215,6 +220,8 @@ export interface ReaderSettings {
   /** Automatically open the current reading path in the TOC. */
   tocAutoExpand?: boolean;
   commentaryOpenByDefault?: boolean;
+  /** User-configurable shortcuts for the two reader side panes. */
+  readerPaneShortcuts?: Partial<ReaderPaneShortcutSettings>;
   /** optional per-book overrides, used only when perBookSettingsEnabled is on */
   perBookLayoutSettings?: Record<string, {
     commentaryPanelWidth?: number;
@@ -273,6 +280,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   tocExpansionLevel: null,
   tocAutoExpand: true,
   commentaryOpenByDefault: true,
+  readerPaneShortcuts: { navigation: 'ctrl+shift+l', commentary: 'ctrl+shift+c' },
   showLineRefs: false,
   shamorZachor: { version: 1, books: {} },
 };
