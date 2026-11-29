@@ -45,12 +45,33 @@ MAX_BOOK_BYTES = 3_000_000  # skip huge files
 HEADING_RE = re.compile(r'^\s*<h([1-6])>(.*?)</h\1>\s*$', re.UNICODE)
 TAG_RE = re.compile(r'<[^>]+>')
 
+# תיקיות של ספרי יסוד — עדיפות בבחירת התת-קבוצה על פני פירושים ואחרונים
+CORE_FOLDERS = {
+    'תורה', 'נביאים', 'כתובים', 'תרגומים',
+    'זרעים', 'מועד', 'נשים', 'נזיקין', 'קדשים', 'טהרות',
+    'סדר זרעים', 'סדר מועד', 'סדר נשים', 'סדר נזיקין', 'סדר קדשים', 'סדר טהרות',
+    'משנה תורה', 'שולחן ערוך', 'טור', 'מכילתא', 'ספרא', 'בראיתא',
+    'תפילה', 'סדור', 'סידור',
+}
+COMMENTARY_FOLDERS = {'אחרונים', 'ראשונים', 'מפרשים', 'נושאי כלים', 'מחברי זמננו'}
+
+
+def selection_priority(rel_file: str) -> int:
+    """0 = ספר יסוד (תורה, סדרי הש"ס וכו'), 1 = פירושים/אחרונים."""
+    parts = rel_file.split('/')
+    if any(p in CORE_FOLDERS for p in parts[:-1]):
+        return 0
+    if any(p in COMMENTARY_FOLDERS for p in parts[:-1]):
+        return 2
+    return 1
+
 
 def norm_top(name: str) -> str:
     name = name.replace('\u05f4', '"').replace('\u05f3', "'").strip()
+    stripped = name.replace('"', '').replace("'", '')
     for t in TOP_ORDER:
-        t2 = t.replace('\u05f4', '"').replace('\u05f3', "'")
-        if name == t2:
+        t2 = t.replace('\u05f4', '"').replace('\u05f3', "'").replace('"', '').replace("'", '')
+        if stripped == t2:
             return t
     return name
 
@@ -94,8 +115,8 @@ def collect_books(src: str):
     selected = []
     for top, blist in by_top.items():
         cap = BOOK_CAPS.get(top, DEFAULT_CAP)
-        # prefer shallow paths (core books), then name order
-        blist.sort(key=lambda b: (b[2], b[0]))
+        # prefer core books (תורה, סדרי הש"ס), then shallow paths, then name order
+        blist.sort(key=lambda b: (selection_priority(b[0]), b[2], b[0]))
         chosen = blist[:cap]
         selected.extend(chosen)
         # register only categories that lead to selected books

@@ -257,7 +257,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   commentaryViewMode: 'auto',
   copyIncludeHeader: 'never',
   copyHeaderFormat: 'title_and_ref',
-  libraryViewMode: 'list',
+  libraryViewMode: 'grid',
   showBookPreview: true,
   gematriaMethod: 'standard',
   gematriaIncludeSofiyot: false,
