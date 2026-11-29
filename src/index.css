@@ -223,29 +223,54 @@ mark.hl {
 }
 
 
-/* Reading tabs — visual metrics aligned with Otzaria's custom title-bar tabs. */
+/* Reading tabs — the active tab grows into the reader surface like
+   Otzaria's TabBackgroundPainter; the two lower flares remain visible while
+   the strip scrolls because ReadingScreen reserves inline padding for them. */
 .reader-tab {
   container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  border-inline-start: 1px solid var(--c-outline-variant);
 }
 
-.reader-tab::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 0;
-  top: 6px;
-  width: 1px;
-  height: 24px;
-  background: var(--c-outline-variant);
-  opacity: 0.7;
-  pointer-events: none;
+.reader-tab[data-active="true"],
+.reader-tab[data-selected="true"],
+.reader-tab:hover,
+.reader-tab:has(+ .reader-tab[data-active="true"]),
+.reader-tab:has(+ .reader-tab:hover) {
+  border-inline-start-color: transparent;
+}
+
+.reader-tab[data-active="true"] {
+  z-index: 2;
+  background-color: var(--c-surface);
 }
 
 .reader-tab[data-active="true"]::before,
-.reader-tab[data-selected="true"]::before,
-.reader-tab:hover::before,
-.reader-tab:has(+ .reader-tab[data-active="true"])::before,
-.reader-tab:has(+ .reader-tab:hover)::before {
-  opacity: 0;
+.reader-tab[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 15px;
+  height: 15px;
+  background: var(--c-surface);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.reader-tab[data-active="true"]::before {
+  left: -15px;
+  clip-path: circle(15px at 100% 100%);
+}
+
+.reader-tab[data-active="true"]::after {
+  right: -15px;
+  clip-path: circle(15px at 0 100%);
+}
+
+.reader-tab > * {
+  position: relative;
+  z-index: 1;
 }
 
 .reader-tab-close {
