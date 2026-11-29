@@ -1,3 +1,5 @@
+import React from 'react';
+
 export type ReaderActionIconName = 'library' | 'copy' | 'note-add';
 
 const readerActionIconPaths: Record<ReaderActionIconName, string> = {
