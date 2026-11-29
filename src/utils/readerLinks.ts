@@ -160,7 +160,7 @@ export interface ReaderLinkTocEntry {
 }
 
 function normalizeReaderHeading(value: string): string {
-  return value.replace(/[\"'״׳]/gu, '').replace(/\s+/gu, ' ').trim();
+  return value.replace(/["'״׳]/gu, '').replace(/\s+/gu, ' ').trim();
 }
 
 function findReaderHeadingIndex(
