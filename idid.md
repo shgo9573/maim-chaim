@@ -4453,13 +4453,13 @@ Commits חדשים ב־main שנבדקו:
 - ההיקף ממוקד בשתי פעולות החלוניות שכבר קיימות באתר; לא נוספה מערכת קיצורים כללית לכל פעולות התוכנה.
 
 ### קבצים ו-commits
-- src/utils/readerPaneShortcuts.ts — התאמת matcher, נרמול, תצוגה ומניעת התנגשויות; commits 02c79ab6, 265762eb.
+- src/utils/readerPaneShortcuts.ts — התאמת matcher, נרמול, תצוגה ומניעת התנגשויות; commits 02c79ab6, 265762eb, 46f9e6f3.
 - src/types.ts — הגדרת הגדרות הקיצורים וברירות מחדל; commit 8d595533.
 - src/components/ReaderPaneShortcutEditor.tsx — חלונית הקלטה ועריכה חדשה; commits f84a86c9, 2bd2c6f0.
 - src/components/SettingsScreen.tsx — חיבור העורך למסך ההגדרות; commit 7c47b414.
 - src/components/BookViewer.tsx — שימוש בהעדפות שנשמרו; commit f81c1c92.
-- test/frontend/readerPaneShortcuts.test.ts — בדיקות ממוקדות; commits 35520727, 0de85044.
-- HEAD הקוד האחרון שנבדק: 2bd2c6f09f3ccf044a9f4d10083e274c4caf621b.
+- test/frontend/readerPaneShortcuts.test.ts — בדיקות ממוקדות; commits 35520727, 0de85044, 3dfe5986.
+- HEAD הקוד האחרון שנבדק: 3dfe598628223c3ba7787649eb280e3767aeb1ec.
 
 ### בדיקות ותוצאה
 - נוספו 9 בדיקות ממוקדות: ברירות מחדל, קיצורים מותאמים, Meta/Command ב-Mac, פריסת מקלדת עברית באמצעות code, modifiers מדויקים, דחיית צירופים לא תקינים, התנגשות, ביטול קיצור ומניעת הפעלת שתי פעולות יחד.
