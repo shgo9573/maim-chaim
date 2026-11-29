@@ -51,7 +51,7 @@ const KEY_CODE_ALIASES: Record<string, string> = {
 };
 
 function normalizeMainKey(value: string): string | null {
-  const key = value.trim().toLowerCase();
+  const key = value === ' ' ? ' ' : value.trim().toLowerCase();
   const aliases: Record<string, string> = {
     ' ': 'space',
     ',': 'comma',
@@ -83,9 +83,12 @@ export function normalizeReaderPaneShortcut(value: string): string | null {
   const raw = value.trim().toLowerCase();
   if (!raw) return '';
 
+  const tokens = raw.split('+').map((part) => part.trim());
+  if (tokens.some((token) => !token)) return null;
+
   const modifiers = new Set<string>();
   let mainKey: string | null = null;
-  for (const token of raw.split('+').map((part) => part.trim()).filter(Boolean)) {
+  for (const token of tokens) {
     const alias = ['control', 'cmd', 'command', 'meta'].includes(token) ? 'ctrl' : token;
     if (['ctrl', 'meta', 'alt', 'shift'].includes(alias)) {
       if (modifiers.has(alias)) return null;
