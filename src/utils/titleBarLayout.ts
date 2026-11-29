@@ -12,3 +12,9 @@ export function resolveTabStripPlacement(input: TabStripLayoutInput): TabStripPl
   if (input.screen !== 'reading' || !input.hasTabs) return 'none';
   return input.isMobile || input.usesSideNavigation ? 'titlebar' : 'stacked';
 }
+
+/** Reader chrome remains on the reader surface even when narrow desktop tabs
+ * are rendered in a second row. This mirrors Otzaria's titleBarUsesReaderStyle. */
+export function shouldUseReaderTitleBarStyle(input: { screen: string; hasTabs: boolean }): boolean {
+  return input.screen === 'search' || (input.screen === 'reading' && input.hasTabs);
+}
