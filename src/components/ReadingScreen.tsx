@@ -9,6 +9,8 @@ import TzuratHaDafView from './TzuratHaDafView';
 import { Btn, EmptyState } from './ui';
 import { t } from '../i18n';
 import { placeReaderContextMenu } from '../utils/readerContextMenu';
+import { useWindowLayout } from '../hooks/useWindowLayout';
+import { resolveTabStripPlacement } from '../utils/titleBarLayout';
 import {
   getTabAutoScrollDelta,
   getTabDropPositionAt,
@@ -38,6 +40,7 @@ export default function ReadingScreen() {
     restoreClosedTab,
     clearRecentlyClosedTabs,
     setScreen,
+    screen,
     openSearch,
     settings,
     workspaces,
@@ -53,6 +56,14 @@ export default function ReadingScreen() {
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<TabDropTarget | null>(null);
   const lang = settings.interfaceLanguage || 'he';
+  const { isMobile, usesSideNavigation, captionHeight, tabBodyHeight } = useWindowLayout();
+  const tabPlacement = resolveTabStripPlacement({
+    screen,
+    hasTabs: tabs.length > 0,
+    isMobile,
+    usesSideNavigation,
+  });
+  const [tabStripTarget, setTabStripTarget] = useState<HTMLElement | null>(null);
   const closableTabs = tabsToCloseAll(tabs);
   const active = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
   const stripRef = useRef<HTMLDivElement>(null);
@@ -72,6 +83,14 @@ export default function ReadingScreen() {
   const longPressTriggeredRef = useRef(false);
   const dragSourceIdRef = useRef<string | null>(null);
   const dropTargetRef = useRef<TabDropTarget | null>(null);
+
+  useLayoutEffect(() => {
+    if (tabPlacement !== 'titlebar') {
+      setTabStripTarget(null);
+      return;
+    }
+    setTabStripTarget(document.getElementById('app-titlebar-tabs'));
+  }, [tabPlacement]);
   const dragPointRef = useRef<{ x: number; y: number; sourceId: string } | null>(null);
   const autoScrollTimerRef = useRef<number | null>(null);
   const autoScrollDeltaRef = useRef(0);
@@ -410,9 +429,11 @@ export default function ReadingScreen() {
     );
   }
 
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-8 shrink-0 items-end border-b border-outline-variant/50 bg-surface-1 sm:h-10">
+  const tabStrip = (
+      <div
+        className={`flex shrink-0 items-end ${tabStripTarget ? 'bg-surface' : 'border-b border-outline-variant/50 bg-surface-1'}`}
+        style={{ height: captionHeight }}
+      >
         <div ref={stripRef} className="flex h-full min-w-0 flex-1 items-end gap-0 overflow-x-auto px-1" style={{ scrollbarWidth: 'thin' }}>
           {tabs.map((t) => {
             const isActive = active?.id === t.id;
@@ -593,10 +614,10 @@ export default function ReadingScreen() {
                     openTabContextMenu(t.id, x, y, titleButton);
                   }, 650);
                 }}
-                className={`reader-tab group relative flex h-[calc(100%-3px)] min-w-[60px] max-w-[140px] shrink-0 flex-[0_1_140px] sm:h-[calc(100%-4px)] items-center gap-0 rounded-t-lg text-sm transition-colors ${draggedTabId === t.id ? 'opacity-[.35]' : ''} ${
+                className={`reader-tab group relative flex min-w-[60px] max-w-[140px] shrink-0 flex-[0_1_140px] items-center gap-0 rounded-t-lg text-sm transition-colors ${draggedTabId === t.id ? 'opacity-[.35]' : ''} ${
                   isActive ? 'bg-surface text-on-surface font-semibold' : isSelected ? 'bg-sec-container text-on-sec-container ring-1 ring-inset ring-outline-variant' : 'text-on-variant'
                 }`}
-                style={{ touchAction: 'pan-y' }}
+                style={{ touchAction: 'pan-y', height: tabBodyHeight }}
               >
                 <button
                   onClick={(event) => {
@@ -668,7 +689,7 @@ export default function ReadingScreen() {
         </div>
         <TabSearch tabs={tabs} recentlyClosedTabs={recentlyClosedTabs} activeTabId={active?.id ?? null} language={lang} onSelect={setActiveTab} onClose={closeTab} onRestoreClosed={restoreClosedTab} onClearRecentlyClosed={clearRecentlyClosedTabs} />
         {/* Closing every tab only means something once there is more than one. */}
-        {closableTabs.length > 0 && tabs.length > 1 && (
+        {!isMobile && closableTabs.length > 0 && tabs.length > 1 && (
           <button
             type="button"
             onClick={() => setConfirmCloseAll(true)}
@@ -681,6 +702,10 @@ export default function ReadingScreen() {
           </button>
         )}
       </div>
+  );
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {tabStripTarget ? createPortal(tabStrip, tabStripTarget) : tabStrip}
       {tabMenu && tabs.some((tab) => tab.id === tabMenu.tabId) && typeof document !== 'undefined' && createPortal(
         <div
           ref={menuRef}
