@@ -8,6 +8,7 @@ import SettingsScreen from './components/SettingsScreen';
 import FindScreen from './components/FindScreen';
 import AdminStats from './components/AdminStats';
 import ToolsLauncher from './components/ToolsLauncher';
+import SearchWindow from './components/SearchWindow';
 import { AboutDialog } from './components/Dialogs';
 import AppTitleBar from './components/AppTitleBar';
 import { Bookmarks, HistoryView } from './components/MoreScreen';
@@ -21,7 +22,7 @@ import StartupScreen from './components/StartupScreen';
 import { shouldShowStartupScreen } from './utils/startupScreen';
 
 function Shell() {
-  const { screen, dialog, toastMsg, setScreen, setDialog, toolsLauncherOpen, library, libraryLoading, tabs, activeTabId } = useApp();
+  const { screen, dialog, toastMsg, setScreen, setDialog, toolsLauncherOpen, searchWindowOpen, library, libraryLoading, tabs, activeTabId } = useApp();
   const [initialReaderTabId] = useState<string | null>(() => {
     if (screen !== 'reading') return null;
     return tabs.find((tab) => tab.id === activeTabId)?.id ?? tabs[0]?.id ?? null;
@@ -134,6 +135,7 @@ function Shell() {
         </div>
         <div className={show('admin')}>{screen === 'admin' && <AdminStats />}</div>
         {toolsLauncherOpen && <ToolsLauncher />}
+        {searchWindowOpen && <SearchWindow />}
       </main>
       </div>
       {dialog === 'about' && <AboutDialog />}

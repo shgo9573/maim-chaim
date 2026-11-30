@@ -32,6 +32,7 @@ import {
   type BookItem,
   type BookmarkItem,
   type BookTab,
+  type ComposedSearchOptions,
   type Highlight,
   type ID,
   type PersonalNote,
@@ -93,6 +94,11 @@ interface Ctx {
   deleteNote: (id: string) => void;
   openBookByTitle: (title: string, line?: number) => void;
   openSearch: (query?: string) => void;
+  /** חלון החיפוש (כמו בתוכנה) — נפתח מכפתור החיפוש/Ctrl+Q, מרכיב חיפוש מתקדם עם אפשרויות לכל מילה */
+  searchWindowOpen: boolean;
+  openSearchWindow: () => void;
+  closeSearchWindow: () => void;
+  runComposedSearch: (query: string, opts: ComposedSearchOptions) => void;
   recentSearches: RecentSearchItem[];
   recordSearch: (query: string) => void;
   removeRecentSearch: (query: string) => void;
@@ -948,25 +954,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const openSearch = useCallback(
     (query?: string) => {
       // The global Search button and its keyboard shortcuts call this without a
-      // query: each click should open a fresh search tab, not reuse an old one.
+      // query: like the desktop app, that opens the search *window* — a dialog
+      // for composing an advanced search (per-word options) — not an empty tab.
       if (query === undefined) {
-        const tab: SearchTab = { id: newTabId(), kind: 'search', title: 'חיפוש', query: '' };
+        setSearchWindowOpen(true);
+        return;
+      }
+      const existing = tabsRef.current.find((t) => t.kind === 'search') as SearchTab | undefined;
+      if (existing) {
+        updateTab(existing.id, { query });
+        setActiveTabId(existing.id);
+      } else {
+        const tab: SearchTab = { id: newTabId(), kind: 'search', title: 'חיפוש', query };
         setTabs((ts) => [...ts, tab]);
         setActiveTabId(tab.id);
-      } else {
-        const existing = tabsRef.current.find((t) => t.kind === 'search') as SearchTab | undefined;
-        if (existing) {
-          updateTab(existing.id, { query });
-          setActiveTabId(existing.id);
-        } else {
-          const tab: SearchTab = { id: newTabId(), kind: 'search', title: 'חיפוש', query };
-          setTabs((ts) => [...ts, tab]);
-          setActiveTabId(tab.id);
-        }
       }
       setScreen('reading');
     },
     [setScreen, updateTab],
+  );
+
+  // ── חלון החיפוש (SearchWindow) — כמו חלון החיפוש בתוכנה: הרכבת חיפוש מתקדם עם אפשרויות לכל מילה ──
+  const [searchWindowOpen, setSearchWindowOpen] = useState(false);
+  const openSearchWindow = useCallback(() => setSearchWindowOpen(true), []);
+  const closeSearchWindow = useCallback(() => setSearchWindowOpen(false), []);
+  const runComposedSearch = useCallback(
+    (query: string, opts: ComposedSearchOptions) => {
+      // החלון נסגר והחיפוש נפתח בלשונית חדשה; הלשונית מריצה אוטומטית את החיפוש
+      // עם האפשרויות (ראו SearchTabView — לשונית חדשה עם query רצה מיד).
+      setSearchWindowOpen(false);
+      const tab: SearchTab = { id: newTabId(), kind: 'search', title: 'חיפוש', query, searchOpts: opts };
+      setTabs((ts) => [...ts, tab]);
+      setActiveTabId(tab.id);
+      setScreen('reading');
+    },
+    [setScreen],
   );
 
   // ── משגר הכלים (ToolsLauncher) ──
@@ -1208,7 +1230,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       screen, setScreen, library, libraryLoading, libraryError, reloadLibrary: loadLibrary,
       settings, updateSettings, replaceSettings, resetSettings,
       tabs, workspaces, activeWorkspaceId, createWorkspace, renameWorkspace, deleteWorkspace, switchWorkspace, togglePinWorkspace, saveWorkspaceSnapshot, moveTabsToWorkspace,
-      recentlyClosedTabs: listRecentlyClosedTabs(closedTabEntries), activeTabId, setActiveTab, reorderTab, togglePinTab, closeTab, closeTabs, duplicateTab, closeAllTabs, restoreClosedTab, clearRecentlyClosedTabs, updateTab, openTzuratHaDaf, openBook, openBookInNewTab, openBookInBackground, openBooksInReadingTabs, openBookInActiveTab, openBookByTitle, openSearch,
+      recentlyClosedTabs: listRecentlyClosedTabs(closedTabEntries), activeTabId, setActiveTab, reorderTab, togglePinTab, closeTab, closeTabs, duplicateTab, closeAllTabs, restoreClosedTab, clearRecentlyClosedTabs, updateTab, openTzuratHaDaf, openBook, openBookInNewTab, openBookInBackground, openBooksInReadingTabs, openBookInActiveTab, openBookByTitle, openSearch, searchWindowOpen, openSearchWindow, closeSearchWindow, runComposedSearch,
       recentSearches, recordSearch, removeRecentSearch, clearRecentSearches,
       bookmarks, history, refreshUser, addBookmark, removeBookmark, saveHistory, clearHistory,
       setBookmarks: setVisibleBookmarks, setHistory: setVisibleHistory,
@@ -1217,7 +1239,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast, toastMsg, dialog, setDialog,
       toolsLauncherOpen, toggleToolsLauncher, closeToolsLauncher, openToolTab,
     }),
-    [screen, setScreen, library, libraryLoading, libraryError, loadLibrary, settings, updateSettings, replaceSettings, resetSettings, tabs, workspaces, activeWorkspaceId, createWorkspace, renameWorkspace, deleteWorkspace, switchWorkspace, togglePinWorkspace, saveWorkspaceSnapshot, moveTabsToWorkspace, closedTabEntries, activeTabId, setActiveTab, reorderTab, togglePinTab, closeTab, closeTabs, duplicateTab, closeAllTabs, restoreClosedTab, clearRecentlyClosedTabs, updateTab, openTzuratHaDaf, openBook, openBookInNewTab, openBookInBackground, openBooksInReadingTabs, openBookInActiveTab, openBookByTitle, openSearch, recentSearches, recordSearch, removeRecentSearch, clearRecentSearches, bookmarks, history, refreshUser, addBookmark, removeBookmark, saveHistory, clearHistory, setVisibleBookmarks, setVisibleHistory, removeHistoryItem, notes, saveNote, deleteNote, account, signOut, toast, toastMsg, dialog, toolsLauncherOpen, toggleToolsLauncher, closeToolsLauncher, openToolTab],
+    [screen, setScreen, library, libraryLoading, libraryError, loadLibrary, settings, updateSettings, replaceSettings, resetSettings, tabs, workspaces, activeWorkspaceId, createWorkspace, renameWorkspace, deleteWorkspace, switchWorkspace, togglePinWorkspace, saveWorkspaceSnapshot, moveTabsToWorkspace, closedTabEntries, activeTabId, setActiveTab, reorderTab, togglePinTab, closeTab, closeTabs, duplicateTab, closeAllTabs, restoreClosedTab, clearRecentlyClosedTabs, updateTab, openTzuratHaDaf, openBook, openBookInNewTab, openBookInBackground, openBooksInReadingTabs, openBookInActiveTab, openBookByTitle, openSearch, searchWindowOpen, openSearchWindow, closeSearchWindow, runComposedSearch, recentSearches, recordSearch, removeRecentSearch, clearRecentSearches, bookmarks, history, refreshUser, addBookmark, removeBookmark, saveHistory, clearHistory, setVisibleBookmarks, setVisibleHistory, removeHistoryItem, notes, saveNote, deleteNote, account, signOut, toast, toastMsg, dialog, toolsLauncherOpen, toggleToolsLauncher, closeToolsLauncher, openToolTab],
   );
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
