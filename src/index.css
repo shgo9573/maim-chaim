@@ -11,6 +11,7 @@
 @source "./components/BookSidebar.tsx";
 @source "./components/BookViewer.tsx";
 @source "./components/ReaderNotePreview.tsx";
+@source "./components/ReaderInlineLinkPreview.tsx";
 @source "./components/ReaderContextIconRow.tsx";
 @source "./components/ReaderDirectLinkMenu.tsx";
 @source "./components/ReaderCopyAsMenu.tsx";

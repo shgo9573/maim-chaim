@@ -4568,3 +4568,45 @@ Commits חדשים ב־main שנבדקו:
 - `src/components/ReadingScreen.tsx` משתמש בגובה הצורה המלאה, כך שהטאב מתחיל 3/4px מתחת לראש הכותרת ומגיע עד קו התחתון, במקום להיות נמוך מדי.
 - `test/frontend/windowLayout.test.ts` הורחב לבדיקת 29/36px.
 - בדיקת עזר מקומית נדרשת לאחר השינוי; עדיין אין בדיקת דפדפן לצורה עצמה.
+
+
+## 30 בנובמבר 2026 — תצוגות מקדימות inline לקישורי ספר
+
+### מעקב תחילת הריצה
+- נקודת תחילת `main`: 68f217ed1301943ec778343cb91038adb40276af.
+- נקראו `idid.md`, `newbugs.md`, `AGENTS.md` ו-`package.json`. ב-`newbugs.md` לא נמצא דיווח מוצר פתוח חדש; נשארו רשומות CI היסטוריות.
+- נסרקו 11 ענפים. תשעה ענפי arena מאחורי main ללא commits ייחודיים קדימה; `arena/4737a20d-maim-chaim` מאחור ב-commit אחד לאחר מיזוג PR #9. `arena/fd98a458-maim-chaim` נמצא commit אחד קדימה עם חלון חיפוש מפורט; נשאר לקריאה בלבד כדי לא לדרוס עבודה מקבילה.
+- commits עדכניים ב-main ממשימת הבוקר: `1f68e983` (הפעלת הכלים) ו-`3c59e49` (חלון חיפוש ייעודי). PR #9 מוזג ב-`68f217e`. לא שוכפלו.
+- משימת הממשק האחרונה היא PR #6 (צבעים ופינות) ומיזוגים קודמים של הכותרת/ספרייה/הגדרות; לא בוצע שינוי חזותי עצמאי במסגרת ריצה זו.
+- מקור לקריאה בלבד: `Otzaria/otzaria:dev`, HEAD `2c7edfdbdc2a1bedc14746a0545ab5c245e7bc4b`.
+
+### התנהגות המקור שאומתה
+- `lib/text_book/utils/link_preview_utils.dart`: `otzaria://inline-link` הוא קישור שניתן לתצוגה מקדימה בריחוף; במגע ההקשה פותחת תצוגה מקדימה. טעינת התוכן וה-reference מתחילה בזמן ההשהיה.
+- `lib/widgets/misc/link_preview_overlay.dart`: המקור מציג חלונית צפה אחת, מאפשר מעבר מהעוגן לחלונית בלי לסגור אותה, קיבוע בלחיצה, סגירה מחוץ לחלונית, פתיחת יעד וסגירה ב-Escape.
+- `lib/utils/text/html_link_handler.dart` ו-`lib/widgets/misc/inline_link_targets.dart`: קישור inline פותח ספר לפי path/index; לחיצת גלגל פותחת ספר ברקע.
+- הקבצים במקור נקראו מ-`dev` הנוכחי; לא נערכה כתיבה למקור.
+
+### הפער שאומת ב-main
+- `ReaderLinkPreview.tsx` כבר קיים ומשמש פריטי הפניה בתפריט ההקשר בלבד. הוא לא מחובר לקישורי inline בתוך גוף הספר.
+- `BookViewer.tsx` טיפל בלחיצה רגילה ובלחיצת גלגל, אך לא בריחוף/מיקוד על קישור inline ולא בפתיחת תצוגה מקדימה בהקשה במגע.
+- API התוכן הקיים `api.content(bookId, start, end)` מאפשר לטעון שורה אחת מספר היעד; אין צורך בשינוי Backend או בחוזה API.
+
+### מימוש
+- נוסף `src/utils/readerInlineLinkPreview.ts`: פתרון בטוח של קישור inline רק כאשר נמצא ספר יעד יחיד ופעיל בקטלוג; עיצוב טקסט התצוגה כטקסט פשוט, מנורמל ומוגבל ל-420 תווים.
+- נוסף `src/components/ReaderInlineLinkPreview.tsx`: חלונית צפה עם מיקום רספונסיבי, טעינה/שגיאה/תוכן חסר, כותרת והפניה, פתיחה רגילה/ברקע, סגירה, Escape, מעבר סמן וקיבוע.
+- `src/components/BookViewer.tsx`: נוספו event delegation לריחוף, יציאה, מיקוד ומגע; טעינת שורת יעד אחת בלבד; ביטול בקשות ישנות; שמירת פעולת הלחיצה הרגילה ולחיצת הגלגל.
+- `src/index.css`: נרשם רכיב החלונית ב-Tailwind `@source` כדי שכל המחלקות ייכללו ב-build.
+
+### קבצים ובדיקות
+- `src/utils/readerInlineLinkPreview.ts` — חדש.
+- `src/components/ReaderInlineLinkPreview.tsx` — חדש.
+- `src/components/BookViewer.tsx` — חיבור מחזור החיים לקורא.
+- `src/index.css` — רישום סריקת Tailwind.
+- `test/frontend/readerInlineLinkPreview.test.ts` — 4 בדיקות: פתרון יעד, סוגי קישורים שאינם preview, יעד חסר/עמום/פגום ותקנון/קיטוע תוכן.
+- לא קיימת סביבת checkout מקומית של המאגר בריצה זו; לכן לא הורצו כאן `npm run lint`, `npm run typecheck:frontend`, `npm run test:frontend` או `npm run build`. בדיקת ה-push/CI האוטומטית תיבדק לאחר commit; אין לטעון להצלחה לפני קבלת תוצאה.
+- אין שינוי במנוע החיפוש, שירות החיפוש או API/payload של חיפוש; אין שינוי בשרת, DNS או פריסה ידנית; אין PDF.
+
+### פערים שנותרו
+- תצוגות מקדימות של `otzaria://book-note`, `otzaria://note-marker` ו-`otzaria://anchor` עדיין לא מומשו; יש לבדוק תחילה אם תוכן ההערות והקישורים זמין ב-API הקיים בלי שינוי חוזה חיפוש.
+- נדרשת בדיקת דפדפן בפועל במחשב ובמגע: מעבר מהעוגן לחלונית, קיבוע, סגירה, Escape, פתיחה ברקע וקישורי יעד חסרים.
+- קישורי `book://` נשארים פתיחה רגילה/ניווט; המקור לא מסווג אותם כ-preview hoverable.
