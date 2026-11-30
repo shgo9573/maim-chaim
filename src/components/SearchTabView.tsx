@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { BookOpen, Clock3, Menu, Search, SlidersHorizontal, Settings2, X, ChevronDown, MoreVertical } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
-import type { ContentLine, SearchResultItem, SearchTab } from '../types';
+import type { ComposedSearchOptions, ContentLine, SearchResultItem, SearchTab } from '../types';
 import type { LibNode } from '../utils/library';
 import { highlight, normalizeHe, processHtml } from '../utils/text';
 import { Btn, EmptyState, Select, Spinner } from './ui';
@@ -15,23 +15,8 @@ import { buildSearchResultBackgroundOpen, type SearchResultBackgroundOpen } from
 import { GEMINI_API_KEY_STORAGE, GEMINI_SEARCH_MODE_STORAGE, searchWithGemini } from '../services/geminiSearch';
 import { OPTION_ABBREVIATIONS, SEARCH_OPTION_KEYS, SUFFIX_OPTION_KEYS, toSubscript, prepareQueryParams, type AlternativeWordsMap, type CustomSpacingMap, type SearchOptionsMap, type SearchOptionKey } from '../utils/searchQueryBuilder';
 
-interface Opts {
-  mode: 'advanced' | 'exact' | 'phrase' | 'fuzzy';
-  category: string;
-  limit: number;
-  sortBy: 'catalogue' | 'relevance' | 'generation';
-  gematria: boolean;
-  slop: number;
-  proximityScope: 'wordDistance' | 'sameParagraph' | 'sameSection';
-  grouping: 'none' | 'sameSection' | 'identicalText' | 'byBook';
-  // עץ ספרים (facets): נתיבי קטגוריות נבחרות + ספרים שנבחרו באופן פרטני
-  categories: string[];
-  bookIds: number[];
-  // אפשרויות פר-מילה (מפתח `${word}_${i}`), מילים חלופיות ומרווחים מותאמים — זהים לאפליקציה
-  wordOptions: SearchOptionsMap;
-  alternativeWords: AlternativeWordsMap;
-  customSpacing: CustomSpacingMap;
-}
+// אפשרויות החיפוש — מבנה משותף עם חלון החיפוש (ComposedSearchOptions)
+type Opts = ComposedSearchOptions;
 interface SearchResultContextMenuState {
   open: SearchResultBackgroundOpen;
   x: number;
@@ -265,7 +250,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
   const lang = settings.interfaceLanguage;
   const cached = cache.get(tab.id);
   const [q, setQ] = useState(cached?.q ?? tab.query);
-  const [opts, setOpts] = useState<Opts>({ ...defaultOpts, ...(cached?.opts ?? {}) });
+  const [opts, setOpts] = useState<Opts>({ ...defaultOpts, ...(tab.searchOpts ?? {}), ...(cached?.opts ?? {}) });
   const [results, setResults] = useState<SearchResultItem[] | null>(cached?.results ?? null);
   const [total, setTotal] = useState(cached?.total ?? 0);
   const [scannedCount, setScannedCount] = useState(cached?.scannedCount ?? cached?.results?.length ?? 0);
@@ -273,7 +258,8 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(cached?.error ?? '');
-  const [showOpts, setShowOpts] = useState(false);
+  // חלון האפשרויות פתוח כברירת מחדש בלשונית חדשה (אצל האתר הישן הוא נסגר אחרי חיפוש)
+  const [showOpts, setShowOpts] = useState(() => !cached?.results);
   const [showGeminiSettings, setShowGeminiSettings] = useState(false);
   const [geminiEnabled, setGeminiEnabled] = useState(() => {
     try { return localStorage.getItem(GEMINI_SEARCH_MODE_STORAGE) === 'true'; } catch { return false; }

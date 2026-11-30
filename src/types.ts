@@ -1,4 +1,25 @@
+import type { AlternativeWordsMap, CustomSpacingMap, SearchOptionsMap } from './utils/searchQueryBuilder';
+
 export type ID = number | string;
+
+/** אפשרויות חיפוש שהורכבו בחלון החיפוש (SearchWindow) — זהות למבנה באפליקציה */
+export interface ComposedSearchOptions {
+  mode: 'advanced' | 'exact' | 'phrase' | 'fuzzy';
+  category: string;
+  limit: number;
+  sortBy: 'catalogue' | 'relevance' | 'generation';
+  gematria: boolean;
+  slop: number;
+  proximityScope: 'wordDistance' | 'sameParagraph' | 'sameSection';
+  grouping: 'none' | 'sameSection' | 'identicalText' | 'byBook';
+  // עץ ספרים (facets): נתיבי קטגוריות נבחרות + ספרים שנבחרו באופן פרטני
+  categories: string[];
+  bookIds: number[];
+  // אפשרויות פר-מילה (מפתח `${word}_${i}`), מילים חלופיות ומרווחים מותאמים — זהים לאפליקציה
+  wordOptions: SearchOptionsMap;
+  alternativeWords: AlternativeWordsMap;
+  customSpacing: CustomSpacingMap;
+}
 
 export interface BookItem {
   id: ID;
@@ -374,6 +395,8 @@ export interface SearchTab {
   kind: 'search';
   title: string;
   query: string;
+  /** אפשרויות שהורכבו בחלון החיפוש — מיושמות בריצה האוטומטית של הלשונית החדשה */
+  searchOpts?: ComposedSearchOptions;
 }
 
 export interface TzuratHaDafTab {
