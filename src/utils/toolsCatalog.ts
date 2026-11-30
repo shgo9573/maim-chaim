@@ -65,5 +65,9 @@ export const AVAILABLE_TOOL_IDS = new Set([
   'builtin.shamor_zachor',
   'builtin.notes',
   'builtin.measurements',
+  'builtin.tikkun_korim',
   'builtin.gematria',
+  'builtin.aramaic_dictionary',
+  'builtin.acronyms_dictionary',
+  'builtin.biographies',
 ]);

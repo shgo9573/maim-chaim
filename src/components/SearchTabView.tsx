@@ -273,7 +273,8 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(cached?.error ?? '');
-  const [showOpts, setShowOpts] = useState(false);
+  // חלון האפשרויות פתוח כברירת מחדש בלשונית חדשה (אצל האתר הישן הוא נסגר אחרי חיפוש)
+  const [showOpts, setShowOpts] = useState(() => !cached?.results);
   const [showGeminiSettings, setShowGeminiSettings] = useState(false);
   const [geminiEnabled, setGeminiEnabled] = useState(() => {
     try { return localStorage.getItem(GEMINI_SEARCH_MODE_STORAGE) === 'true'; } catch { return false; }

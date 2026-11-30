@@ -7,6 +7,8 @@ import CalendarZmanim from './CalendarZmanim';
 import ShamorZachor from './ShamorZachor';
 import MeasurementConverter from './MeasurementConverter';
 import GematriaSearch from './GematriaSearch';
+import TikkunKorim from './TikkunKorim';
+import LexiconSearchTool, { ARAMAIC_CONFIG, ACRONYMS_CONFIG, BIOGRAPHIES_CONFIG } from './LexiconSearchTool';
 import { filterAndSortPersonalNotes } from '../utils/personalNotes';
 
 export default function ToolTabView({ tab }: { tab: ToolTab }) {
@@ -21,6 +23,14 @@ export default function ToolTabView({ tab }: { tab: ToolTab }) {
       return <GematriaSearch />;
     case 'builtin.notes':
       return <NotesTool />;
+    case 'builtin.tikkun_korim':
+      return <TikkunKorim />;
+    case 'builtin.aramaic_dictionary':
+      return <LexiconSearchTool config={ARAMAIC_CONFIG} />;
+    case 'builtin.acronyms_dictionary':
+      return <LexiconSearchTool config={ACRONYMS_CONFIG} />;
+    case 'builtin.biographies':
+      return <LexiconSearchTool config={BIOGRAPHIES_CONFIG} />;
     default:
       return (
         <div className="flex h-full items-center justify-center bg-panel text-on-variant">
