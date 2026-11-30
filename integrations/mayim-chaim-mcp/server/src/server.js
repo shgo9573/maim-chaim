@@ -271,7 +271,7 @@ app.use('/mcp', (req, res, next) => {
 });
 
 app.get('/health', (_req, res) => {
-  res.status(200).json({ ok: true, service: APP_NAME, version: APP_VERSION, upstreamBaseUrl: BASE_URL, now: new Date().toISOString() });
+  res.status(200).json({ ok: true, service: APP_NAME, version: APP_VERSION, upstreamBaseUrl: BASE_URL, publicReaderBaseUrl: PUBLIC_URL, now: new Date().toISOString() });
 });
 
 // MCP uses stateful Streamable HTTP sessions. Each client gets its own server/transport,
