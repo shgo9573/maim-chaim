@@ -19,6 +19,10 @@ export interface ComposedSearchOptions {
   wordOptions: SearchOptionsMap;
   alternativeWords: AlternativeWordsMap;
   customSpacing: CustomSpacingMap;
+  /** שאילתת החרגה ("ללא") מחלון החיפוש — תוצאות שמכילות את המילים האלו לא יופיעו */
+  negativeQuery?: string;
+  /** שמור על סדר המילים המקורי (false = כל סדר) — כמו בתוכנה */
+  anyOrder?: boolean;
 }
 
 export interface BookItem {
