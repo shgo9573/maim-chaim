@@ -372,8 +372,10 @@ function filterSearchResponse(data: any, allowedIds: Set<number>): any {
     // The Rust search index may return a hit without its source line text.
     // Recover just those exact lines in one batched SQLite query so results normally
     // show their excerpt immediately instead of requiring a click to load the preview.
+    // קאפ 120: שחזור 300 קטעים מה-DB המלא גורם להשהיה בין קבלת תשובת המנוע לשליחתה.
+    // השורות שלא שוחזרו עדיין מציגות תצוגה מקדימה בלחיצה.
     if (filtered.results.length > 0 && isSeforimDbAvailable()) {
-      const missingText = filtered.results.filter((item: any) => !hasSearchResultText(item)).slice(0, 300);
+      const missingText = filtered.results.filter((item: any) => !hasSearchResultText(item)).slice(0, 120);
       if (missingText.length > 0) {
         const snippets = getBookLineSnippets(missingText.map((item: any) => ({
           bookId: item?.book_id ?? item?.bookId ?? item?.id,
@@ -2114,8 +2116,16 @@ app.post('/api/search', searchRateLimiter, requireSearchToken, async (req, res) 
   const categoryScoped = Array.isArray(category)
     ? category.length > 0
     : Boolean(category);
-  if (categoryScoped && category) {
-    const categoryBookIds = getBookIdsForCategory(category);
+  // עץ הספרים: הלקוח עשוי לשלוח גם categories (נתיבי קטגוריות) לצד category רגיל — מאחדים את שניהם
+  const treeCategories: string[] | undefined = Array.isArray(req.body?.categories)
+    ? (req.body.categories as string[]).filter((value: any) => String(value).trim() !== '')
+    : undefined;
+  if (categoryScoped && (category || treeCategories)) {
+    const scopeInputs = [
+      ...(category ? (Array.isArray(category) ? category : [category]) : []),
+      ...(treeCategories ?? []),
+    ];
+    const categoryBookIds = getBookIdsForCategory(scopeInputs);
     if (categoryBookIds && categoryBookIds.length > 0) {
       if (Array.isArray(searchPayload.book_ids) && searchPayload.book_ids.length > 0) {
         // The client selected whole categories (facets tree) AND individual books:
@@ -2156,6 +2166,7 @@ app.post('/api/search', searchRateLimiter, requireSearchToken, async (req, res) 
   const searchUrl = process.env.SEARCH_SERVICE_URL || 'http://localhost:8080/search';
 
   try {
+    const tEngineStart = Date.now();
     const response = await fetch(searchUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2187,8 +2198,14 @@ app.post('/api/search', searchRateLimiter, requireSearchToken, async (req, res) 
       });
     }
 
-    const results = await response.json();
-    return res.json(filterSearchResponse(results, allowedIds));
+    const engineMs = Date.now() - tEngineStart;
+    const tFilterStart = Date.now();
+    const filteredPayload = filterSearchResponse(await response.json(), allowedIds);
+    const postMs = Date.now() - tFilterStart;
+    if (postMs > 100) {
+      console.warn(`[Search Timing] engine=${engineMs}ms, post-filter=${postMs}ms (שחזור קטעים/סינון)`);
+    }
+    return res.json(filteredPayload);
   } catch (error: any) {
     console.warn(`[Search Service Notice] Local search service unavailable at ${searchUrl}, trying remote server:`, error.message);
     try {
