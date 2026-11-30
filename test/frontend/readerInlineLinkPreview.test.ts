@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { BookItem } from '../../src/types';
 import {
   formatReaderInlineLinkPreviewText,
+  isReaderInlinePreviewHoverPointer,
   resolveReaderInlineLinkPreviewTarget,
 } from '../../src/utils/readerInlineLinkPreview';
 
@@ -44,4 +45,11 @@ test('HTML preview text is plain, whitespace-normalized and bounded', () => {
   assert.equal(formatReaderInlineLinkPreviewText('<b>שלום</b>&nbsp; עולם'), 'שלום עולם');
   assert.equal(formatReaderInlineLinkPreviewText('abcdefg', 6), 'abcde…');
   assert.equal(formatReaderInlineLinkPreviewText('<i></i>'), '');
+});
+
+
+test('touch preview is tap-driven while mouse and pen use hover', () => {
+  assert.equal(isReaderInlinePreviewHoverPointer('touch'), false);
+  assert.equal(isReaderInlinePreviewHoverPointer('mouse'), true);
+  assert.equal(isReaderInlinePreviewHoverPointer('pen'), true);
 });

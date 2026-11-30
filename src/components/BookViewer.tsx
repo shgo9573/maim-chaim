@@ -14,7 +14,7 @@ import { EXCLUDED_BOOK_NOTICE, isExcludedBook } from '../utils/bookFilter';
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
 import { findReaderLinkTocLine, parseReaderLinkTarget, readerAnchorMatches, readerLinkCanOpenInBackground } from '../utils/readerLinks';
 import { planReaderLinkOpen } from '../utils/readerLinkOpen';
-import { formatReaderInlineLinkPreviewText, resolveReaderInlineLinkPreviewTarget } from '../utils/readerInlineLinkPreview';
+import { formatReaderInlineLinkPreviewText, isReaderInlinePreviewHoverPointer, resolveReaderInlineLinkPreviewTarget } from '../utils/readerInlineLinkPreview';
 
 import { findUniqueReaderCommentaryBook, groupReaderCommentaryLinks } from '../utils/readerCommentaryContextMenu';
 import { groupReaderReferenceLinks } from '../utils/readerReferenceContextMenu';
@@ -212,7 +212,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const inlinePreviewShowTimerRef = useRef<number | null>(null);
   const inlinePreviewHideTimerRef = useRef<number | null>(null);
   const inlinePreviewPinnedRef = useRef(false);
-  const readerPointerTypeRef = useRef<string | null>(null);
+  const readerPointerTypeRef = useRef<{ type: string; anchor: HTMLAnchorElement } | null>(null);
 
   const clearInlinePreviewTimers = useCallback(() => {
     if (inlinePreviewShowTimerRef.current !== null) {
@@ -1070,11 +1070,15 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   };
 
   const handleReaderPointerDownCapture = (event: React.PointerEvent<HTMLDivElement>) => {
-    readerPointerTypeRef.current = event.pointerType;
+    const target = event.target instanceof Element ? event.target : null;
+    const anchor = target?.closest<HTMLAnchorElement>('a[href]');
+    readerPointerTypeRef.current = anchor && event.currentTarget.contains(anchor)
+      ? { type: event.pointerType, anchor }
+      : null;
   };
 
   const handleReaderPointerOver = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'touch') return;
+    if (!isReaderInlinePreviewHoverPointer(event.pointerType)) return;
     const target = event.target instanceof Element ? event.target : null;
     const anchor = target?.closest<HTMLAnchorElement>('a[href]');
     if (!anchor || !event.currentTarget.contains(anchor)) return;
@@ -1084,6 +1088,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   };
 
   const handleReaderPointerOut = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!isReaderInlinePreviewHoverPointer(event.pointerType)) return;
     const target = event.target instanceof Element ? event.target : null;
     const anchor = target?.closest<HTMLAnchorElement>('a[href]');
     if (!anchor || !event.currentTarget.contains(anchor)) return;
@@ -1107,7 +1112,9 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     const href = anchor.getAttribute('href');
     if (!href) return;
 
-    const pointerType = readerPointerTypeRef.current;
+    const pointerType = readerPointerTypeRef.current?.anchor === anchor
+      ? readerPointerTypeRef.current.type
+      : null;
     readerPointerTypeRef.current = null;
 
     const noteTarget = parseReaderPersonalNoteHref(href);

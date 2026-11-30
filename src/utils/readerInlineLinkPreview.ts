@@ -31,3 +31,9 @@ export function formatReaderInlineLinkPreviewText(html: string, maxLength = 420)
   const limit = Number.isFinite(maxLength) ? Math.max(1, Math.floor(maxLength)) : 420;
   return plain.length > limit ? plain.slice(0, limit - 1).trimEnd() + '…' : plain;
 }
+
+
+/** Touch opens the preview on tap and must not schedule hover dismissal. */
+export function isReaderInlinePreviewHoverPointer(pointerType: string): boolean {
+  return pointerType !== 'touch';
+}

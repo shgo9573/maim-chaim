@@ -4602,11 +4602,18 @@ Commits חדשים ב־main שנבדקו:
 - `src/components/ReaderInlineLinkPreview.tsx` — חדש.
 - `src/components/BookViewer.tsx` — חיבור מחזור החיים לקורא.
 - `src/index.css` — רישום סריקת Tailwind.
-- `test/frontend/readerInlineLinkPreview.test.ts` — 4 בדיקות: פתרון יעד, סוגי קישורים שאינם preview, יעד חסר/עמום/פגום ותקנון/קיטוע תוכן.
-- לא קיימת סביבת checkout מקומית של המאגר בריצה זו; לכן לא הורצו כאן `npm run lint`, `npm run typecheck:frontend`, `npm run test:frontend` או `npm run build`. בדיקת ה-push/CI האוטומטית תיבדק לאחר commit; אין לטעון להצלחה לפני קבלת תוצאה.
+- `test/frontend/readerInlineLinkPreview.test.ts` — 5 בדיקות: פתרון יעד, סוגי קישורים שאינם preview, יעד חסר/עמום/פגום, תקנון/קיטוע תוכן והבחנה בין touch לריחוף.
+- GitHub Actions run `46435112544` (30.11.2026) הסתיים `success`: Typecheck project, Typecheck frontend, Frontend tests (368/368), Build Beta frontend, Configure SSH ו-Deploy only to the Beta directory — כולם success. הפריסה בוצעה על ידי workflow ה-push הקיים בלבד; לא בוצעה פריסה ידנית.
 - אין שינוי במנוע החיפוש, שירות החיפוש או API/payload של חיפוש; אין שינוי בשרת, DNS או פריסה ידנית; אין PDF.
 
 ### פערים שנותרו
 - תצוגות מקדימות של `otzaria://book-note`, `otzaria://note-marker` ו-`otzaria://anchor` עדיין לא מומשו; יש לבדוק תחילה אם תוכן ההערות והקישורים זמין ב-API הקיים בלי שינוי חוזה חיפוש.
 - נדרשת בדיקת דפדפן בפועל במחשב ובמגע: מעבר מהעוגן לחלונית, קיבוע, סגירה, Escape, פתיחה ברקע וקישורי יעד חסרים.
 - קישורי `book://` נשארים פתיחה רגילה/ניווט; המקור לא מסווג אותם כ-preview hoverable.
+
+
+### תיקון QA — שמירת תצוגה במגע ומיקוד קישור
+- בבדיקת מחזור החיים לאחר ה-CI נמצא ש-`pointerout` של התקן מגע עלול לתזמן סגירה מיד לאחר הקשה, בניגוד להתנהגות המקור שבה תצוגת inline-link נפתחת בהקשה ונשארת זמינה עד בחירה/הקשה מחוץ לחלונית.
+- תוקן `BookViewer.tsx`: אירועי pointerout של touch אינם מפעילים סגירת hover; זיהוי סוג ההתקן משויך כעת לעוגן המדויק שעליו נעשתה ההקשה, כדי שלא תישאר העדפת touch לאחר אינטראקציה אחרת.
+- נוספה `isReaderInlinePreviewHoverPointer` ובדיקת יחידה למגע, עכבר ועט.
+- ה-CI של ה-commit הקודם כבר עבר במלואו (run `46435112544`); ה-commit הנוכחי יפעיל בדיקת push נוספת.
