@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 // Small regression tests for the most important pure behavior. These do not make network calls.
 const PUBLIC_URL = 'https://otzaria.duckdns.org';
+const API_BASE_URL = 'https://maimc.duckdns.org'; // May remain the upstream API host, not the user-facing reader host.
 function makeDirectLink(bookId, lineIndex) {
   return `${PUBLIC_URL}/?book=${encodeURIComponent(String(bookId))}&line=${encodeURIComponent(String(lineIndex))}`;
 }
@@ -18,6 +19,12 @@ function addReaderLinks(value) {
   }
   return out;
 }
+
+test('uses the canonical reader host even when the API host is secondary', () => {
+  const link = makeDirectLink(12, 34);
+  assert.equal(new URL(link).origin, PUBLIC_URL);
+  assert.notEqual(new URL(link).origin, API_BASE_URL);
+});
 
 test('adds direct reader link for camelCase API fields', () => {
   const r = addReaderLinks({ bookId: 12, lineIndex: 34, snippet: 'מקור' });
