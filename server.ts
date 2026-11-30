@@ -372,10 +372,10 @@ function filterSearchResponse(data: any, allowedIds: Set<number>): any {
     // The Rust search index may return a hit without its source line text.
     // Recover just those exact lines in one batched SQLite query so results normally
     // show their excerpt immediately instead of requiring a click to load the preview.
-    // קאפ 120: שחזור 300 קטעים מה-DB המלא גורם להשהיה בין קבלת תשובת המנוע לשליחתה.
-    // השורות שלא שוחזרו עדיין מציגות תצוגה מקדימה בלחיצה.
+    // קאפ 20: רק התוצאות שנראות מיד במסך — שחזור גדול כאן מעכב את התשובה ומעמיס על השרת.
+    // יתר השורות מושלמות על ידי הדפדפן ברקע דרך /api/search-snippets.
     if (filtered.results.length > 0 && isSeforimDbAvailable()) {
-      const missingText = filtered.results.filter((item: any) => !hasSearchResultText(item)).slice(0, 120);
+      const missingText = filtered.results.filter((item: any) => !hasSearchResultText(item)).slice(0, 20);
       if (missingText.length > 0) {
         const snippets = getBookLineSnippets(missingText.map((item: any) => ({
           bookId: item?.book_id ?? item?.bookId ?? item?.id,
@@ -2227,6 +2227,23 @@ app.post('/api/search', searchRateLimiter, requireSearchToken, async (req, res) 
       error: 'Search engine service unavailable',
       message: 'שירות החיפוש אינו זמין כעת, אנא נסה שוב מאוחר יותר.'
     });
+  }
+});
+
+// השלמת קטעי תוצאות ברקע — הדפדפן מבקש את השורות שחסרות לו (עד 200 בבקשה)
+// במקום שהשרת ישחזר הכול בתוך בקשת החיפוש. קאש LRU בתוך getBookLineSnippets מונע שאילתות חוזרות.
+app.post('/api/search-snippets', async (req, res) => {
+  try {
+    const refs = Array.isArray(req.body?.refs) ? req.body.refs.slice(0, 200) : [];
+    if (refs.length === 0) {
+      return res.json({ snippets: {} });
+    }
+    const snippets = getBookLineSnippets(
+      refs.map((ref: any) => ({ bookId: ref?.bookId, lineIndex: ref?.lineIndex })),
+    );
+    return res.json({ snippets: Object.fromEntries(snippets) });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'Failed to load snippets', message: err.message });
   }
 });
 

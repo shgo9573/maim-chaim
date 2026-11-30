@@ -85,6 +85,9 @@ const enc = (id: ID) => encodeURIComponent(String(id));
 export const api = {
   status: () => request<ServerStatus>('/status'),
   searchHealth: () => request<{ status: string; engine?: string; indexedBooks?: number }>('/search-health'),
+  // השלמת קטעי תוצאות ברקע — השרת מחזיר מילון "bookId:lineIndex" → טקסט
+  searchSnippets: (refs: Array<{ bookId: number; lineIndex: number }>) =>
+    request<{ snippets: Record<string, string> }>('/search-snippets', { method: 'POST', json: { refs } }),
   libraryTree: async (): Promise<CatalogData> => {
     const data = await request<CatalogData>('/library/tree');
     // The server intentionally omits mapped books from the catalog; keep their

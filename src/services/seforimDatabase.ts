@@ -857,6 +857,10 @@ export function getBookContentFromDb(
  * Keys are "bookId:lineIndex" so the search API can fill missing result snippets without
  * requesting a whole book for every hit.
  */
+// קאש LRU לקטעי שורות ששוחזרו — מונע שאילתות חוזרות על אותן שורות מכל החיפושים והמשתמשים
+const lineSnippetCache = new Map<string, string>();
+const LINE_SNIPPET_CACHE_MAX = 4000;
+
 export function getBookLineSnippets(
   refs: Array<{ bookId: number | string; lineIndex: number }>
 ): Map<string, string> {
@@ -870,7 +874,17 @@ export function getBookLineSnippets(
     const lineIndex = Number(ref?.lineIndex);
     if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(bookId) || bookId <= 0 ||
         !Number.isSafeInteger(lineIndex) || lineIndex < 0) continue;
-    unique.set(`${bookId}:${lineIndex}`, { bookId, lineIndex });
+    const key = `${bookId}:${lineIndex}`;
+    // פגיעה בקאש — ללא שאילתה בכלל
+    const cached = lineSnippetCache.get(key);
+    if (cached !== undefined) {
+      snippets.set(key, cached);
+      // refresh LRU order
+      lineSnippetCache.delete(key);
+      lineSnippetCache.set(key, cached);
+      continue;
+    }
+    unique.set(key, { bookId, lineIndex });
     if (unique.size >= 300) break;
   }
   if (unique.size === 0) return snippets;
@@ -907,7 +921,16 @@ export function getBookLineSnippets(
       );
       for (const row of rows) {
         const content = decodeStoredLineContent(row.content, useSplitContent);
-        if (content.trim()) snippets.set(`${row.bookId}:${Number(row.lineIndex)}`, content);
+        if (content.trim()) {
+          const key = `${row.bookId}:${Number(row.lineIndex)}`;
+          snippets.set(key, content);
+          // הכנסה לקאש עם פינוי LRU כשחורג
+          if (lineSnippetCache.size >= LINE_SNIPPET_CACHE_MAX) {
+            const oldest = lineSnippetCache.keys().next().value;
+            if (oldest !== undefined) lineSnippetCache.delete(oldest);
+          }
+          lineSnippetCache.set(key, content);
+        }
       }
     }
   } catch (error: any) {

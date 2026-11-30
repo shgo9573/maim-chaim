@@ -397,6 +397,29 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
     return params;
   };
 
+  // השלמת קטעי תוצאות ברקע: השרת משחזר רק את 20 הראשונות (מה שנראה מיד), וכאן הדפדפן
+  // מבקש את השאר בבקשה נפרדת — החיפוש עצמו חוזר מהר והשרת לא נטען בשאילתות כבדות.
+  const recoverMissingSnippets = useCallback(async (base: SearchResultItem[]) => {
+    const missing = base.filter((r) => !hasVisibleSnippet(r.snippet)).slice(0, 200);
+    if (missing.length === 0) return;
+    try {
+      const res = await api.searchSnippets(missing.map((r) => ({ bookId: Number(r.bookId), lineIndex: Number(r.lineIndex) })));
+      const filled = res?.snippets && Object.keys(res.snippets).length > 0;
+      if (!filled) return;
+      setResults((prev) => {
+        if (!prev) return prev;
+        const next = prev.map((r) => {
+          const text = res.snippets[`${Number(r.bookId)}:${Number(r.lineIndex)}`];
+          return text && !hasVisibleSnippet(r.snippet) ? { ...r, snippet: text } : r;
+        });
+        persist({ results: next });
+        return next;
+      });
+    } catch {
+      // שקט — השורות נשארות עם תצוגה מקדימה בלחיצה
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const run = useCallback(
     async (query: string, o: Opts) => {
       const text = query.trim();
@@ -425,6 +448,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
           q: text,
           opts: o,
         });
+        void recoverMissingSnippets(r.results);
       } catch (e) {
         const msg = (e as Error).message;
         setError(msg);
@@ -434,7 +458,7 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [recordSearch, tab.id, updateTab],
+    [recordSearch, tab.id, updateTab, recoverMissingSnippets],
   );
 
   const runGemini = async (query: string, o: Opts) => {
