@@ -1,27 +1,32 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BookOpen, Clock3, Search, SlidersHorizontal, Settings2, X, ChevronDown, MoreVertical } from 'lucide-react';
+import { BookOpen, Clock3, Menu, Minus, Plus, Search, SlidersHorizontal, Settings2, X, ChevronDown, MoreVertical } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { ContentLine, SearchResultItem, SearchTab } from '../types';
+import type { LibNode } from '../utils/library';
 import { highlight, normalizeHe, processHtml } from '../utils/text';
-import { Btn, EmptyState, Select, Spinner, Switch } from './ui';
+import { Btn, EmptyState, Select, Spinner } from './ui';
 import { fontStack } from './CommentaryPanel';
 import { t } from '../i18n';
 import { isExcludedBook } from '../utils/bookFilter';
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
 import { buildSearchResultBackgroundOpen, type SearchResultBackgroundOpen } from '../utils/searchResultContextMenu';
 import { GEMINI_API_KEY_STORAGE, GEMINI_SEARCH_MODE_STORAGE, searchWithGemini } from '../services/geminiSearch';
+import { OPTION_ABBREVIATIONS, SEARCH_OPTION_KEYS, SUFFIX_OPTION_KEYS, toSubscript, prepareQueryParams, type AlternativeWordsMap, type CustomSpacingMap, type SearchOptionsMap, type SearchOptionKey } from '../utils/searchQueryBuilder';
 
 interface Opts {
-  mode: 'advanced' | 'exact' | 'phrase' | 'fuzzy';
-  category: string;
-  limit: number;
-  sortBy: 'catalogue' | 'relevance' | 'generation';
-  gematria: boolean;
+  mode: 'advanced' | 'exact' | 'fuzzy';
   slop: number;
-  proximityScope: 'wordDistance' | 'sameParagraph' | 'sameSection';
-  grouping: 'none' | 'sameSection' | 'identicalText' | 'byBook';
+  numResults: number;
+  sortBy: 'relevance' | 'catalogue';
+  // עץ ספרים (facets): נתיבי קטגוריות נבחרות + ספרים שנבחרו באופן פרטני
+  categories: string[];
+  bookIds: number[];
+  // אפשרויות פר-מילה (מפתח `${word}_${i}`), מילים חלופיות ומרווחים מותאמים — זהים לאפליקציה
+  wordOptions: SearchOptionsMap;
+  alternativeWords: AlternativeWordsMap;
+  customSpacing: CustomSpacingMap;
 }
 interface SearchResultContextMenuState {
   open: SearchResultBackgroundOpen;
@@ -38,7 +43,7 @@ interface Cached {
   opts: Opts;
 }
 const cache = new Map<string, Cached>();
-const defaultOpts: Opts = { mode: 'advanced', category: 'all', limit: 100, sortBy: 'relevance', gematria: false, slop: 0, proximityScope: 'wordDistance', grouping: 'none' };
+const defaultOpts: Opts = { mode: 'advanced', slop: 0, numResults: 100, sortBy: 'catalogue', categories: [], bookIds: [], wordOptions: {}, alternativeWords: {}, customSpacing: {} };
 const resultKey = (r: SearchResultItem) => `${r.bookId}:${r.lineIndex}:${r.bookTitle}`;
 
 function hasVisibleSnippet(value: string | undefined): boolean {
@@ -109,6 +114,187 @@ function generationRankForResult(heEra: string | undefined, categoryPath: string
   return eraRank;
 }
 
+/** שורת תוצאה ממוחזרת — עיבוד ה-HTML (processHtml+highlight) נעשה פעם אחת לכל שורה ולא בכל רינדור */
+const SearchResultRow = memo(function SearchResultRow({
+  r,
+  selected,
+  menuOpen,
+  textOpts,
+  lastQ,
+  fontFamily,
+  handlers,
+}: {
+  r: SearchResultItem;
+  selected: boolean;
+  menuOpen: boolean;
+  textOpts: { nikud: boolean; teamim: boolean; punctuation: boolean; holyName: string };
+  lastQ: string;
+  fontFamily: string;
+  handlers: {
+    onPreview: (r: SearchResultItem) => void;
+    onOpen: (r: SearchResultItem) => void;
+    onBackgroundOpen: (r: SearchResultItem) => void;
+    onContextMenu: (r: SearchResultItem, x: number, y: number, el: HTMLElement) => void;
+    onMenu: (r: SearchResultItem, x: number, y: number, el: HTMLElement) => void;
+    onContextMenuShortcut: (r: SearchResultItem, el: HTMLElement, shift: boolean, key: string) => void;
+    dismissContextMenu: () => void;
+  };
+}) {
+  const key = resultKey(r);
+  const displaySnippet = hasVisibleSnippet(r.snippet) ? String(r.snippet) : '';
+  const html = useMemo(() => highlight(processHtml(displaySnippet, textOpts), lastQ), [displaySnippet, textOpts, lastQ]);
+  return (
+    <div key={key} className="search-result-row group relative mb-2">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onClick={() => handlers.onPreview(r)}
+        onDoubleClick={() => handlers.onOpen(r)}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          handlers.onContextMenu(r, event.clientX, event.clientY, event.currentTarget);
+        }}
+        onAuxClick={(event) => {
+          if (event.button !== 1) return;
+          event.preventDefault();
+          handlers.onBackgroundOpen(r);
+        }}
+        onKeyDown={(event) => handlers.onContextMenuShortcut(r, event.currentTarget, event.shiftKey, event.key)}
+        className={`fade-in block w-full rounded-lg border px-4 py-3 pe-10 text-start transition ${selected ? 'border-primary/50 bg-primary/5' : 'border-outline-variant bg-surface-1 hover:bg-surface-3'}`}
+      >
+        <div className="flex items-baseline gap-2">
+          <span className="font-bold text-primary">{r.bookTitle}</span>
+          {r.reference && <span className="text-sm text-on-variant">{r.reference}</span>}
+          <span className="shrink-0 text-xs text-on-variant">שורה {r.lineIndex}</span>
+        </div>
+        {r.categoryPath && <div className="mb-1 text-xs text-on-variant">{r.categoryPath}</div>}
+        {hasVisibleSnippet(displaySnippet) ? (
+          <div
+            dir="rtl"
+            className="book-text mt-1 line-clamp-4 text-[17px] leading-relaxed"
+            style={{ fontFamily }}
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+        ) : (
+          <div dir="rtl" className="mt-1 text-sm text-on-variant" role="status">לחצו על התוצאה כדי לטעון את התצוגה המקדימה</div>
+        )}
+      </button>
+      <button
+        type="button"
+        aria-label={`אפשרויות עבור ${r.bookTitle}`}
+        title="אפשרויות לתוצאה"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onClick={(event) => {
+          event.stopPropagation();
+          const rect = event.currentTarget.getBoundingClientRect();
+          handlers.onMenu(r, rect.right, rect.bottom, event.currentTarget);
+        }}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          handlers.onMenu(r, event.clientX, event.clientY, event.currentTarget);
+        }}
+        className="absolute end-2 top-2 z-10 rounded-lg p-1.5 text-on-variant hover:bg-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        <MoreVertical size={16} />
+      </button>
+    </div>
+  );
+});
+
+/** צומת עץ הספרים (facets) — קטגוריות וספרים עם צ'קבוקסים כמו באפליקציה */
+function FacetNode({
+  node,
+  depth,
+  selectedCats,
+  selectedBooks,
+  onToggleCat,
+  onToggleBook,
+}: {
+  node: LibNode;
+  depth: number;
+  selectedCats: string[];
+  selectedBooks: number[];
+  onToggleCat: (path: string) => void;
+  onToggleBook: (id: number) => void;
+}) {
+  const [expanded, setExpanded] = useState(depth < 1);
+  const catChecked = selectedCats.includes(node.path);
+  const hasChildren = node.children.length > 0;
+  return (
+    <div>
+      <div className="flex items-center gap-0.5 rounded-lg py-0.5 hover:bg-surface-3" style={{ paddingInlineStart: depth * 14 }}>
+        {hasChildren ? (
+          <button type="button" onClick={() => setExpanded((e) => !e)} className="p-0.5 text-on-variant" aria-label={expanded ? 'סגור תיקיה' : 'פתח תיקיה'}>
+            <ChevronDown size={14} className={`transition ${expanded ? '' : 'rotate-90'}`} />
+          </button>
+        ) : (
+          <span className="w-[22px]" />
+        )}
+        <label className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
+          <input type="checkbox" checked={catChecked} onChange={() => onToggleCat(node.path)} className="h-3.5 w-3.5 accent-[var(--c-primary)]" />
+          <span className="truncate text-on-surface">{node.name}</span>
+          <span className="text-[11px] text-on-variant">{node.count}</span>
+        </label>
+      </div>
+      {expanded && (
+        <>
+          {node.children.map((c) => (
+            <FacetNode key={c.path} node={c} depth={depth + 1} selectedCats={selectedCats} selectedBooks={selectedBooks} onToggleCat={onToggleCat} onToggleBook={onToggleBook} />
+          ))}
+          {(node.books ?? []).map((b) => (
+            <label key={String(b.id)} className="flex items-center gap-1.5 rounded-lg py-0.5 text-sm hover:bg-surface-3" style={{ paddingInlineStart: depth * 14 + 24 }}>
+              <input type="checkbox" checked={selectedBooks.includes(Number(b.id))} onChange={() => onToggleBook(Number(b.id))} className="h-3.5 w-3.5 accent-[var(--c-primary)]" />
+              <span className="truncate text-on-surface">{b.title}</span>
+            </label>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** SpinBox כמו באפליקציה (flutter_spinbox): [-] ערך [+] */
+function SpinBox({ value, min, max, onChange, disabled, label }: { value: number; min: number; max: number; onChange: (v: number) => void; disabled?: boolean; label: string }) {
+  const clamp = (v: number) => Math.min(max, Math.max(min, Number.isFinite(v) ? v : min));
+  return (
+    <label className={`flex flex-col text-xs text-on-variant ${disabled ? 'opacity-60' : ''}`}>
+      {label}
+      <span className={`mt-1 flex h-9 items-stretch overflow-hidden rounded-lg border border-outline-variant bg-surface ${disabled ? 'opacity-50' : ''}`}>
+        <button
+          type="button"
+          disabled={disabled || value <= min}
+          onClick={() => onChange(clamp(value - 1))}
+          className="flex w-8 items-center justify-center text-on-variant hover:bg-surface-3 disabled:cursor-not-allowed"
+          aria-label="הפחת"
+        >
+          <Minus size={14} />
+        </button>
+        <input
+          type="number"
+          value={value}
+          min={min}
+          max={max}
+          disabled={disabled}
+          onChange={(e) => onChange(clamp(parseInt(e.target.value, 10)))}
+          className="w-16 border-x border-outline-variant bg-transparent text-center text-sm tabular-nums text-on-surface outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        />
+        <button
+          type="button"
+          disabled={disabled || value >= max}
+          onClick={() => onChange(clamp(value + 1))}
+          className="flex w-8 items-center justify-center text-on-variant hover:bg-surface-3 disabled:cursor-not-allowed"
+          aria-label="הוסף"
+        >
+          <Plus size={14} />
+        </button>
+      </span>
+    </label>
+  );
+}
+
 export default function SearchTabView({ tab }: { tab: SearchTab }) {
   const { library, updateTab, openBookInNewTab, openBookInBackground, settings, recentSearches, recordSearch, removeRecentSearch, clearRecentSearches } = useApp();
   const lang = settings.interfaceLanguage;
@@ -132,6 +318,9 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
     try { return Boolean(localStorage.getItem(GEMINI_API_KEY_STORAGE)); } catch { return false; }
   });
   const [geminiStatus, setGeminiStatus] = useState('');
+  const [showTree, setShowTree] = useState(false);
+  const [wordEditorIndex, setWordEditorIndex] = useState<number | null>(null);
+  const [wordEditorDirty, setWordEditorDirty] = useState(false);
   const [lastQ, setLastQ] = useState(cached?.q ?? '');
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ lines: ContentLine[]; error: string } | null>(null);
@@ -143,8 +332,6 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
   const firstContextMenuItemRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const previewScrollRef = useRef<HTMLDivElement>(null);
-
-  const topCats = useMemo(() => library?.root.children.map((c) => c.name) ?? [], [library]);
 
   const persist = (patch: Partial<Cached>) => {
     const prev = cache.get(tab.id) ?? { results: null, total: 0, scannedCount: 0, error: '', q: '', opts };
@@ -159,9 +346,9 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
       const catalogBook = library?.byId.get(String(result.bookId));
       return !isExcludedBook({ ...result, ...(catalogBook || {}) });
     });
-    // Relevance and generation ordering must come from the search engine.
-    // Client-side generation sorting would only reorder the loaded page and break pagination.
-    if (opts.sortBy === 'relevance' || opts.sortBy === 'generation') return visible;
+    // Relevance ordering must come from the search engine.
+    // Client-side sorting would only reorder the loaded page and break pagination.
+    if (opts.sortBy === 'relevance') return visible;
     const catalogueIndex = new Map(library?.books.map((b, i) => [String(b.id), i]) ?? []);
     return visible
       .map((result, index) => ({ result, index }))
@@ -175,47 +362,32 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
 
   const selectedResult = useMemo(() => (sorted?.length ? sorted.find((r) => resultKey(r) === previewKey) ?? null : null), [sorted, previewKey]);
 
-  // client-side grouping of the displayed page
-  const grouped = useMemo(() => {
-    if (!sorted) return null;
-    if (opts.grouping === 'identicalText') {
-      const seen = new Set<string>();
-      const out: SearchResultItem[] = [];
-      for (const r of sorted) {
-        const k = normalizeHe(r.snippet || '').slice(0, 160);
-        // Empty snippets are not equal text; keep those results distinct.
-        const dedupeKey = k || `missing:${resultKey(r)}`;
-        if (seen.has(dedupeKey)) continue;
-        seen.add(dedupeKey);
-        out.push(r);
-      }
-      return [{ title: '', items: out }];
-    }
-    if (opts.grouping === 'byBook' || opts.grouping === 'sameSection') {
-      const map = new Map<string, SearchResultItem[]>();
-      for (const r of sorted) {
-        const k = opts.grouping === 'byBook' ? r.bookTitle : `${r.bookTitle} · ${r.reference || ''}`;
-        if (!map.has(k)) map.set(k, []);
-        map.get(k)!.push(r);
-      }
-      return Array.from(map.entries()).map(([title, items]) => ({ title, items }));
-    }
-    return [{ title: '', items: sorted }];
-  }, [sorted, opts.grouping, opts.sortBy, library]);
+  // מילות השאילתה לתצוגת המונחים (SearchTermsDisplay)
+  const queryWords = useMemo(() => lastQ.trim().split(/\s+/).filter(Boolean), [lastQ]);
 
-  const buildParams = (text: string, o: Opts, offset: number) => ({
-    query: text,
-    limit: o.limit,
-    offset,
-    category: o.category,
-    exactMatch: o.mode === 'exact',
-    gematriaSearch: o.gematria,
-    mode: o.mode,
-    sortBy: o.sortBy,
-    slop: o.slop,
-    proximityScope: o.proximityScope,
-    resultGrouping: o.grouping === 'byBook' ? 'none' : o.grouping,
-  });
+  const buildParams = (text: string, o: Opts, offset: number) => {
+    // בניית השאילתה כמו באפליקציה: regexTerms + effectiveSlop + maxExpansions (SearchQueryBuilder)
+    const advanced = o.mode === 'advanced';
+    const { regexTerms, effectiveSlop, maxExpansions } = prepareQueryParams(
+      text,
+      o.mode === 'fuzzy',
+      o.slop,
+      advanced ? o.customSpacing : undefined,
+      advanced ? o.alternativeWords : undefined,
+      advanced ? o.wordOptions : undefined,
+    );
+    return {
+      query: text,
+      regexTerms,
+      effectiveSlop,
+      maxExpansions,
+      limit: o.numResults,
+      offset,
+      sortBy: o.sortBy,
+      ...(o.categories.length > 0 ? { categories: o.categories } : {}),
+      ...(o.bookIds.length > 0 ? { book_ids: o.bookIds } : {}),
+    };
+  };
 
   const run = useCallback(
     async (query: string, o: Opts) => {
@@ -277,8 +449,8 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
 
     // Keep the user's selected ordering. Candidate retrieval and Gemini relevance
     // ranking are separate from the final display order.
-    const rankedOpts: Opts = { ...o, grouping: 'none' };
-    setOpts(rankedOpts);
+    const rankedOpts: Opts = o;
+    setOpts({ ...o });
     setLoading(true);
     setError('');
     setGeminiStatus('מתחיל חיפוש חכם...');
@@ -296,20 +468,8 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
     updateTab(tab.id, { query: text, title: 'חיפוש' });
 
     try {
-      const ranked = await searchWithGemini(text, apiKey, o.category, setGeminiStatus);
-      const displayResults = rankedOpts.sortBy === 'generation'
-        ? ranked
-            .map((result, index) => {
-              const book = library?.byId.get(String(result.bookId));
-              return {
-                result,
-                index,
-                eraRank: generationRankForResult(book?.heEra, book?.categoryPath || result.categoryPath),
-              };
-            })
-            .sort((a, b) => a.eraRank - b.eraRank || a.index - b.index)
-            .map(({ result }) => result)
-        : ranked;
+      const ranked = await searchWithGemini(text, apiKey, o.categories.length > 0 ? o.categories.join(',') : 'all', setGeminiStatus);
+      const displayResults = ranked;
       const bookCount = new Set(displayResults.map((item) => String(item.bookId))).size;
       setResults(displayResults);
       setTotal(displayResults.length);
@@ -541,6 +701,60 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
     };
   }, [contextMenu, dismissSearchResultContextMenu]);
 
+  // handlers ממוחזרים לשורות (תלויים בתוצאות ובשאילתה בלבד)
+  const rowHandlers = useMemo(
+    () => ({
+      onPreview: (r: SearchResultItem) => setPreviewKey(resultKey(r)),
+      onOpen: openResult,
+      onBackgroundOpen: openResultInBackground,
+      onContextMenu: (r: SearchResultItem, x: number, y: number, el: HTMLElement) => openResultContextMenu(r, x, y, el),
+      onMenu: (r: SearchResultItem, x: number, y: number, el: HTMLElement) => openResultContextMenu(r, x, y, el),
+      onContextMenuShortcut: (r: SearchResultItem, el: HTMLElement, shiftKey: boolean, key: string) => {
+        if (!isReaderContextMenuShortcut(key, shiftKey)) return;
+        const rect = el.getBoundingClientRect();
+        openResultContextMenu(r, rect.left + Math.min(rect.width / 2, 180), rect.bottom, el);
+      },
+      dismissContextMenu: () => dismissSearchResultContextMenu(false),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [results, lastQ],
+  );
+
+  const closeWordEditor = () => {
+    setWordEditorIndex(null);
+    if (wordEditorDirty && lastQ.trim()) void submitSearch(lastQ, opts);
+    setWordEditorDirty(false);
+  };
+
+  // עץ הספרים (facets) — בחירת קטגוריות/ספרים מריצה מחדש את החיפוש כמו באפליקציה
+  const toggleCategory = (path: string) => {
+    setOpts((o) => {
+      const next = {
+        ...o,
+        categories: o.categories.includes(path) ? o.categories.filter((c) => c !== path) : [...o.categories, path],
+      };
+      if (lastQ.trim()) void submitSearch(lastQ, next);
+      return next;
+    });
+  };
+  const toggleBook = (id: number) => {
+    setOpts((o) => {
+      const next = {
+        ...o,
+        bookIds: o.bookIds.includes(id) ? o.bookIds.filter((b) => b !== id) : [...o.bookIds, id],
+      };
+      if (lastQ.trim()) void submitSearch(lastQ, next);
+      return next;
+    });
+  };
+  const clearFacets = () => {
+    setOpts((o) => {
+      const next = { ...o, categories: [], bookIds: [] };
+      if (lastQ.trim()) void submitSearch(lastQ, next);
+      return next;
+    });
+  };
+
   const hasMore = !!results && total > scannedCount;
 
   return (
@@ -582,6 +796,16 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
           </Btn>
           <button
             type="button"
+            onClick={() => setShowTree((s) => !s)}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${showTree ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
+            title="הצג/הסתר עץ ספרים"
+            aria-label="הצג/הסתר עץ ספרים"
+            aria-expanded={showTree}
+          >
+            <Menu size={18} />
+          </button>
+          <button
+            type="button"
             onClick={() => setShowOpts((s) => !s)}
             className={`flex h-10 items-center gap-1 rounded-lg px-3 text-sm ${showOpts ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
             title="אפשרויות חיפוש"
@@ -601,87 +825,56 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
         </form>
 
         {showOpts && (
-          <div className="fade-in mt-2 flex max-w-4xl flex-wrap items-end gap-3 rounded-lg border border-outline-variant bg-surface-1 px-4 py-3">
-            <label className="text-xs text-on-variant">
+          <div className="fade-in mt-2 flex max-w-4xl flex-wrap items-end gap-4 rounded-lg border border-outline-variant bg-surface-1 px-4 py-3">
+            {/* SearchModeToggle — שלושה מצבים כמו באפליקציה */}
+            <div className="flex flex-col text-xs text-on-variant">
               סוג חיפוש
-              <Select
-                className="mt-1 block"
-                value={opts.mode}
-                onChange={(mode) => setOpts({ ...opts, mode })}
-                options={[
-                  { value: 'advanced', label: 'חיפוש מתקדם' },
-                  { value: 'exact', label: 'התאמה מדויקת' },
-                  { value: 'phrase', label: 'ביטוי' },
-                  { value: 'fuzzy', label: 'חיפוש מקורב' },
-                ]}
-              />
-            </label>
-            <label className="text-xs text-on-variant">
-              קטגוריה
-              <Select className="mt-1 block max-w-[180px]" value={opts.category} onChange={(category) => setOpts({ ...opts, category })} options={[{ value: 'all', label: 'כל הספרייה' }, ...topCats.map((c) => ({ value: c, label: c }))]} />
-            </label>
-            <label className="text-xs text-on-variant">
+              <div className="mt-1 flex overflow-hidden rounded-lg border border-outline-variant" role="group" aria-label="סוג חיפוש">
+                {(
+                  [
+                    { v: 'advanced', label: 'חיפוש מתקדם' },
+                    { v: 'exact', label: 'חיפוש מדוייק' },
+                    { v: 'fuzzy', label: 'חיפוש מקורב' },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.v}
+                    type="button"
+                    onClick={() => setOpts((o) => ({ ...o, mode: m.v, slop: m.v === 'fuzzy' && o.slop === 0 ? 2 : o.slop }))}
+                    className={`h-9 min-w-[108px] px-3 text-sm transition ${opts.mode === m.v ? 'bg-primary text-on-primary' : 'bg-surface-2 text-on-variant hover:bg-surface-3'}`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {/* FuzzyDistance — מרווח בין מילים 0–30 (כבוי במקורב) */}
+            <SpinBox label="מרווח בין מילים" value={opts.slop} min={0} max={30} disabled={opts.mode === 'fuzzy'} onChange={(slop) => setOpts((o) => ({ ...o, slop }))} />
+            {/* NumOfResults — מספר תוצאות 10–10000 */}
+            <SpinBox label="מספר תוצאות" value={opts.numResults} min={10} max={10000} onChange={(numResults) => setOpts((o) => ({ ...o, numResults }))} />
+            {/* OrderOfResults */}
+            <label className="flex flex-col text-xs text-on-variant">
               מיון
               <Select
                 className="mt-1 block"
                 value={opts.sortBy}
-                onChange={(sortBy) => setOpts({ ...opts, sortBy })}
+                onChange={(sortBy) => setOpts((o) => ({ ...o, sortBy }))}
                 options={[
                   { value: 'relevance', label: 'לפי רלוונטיות' },
-                  { value: 'catalogue', label: 'לפי סדר הספרייה' },
-                  { value: 'generation', label: 'לפי תקופה' },
+                  { value: 'catalogue', label: 'לפי סדר קטלוגי' },
                 ]}
               />
             </label>
-            <label className="text-xs text-on-variant">
-              תוצאות בכל טעינה
-              <Select className="mt-1 block" value={opts.limit} onChange={(limit) => setOpts({ ...opts, limit })} options={[50, 100, 200, 500].map((n) => ({ value: n, label: String(n) }))} />
-            </label>
-            <label className="text-xs text-on-variant">
-              מרחק בין מילים
-              <Select
-                className="mt-1 block"
-                value={opts.slop}
-                onChange={(slop) => setOpts({ ...opts, slop })}
-                options={[
-                  { value: 0, label: 'צמודות' },
-                  { value: 2, label: 'עד 2 מילים' },
-                  { value: 5, label: 'עד 5 מילים' },
-                  { value: 10, label: 'עד 10 מילים' },
-                  { value: 30, label: 'עד 30 מילים' },
-                ]}
-              />
-            </label>
-            <label className="text-xs text-on-variant">
-              תחום הקרבה
-              <Select
-                className="mt-1 block"
-                value={opts.proximityScope}
-                onChange={(proximityScope) => setOpts({ ...opts, proximityScope })}
-                options={[
-                  { value: 'wordDistance', label: 'מרחק מילים' },
-                  { value: 'sameParagraph', label: 'אותה פסקה' },
-                  { value: 'sameSection', label: 'אותו קטע' },
-                ]}
-              />
-            </label>
-            <label className="text-xs text-on-variant">
-              קיבוץ תוצאות
-              <Select
-                className="mt-1 block"
-                value={opts.grouping}
-                onChange={(grouping) => setOpts({ ...opts, grouping })}
-                options={[
-                  { value: 'none', label: 'ללא' },
-                  { value: 'byBook', label: 'לפי ספר' },
-                  { value: 'sameSection', label: 'אותו קטע' },
-                  { value: 'identicalText', label: 'טקסט זהה' },
-                ]}
-              />
-            </label>
-            <label className="flex items-center gap-2 pb-1 text-sm">
-              <Switch checked={opts.gematria} onChange={(gematria) => setOpts({ ...opts, gematria })} /> גימטריה
-            </label>
+            {(opts.categories.length > 0 || opts.bookIds.length > 0) && (
+              <div className="max-w-[260px] pb-2 text-xs leading-5 text-on-variant">
+                תחום החיפוש:{' '}
+                <b className="text-on-surface">
+                  {opts.categories.length > 0 ? opts.categories.join(', ') : ''}
+                  {opts.categories.length > 0 && opts.bookIds.length > 0 ? ' · ' : ''}
+                  {opts.bookIds.length > 0 ? `${opts.bookIds.length} ספרים נבחרים` : ''}
+                </b>
+              </div>
+            )}
             <Btn variant="tonal" onClick={() => submitSearch(q, opts)} disabled={!q.trim()}>
               החל וחפש
             </Btn>
@@ -821,137 +1014,153 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
                 <span className="mr-2 text-xs">(לחיצה – תצוגה מקדימה, לחיצה כפולה – פתיחה בלשונית)</span>
               </div>
               {sorted.length > 0 && (
-                <div className="sticky top-0 z-[2] mb-2 flex flex-wrap items-center gap-2 bg-surface/95 py-2 backdrop-blur">
-                  <span className="text-xs text-on-variant">{t('מיון', lang)}:</span>
-                  {(
-                    [
-                      ['relevance', 'רלוונטיות'],
-                      ['catalogue', 'סדר הספרייה'],
-                      ['generation', 'תקופה'],
-                    ] as const
-                  ).map(([v, label]) => (
-                    <button
-                      key={v}
-                      onClick={() => {
-                        const nextOpts = { ...opts, sortBy: v };
-                        setOpts(nextOpts);
-                        if (lastQ.trim()) void submitSearch(lastQ, nextOpts);
-                      }}
-                      className={`rounded-lg border px-3 py-1 text-xs transition ${
-                        opts.sortBy === v ? 'border-transparent bg-sec-container text-on-sec-container' : 'border-outline-variant text-on-variant hover:bg-surface-3'
-                      }`}
-                    >
-                      {t(label, lang)}
-                    </button>
-                  ))}
-                  <span className="mr-3 text-xs text-on-variant">{t('קיבוץ', lang)}:</span>
-                  {(
-                    [
-                      ['none', 'ללא'],
-                      ['byBook', 'לפי ספר'],
-                      ['sameSection', 'קטע'],
-                      ['identicalText', 'טקסט זהה'],
-                    ] as const
-                  ).map(([v, label]) => (
-                    <button
-                      key={v}
-                      onClick={() => setOpts((o) => ({ ...o, grouping: v }))}
-                      className={`rounded-lg border px-3 py-1 text-xs transition ${
-                        opts.grouping === v ? 'border-transparent bg-sec-container text-on-sec-container' : 'border-outline-variant text-on-variant hover:bg-surface-3'
-                      }`}
-                    >
-                      {t(label, lang)}
-                    </button>
-                  ))}
-                  <span className="text-[11px] text-on-variant">{lang === 'en' ? 'Sorting is handled by the search engine across pages' : 'המיון מתבצע במנוע החיפוש ונשמר בין עמודים'}</span>
-                </div>
-              )}
-              {grouped?.map((group) => (
-                <div key={group.title || 'all'}>
-                  {group.title && (
-                    <div className="sticky top-0 z-[1] bg-surface/95 py-1.5 text-sm font-bold text-primary backdrop-blur">
-                      {group.title} <span className="font-normal text-on-variant">({group.items.length})</span>
-                    </div>
-                  )}
-                  {group.items.map((r) => {
-                    const k = resultKey(r);
-                    const sel = k === previewKey;
-                    const displaySnippet = hasVisibleSnippet(r.snippet) ? String(r.snippet) : '';
-                    return (
-                      <div key={k} className="group relative mb-2">
-                        <button
-                          type="button"
-                          aria-haspopup="menu"
-                          aria-expanded={String(contextMenu?.open.book.id) === String(r.bookId) && contextMenu?.open.line === r.lineIndex}
-                          onClick={() => setPreviewKey(k)}
-                          onDoubleClick={() => openResult(r)}
-                          onContextMenu={(event) => {
-                            event.preventDefault();
-                            openResultContextMenu(r, event.clientX, event.clientY, event.currentTarget);
-                          }}
-                          onAuxClick={(event) => {
-                            if (event.button !== 1) return;
-                            event.preventDefault();
-                            openResultInBackground(r);
-                          }}
-                          onKeyDown={(event) => {
-                            if (!isReaderContextMenuShortcut(event.key, event.shiftKey)) return;
-                            event.preventDefault();
-                            const rect = event.currentTarget.getBoundingClientRect();
-                            openResultContextMenu(r, rect.left + Math.min(rect.width / 2, 180), rect.bottom, event.currentTarget);
-                          }}
-                          className={`fade-in block w-full rounded-lg border px-4 py-3 pe-10 text-start transition ${sel ? 'border-primary/50 bg-primary/5' : 'border-outline-variant bg-surface-1 hover:bg-surface-3'}`}
-                        >
-                        <div className="flex items-baseline gap-2">
-                          <span className="font-bold text-primary">{r.bookTitle}</span>
-                          {r.reference && <span className="text-sm text-on-variant">{r.reference}</span>}
-                          <span className="shrink-0 text-xs text-on-variant">שורה {r.lineIndex}</span>
-                          {opts.sortBy === 'generation' &&
-                            (() => {
-                              const era = library?.byId.get(String(r.bookId))?.heEra;
-                              return era ? (
-                                <span className="shrink-0 rounded-lg bg-sec-container px-2 py-0.5 text-[11px] text-on-sec-container">
-                                  {era}
+                <div className="sticky top-0 z-[2] mb-2 bg-surface/95 py-2 backdrop-blur">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    {/* SearchTermsDisplay — מוצגות תוצאות של חיפוש (רק במתקדם) */}
+                    {opts.mode === 'advanced' && queryWords.length > 0 && (
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-on-variant">
+                        <span className="me-1">מוצגות תוצאות של חיפוש:</span>
+                        {queryWords.map((w: string, i: number) => {
+                          const wordKey = `${w}_${i}`;
+                          const wordOpts = opts.wordOptions[wordKey] ?? {};
+                          const selectedOpts = SEARCH_OPTION_KEYS.filter((k) => wordOpts[k] === true);
+                          const prefixes = selectedOpts.filter((k) => !SUFFIX_OPTION_KEYS.has(k)).map((k) => OPTION_ABBREVIATIONS[k] ?? k);
+                          const suffixes = selectedOpts.filter((k) => SUFFIX_OPTION_KEYS.has(k)).map((k) => OPTION_ABBREVIATIONS[k] ?? k);
+                          const alternatives = opts.alternativeWords[i] ?? [];
+                          const spacing = opts.customSpacing[`${i}-${i + 1}`];
+                          return (
+                            <span key={wordKey} className="flex items-center gap-1">
+                              {prefixes.length > 0 && <span className="text-[10px] text-primary">({prefixes.join(',')})</span>}
+                              <button
+                                type="button"
+                                onClick={() => { setWordEditorIndex((cur) => (cur === i ? null : i)); setWordEditorDirty(false); }}
+                                className={`rounded px-0.5 font-bold text-on-surface hover:bg-surface-3 ${wordEditorIndex === i ? 'bg-primary/15' : ''}`}
+                                title="אפשרויות חיפוש למילה"
+                              >
+                                {w}
+                              </button>
+                              {alternatives.map((alt: string) => (
+                                <span key={alt} className="flex items-center gap-1">
+                                  <span className="text-xs text-primary">או</span>
+                                  <button type="button" onClick={() => { setWordEditorIndex(i); setWordEditorDirty(false); }} className="rounded px-0.5 font-bold text-on-surface hover:bg-surface-3">{alt}</button>
                                 </span>
-                              ) : null;
-                            })()}
+                              ))}
+                              {suffixes.length > 0 && <span className="text-[10px] text-primary">({suffixes.join(',')})</span>}
+                              {i < queryWords.length - 1 && <span className="font-bold text-on-surface">+{spacing ? toSubscript(String(spacing)) : ''}</span>}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <span className="ms-auto text-sm text-on-variant">{sorted.length}/{total.toLocaleString('he-IL')} תוצאות</span>
+                    {/* OrderOfResults */}
+                    <label className="flex items-center gap-2 text-xs text-on-variant">
+                      מיון
+                      <Select
+                        className="block"
+                        value={opts.sortBy}
+                        onChange={(sortBy: 'relevance' | 'catalogue') => {
+                          const next = { ...opts, sortBy };
+                          setOpts(next);
+                          if (lastQ.trim()) void submitSearch(lastQ, next);
+                        }}
+                        options={[
+                          { value: 'relevance', label: 'לפי רלוונטיות' },
+                          { value: 'catalogue', label: 'לפי סדר קטלוגי' },
+                        ]}
+                      />
+                    </label>
+                    {/* NumOfResults */}
+                    <SpinBox label="מספר תוצאות" value={opts.numResults} min={10} max={10000} onChange={(numResults) => setOpts((o) => ({ ...o, numResults }))} />
+                  </div>
+                  {/* עורך אפשרויות פר-מילה — זהה לעריכת החיפוש המתקדם באפליקציה */}
+                  {opts.mode === 'advanced' && wordEditorIndex !== null && queryWords[wordEditorIndex] && (() => {
+                    const wi = wordEditorIndex;
+                    const w = queryWords[wi];
+                    const wordKey = `${w}_${wi}`;
+                    const wordOpts = opts.wordOptions[wordKey] ?? {};
+                    const alts = (opts.alternativeWords[wi] ?? []).join(', ');
+                    const spacing = opts.customSpacing[`${wi}-${wi + 1}`] ?? '';
+                    return (
+                      <div className="fade-in mt-2 rounded-lg border border-outline-variant bg-surface-1 p-3">
+                        <div className="mb-2 flex items-center justify-between">
+                          <div className="text-sm font-bold text-on-surface">אפשרויות למילה "{w}"</div>
+                          <button type="button" onClick={closeWordEditor} className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3" aria-label="סגור עורך מילה"><X size={16} /></button>
                         </div>
-                        {r.categoryPath && <div className="mb-1 text-xs text-on-variant">{r.categoryPath}</div>}
-                        {hasVisibleSnippet(displaySnippet) ? (
-                          <div
-                            dir="rtl"
-                            className="book-text mt-1 line-clamp-4 text-[17px] leading-relaxed"
-                            style={{ fontFamily: fontStack(settings.fontFamily) }}
-                            dangerouslySetInnerHTML={{ __html: highlight(processHtml(displaySnippet, textOpts), lastQ) }}
-                          />
-                        ) : (
-                          <div dir="rtl" className="mt-1 text-sm text-on-variant" role="status">לחצו על התוצאה כדי לטעון את התצוגה המקדימה</div>
-                        )}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={lang === 'en' ? `Actions for ${r.bookTitle}` : `אפשרויות עבור ${r.bookTitle}`}
-                          title={lang === 'en' ? 'Open result actions' : 'אפשרויות לתוצאה'}
-                          aria-haspopup="menu"
-                          aria-expanded={String(contextMenu?.open.book.id) === String(r.bookId) && contextMenu?.open.line === r.lineIndex}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            const rect = event.currentTarget.getBoundingClientRect();
-                            openResultContextMenu(r, rect.right, rect.bottom, event.currentTarget);
-                          }}
-                          onContextMenu={(event) => {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            openResultContextMenu(r, event.clientX, event.clientY, event.currentTarget);
-                          }}
-                          className="absolute end-2 top-2 z-10 rounded-lg p-1.5 text-on-variant hover:bg-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                        >
-                          <MoreVertical size={16} />
-                        </button>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-on-surface">
+                          {SEARCH_OPTION_KEYS.map((k) => (
+                            <label key={k} className="flex items-center gap-1.5">
+                              <input
+                                type="checkbox"
+                                checked={wordOpts[k] === true}
+                                onChange={(e) => {
+                                  const nextOpts = { ...opts, wordOptions: { ...opts.wordOptions, [wordKey]: { ...wordOpts, [k]: e.target.checked } } };
+                                  setOpts(nextOpts);
+                                  setWordEditorDirty(true);
+                                }}
+                                className="h-4 w-4 accent-[var(--c-primary)]"
+                              />
+                              {k}
+                            </label>
+                          ))}
+                        </div>
+                        <div className="mt-3 flex flex-wrap items-end gap-4 text-xs text-on-variant">
+                          <label className="flex flex-col">
+                            מילים חלופיות (מופרדות בפסיק)
+                            <input
+                              type="text"
+                              defaultValue={alts}
+                              key={`${w}_${wi}_alts`}
+                              onBlur={(e) => {
+                                const list = e.target.value.split(/[,،]+/).map((s2) => s2.trim()).filter(Boolean);
+                                const nextAlt = { ...opts.alternativeWords };
+                                if (list.length) nextAlt[wi] = list; else delete nextAlt[wi];
+                                const nextOpts = { ...opts, alternativeWords: nextAlt };
+                                setOpts(nextOpts);
+                                setWordEditorDirty(true);
+                              }}
+                              className="mt-1 h-9 w-56 rounded-lg border border-outline-variant bg-surface px-2 text-sm text-on-surface outline-none focus:border-primary"
+                            />
+                          </label>
+                          {wi < queryWords.length - 1 && (
+                            <label className="flex flex-col">
+                              מרווח למילה הבאה (0–30)
+                              <input
+                                type="number"
+                                min={0}
+                                max={30}
+                                defaultValue={spacing}
+                                key={`${w}_${wi}_spacing`}
+                                onBlur={(e) => {
+                                  const v = Math.min(30, Math.max(0, parseInt(e.target.value, 10) || 0));
+                                  const nextSpacing = { ...opts.customSpacing };
+                                  if (e.target.value !== '' && v > 0) nextSpacing[`${wi}-${wi + 1}`] = String(v); else delete nextSpacing[`${wi}-${wi + 1}`];
+                                  const nextOpts = { ...opts, customSpacing: nextSpacing };
+                                  setOpts(nextOpts);
+                                  setWordEditorDirty(true);
+                                }}
+                                className="mt-1 h-9 w-32 rounded-lg border border-outline-variant bg-surface px-2 text-sm text-on-surface outline-none focus:border-primary"
+                              />
+                            </label>
+                          )}
+                          <span className="pb-2 text-[11px]">השינויים יוחלו בסגירת העורך</span>
+                        </div>
                       </div>
                     );
-                  })}
+                  })()}
                 </div>
+              )}
+              {sorted.map((r) => (
+                <SearchResultRow
+                  key={resultKey(r)}
+                  r={r}
+                  selected={resultKey(r) === previewKey}
+                  menuOpen={String(contextMenu?.open.book.id) === String(r.bookId) && contextMenu?.open.line === r.lineIndex}
+                  textOpts={textOpts}
+                  lastQ={lastQ}
+                  fontFamily={fontStack(settings.fontFamily)}
+                  handlers={rowHandlers}
+                />
               ))}
               {hasMore && (
                 <div className="py-3 text-center">
@@ -1010,6 +1219,27 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
               {preview && !preview.error && preview.lines.length === 0 && (
                 <div className="book-text text-base leading-relaxed" dangerouslySetInnerHTML={{ __html: highlight(processHtml(selectedResult.snippet, textOpts), lastQ) }} />
               )}
+            </div>
+          </aside>
+        )}
+        {/* עץ הספרים — חלונית הצד כמו באפליקציה (ResizableFacetFiltering) */}
+        {showTree && (
+          <aside className="flex max-h-[38vh] w-full shrink-0 flex-col border-t border-outline-variant bg-panel lg:max-h-none lg:w-[300px] lg:border-t-0 lg:border-e" style={{ order: 0 }} aria-label="עץ ספרים">
+            <div className="flex items-center justify-between border-b border-outline-variant px-3 py-2">
+              <span className="text-sm font-bold text-on-surface">עץ ספרים</span>
+              <button
+                type="button"
+                onClick={clearFacets}
+                disabled={opts.categories.length === 0 && opts.bookIds.length === 0}
+                className="text-xs text-primary hover:underline disabled:opacity-40 disabled:hover:no-underline"
+              >
+                נקה הכול
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-2">
+              {(library?.root.children ?? []).map((node) => (
+                <FacetNode key={node.path} node={node} depth={0} selectedCats={opts.categories} selectedBooks={opts.bookIds} onToggleCat={toggleCategory} onToggleBook={toggleBook} />
+              ))}
             </div>
           </aside>
         )}
