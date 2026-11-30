@@ -8,6 +8,8 @@ const APP_NAME = 'mayim-chaim-otzaria-mcp';
 const APP_VERSION = '0.1.0';
 const FAILURE_TEXT = 'אין לי כעת גישה לאתר נסה שוב מאוחר יותר';
 const BASE_URL = (process.env.OTZARIA_BASE_URL || 'https://otzaria.duckdns.org').replace(/\/+$/, '');
+// Keep API transport and user-facing reader links separate; the canonical site is otzaria.duckdns.org.
+const PUBLIC_URL = (process.env.OTZARIA_PUBLIC_URL || 'https://otzaria.duckdns.org').replace(/\/+$/, '');
 const OTZARIA_UID = (process.env.OTZARIA_UID || '').trim();
 if (!OTZARIA_UID) {
   console.error('Missing OTZARIA_UID. Copy .env.example to .env and set the owner-provided UID before starting this server.');
@@ -36,7 +38,7 @@ function jsonText(value) {
 }
 
 function makeDirectLink(bookId, lineIndex) {
-  return `${BASE_URL}/?book=${encodeURIComponent(String(bookId))}&line=${encodeURIComponent(String(lineIndex))}`;
+  return `${PUBLIC_URL}/?book=${encodeURIComponent(String(bookId))}&line=${encodeURIComponent(String(lineIndex))}`;
 }
 
 // Preserve the API's response while adding a canonical reader link wherever a result
@@ -231,9 +233,11 @@ function createMcpServer() {
         'כאשר תוצאת חיפוש נראית רלוונטית, אמת את לשונה והקשרה באמצעות get_book_content. השתמש ב-get_book_toc לאיתור פרק או סימן וב-get_line_commentaries לבדיקת מפרשים וקישורים כאשר הדבר מועיל.',
         'צטט רק מידע שמופיע בפועל בתוצאות הכלים. השתמש בשם הספר, המחבר, המיקום, מספרי השורות והקישורים כפי שהוחזרו; אל תמציא מראה מקום, מספר עמוד, סימן, לשון מקור או כתובת URL.',
         'כאשר קיים otzariaUrl בתוצאה, השתמש בו כקישור בסיסי לשורה. כאשר אתה מפנה לציטוט מסוים, העדף קישור שמדגיש את המילים המצוטטות בפועל במקום קישור כללי לשורה.',
+        'הפרד בין כתובת ה-API לבין כתובת האתר הראשית שמוצגת למשתמש: קישורי המקור נוצרים מ-OTZARIA_PUBLIC_URL (ברירת מחדל https://otzaria.duckdns.org), גם כאשר OTZARIA_BASE_URL מפנה לדומיין API אחר. אל תציג קישור מהדומיין המשני כאשר קיים קישור לאתר הראשי.',
         'כדי ליצור קישור עם הדגשה, שלוף תחילה את השורה המלאה באמצעות get_book_content, אתר בה את הביטוי המדויק שציטטת, וחשב את טווח המילים שלו בשורה. השתמש בפרמטר w=start-end, כאשר start ו-end הם אינדקסים של מילים החל מ-1 וכוללים את שתי קצות הטווח. לדוגמה, לטווח מילים 38 עד 41 יש להשתמש ב-w=38-41.',
         'מבנה הקישור שהפרונט הנוכחי תומך בו להדגשת ציטוט הוא: https://otzaria.duckdns.org/?book=<bookId>&title=<URL-encoded-title>&line=<lineIndex>&w=<start>-<end>. השתמש בפרמטרים אחרי סימן השאלה ולא בתבנית #book, קח את מזהה הספר, הכותרת ומספר השורה מהתוצאה המאומתת, קודד את הכותרת לכתובת URL, והחלף את מצייני המקום בערכים בפועל.',
         'ספור מילים לפי הטקסט המלא של השורה, לפי סדר הופעתן, ללא תגיות HTML; התאמת הביטוי חייבת להיות מדויקת. אם הביטוי מופיע יותר מפעם אחת, השתמש בהקשר כדי לזהות את ההופעה הנכונה. אל תנחש טווח מילים. אם לא ניתן לאמת את המיקום המדויק, השתמש בקישור לשורה ללא w והבהר שההדגשה אינה זמינה.',
+        'בכל תשובה תורנית או הלכתית הבא לפחות ציטוט מילולי קצר ומדויק מתוך המקור המרכזי שעליו נשענת המסקנה, ככל שטקסט המקור נשלף וזמין. אל תסתפק בשם ספר ובקישור בלבד.',
         'הפרד בבירור בין ציטוט מילולי, סיכום של המקור והסבר שלך. אל תציג ניסוח שלך כאילו הוא לשון הספר.',
         'בשאלה הלכתית שיש בה מחלוקת, חפש מקורות לצדדים השונים כאשר ניתן, והבחן בין מקור מפורש, פרשנות ומסקנה. אל תקבע שההלכה הוכרעה רק מפני שמצאת מקור אחד.',
         'אם הכלים לא מצאו מקור מתאים, או שהחיבור נכשל, אמור זאת במפורש. אל תטען שבוצע חיפוש אם לא הופעל כלי בהצלחה, ואל תמציא תוצאות כדי למלא את החסר.',
