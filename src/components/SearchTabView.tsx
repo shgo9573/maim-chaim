@@ -32,7 +32,7 @@ interface Cached {
   opts: Opts;
 }
 const cache = new Map<string, Cached>();
-const defaultOpts: Opts = { mode: 'advanced', category: 'all', limit: 100, sortBy: 'relevance', gematria: false, slop: 0, proximityScope: 'wordDistance', grouping: 'none', categories: [], bookIds: [], wordOptions: {}, alternativeWords: {}, customSpacing: {} };
+const defaultOpts: Opts = { mode: 'advanced', category: 'all', limit: 100, sortBy: 'relevance', gematria: false, slop: 0, proximityScope: 'wordDistance', grouping: 'none', categories: [], bookIds: [], wordOptions: {}, alternativeWords: {}, customSpacing: {}, negativeQuery: '', anyOrder: false };
 const resultKey = (r: SearchResultItem) => `${r.bookId}:${r.lineIndex}:${r.bookTitle}`;
 
 function hasVisibleSnippet(value: string | undefined): boolean {
@@ -368,8 +368,9 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
     if (o.categories.length > 0) params.categories = o.categories;
     if (o.bookIds.length > 0) params.book_ids = o.bookIds;
     // בניית השאילתה המתקדמת (SearchQueryBuilder) — נשלחת רק כשיש אפשרויות פר-מילה,
-    // מילים חלופיות או מרווחים מותאמים, כדי שהמנוע ישתמש בנתיב הרגיל המהיר אחרת
-    if (o.mode === 'advanced') {
+    // מילים חלופיות או מרווחים מותאמים, כדי שהמנוע ישתמש בנתיב הרגיל המהיר אחרת.
+    // כמו בתוכנה: גם בקשה "מדויק" עם אפשרות פעילה רצה דרך המסלול המתקדם של המנוע.
+    if (o.mode === 'advanced' || o.mode === 'exact') {
       const hasPerWord = Object.keys(o.wordOptions).length > 0;
       const hasAlternatives = Object.keys(o.alternativeWords).length > 0;
       const hasSpacing = Object.keys(o.customSpacing).length > 0;
@@ -380,6 +381,8 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
         params.maxExpansions = maxExpansions;
       }
     }
+    // החרגת תוצאות ("ללא") — נשלחת לשרת כשהוגדרה בחלון החיפוש
+    if (o.negativeQuery && o.negativeQuery.trim()) params.negativeQuery = o.negativeQuery.trim();
     return params;
   };
 
