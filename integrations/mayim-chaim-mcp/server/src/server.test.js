@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 // Small regression tests for the most important pure behavior. These do not make network calls.
-const BASE_URL = 'https://otzaria.duckdns.org';
+const PUBLIC_URL = 'https://otzaria.duckdns.org';
 function makeDirectLink(bookId, lineIndex) {
-  return `${BASE_URL}/?book=${encodeURIComponent(String(bookId))}&line=${encodeURIComponent(String(lineIndex))}`;
+  return `${PUBLIC_URL}/?book=${encodeURIComponent(String(bookId))}&line=${encodeURIComponent(String(lineIndex))}`;
 }
 function addReaderLinks(value) {
   if (Array.isArray(value)) return value.map(addReaderLinks);
@@ -21,12 +21,12 @@ function addReaderLinks(value) {
 
 test('adds direct reader link for camelCase API fields', () => {
   const r = addReaderLinks({ bookId: 12, lineIndex: 34, snippet: 'מקור' });
-  assert.equal(r.otzariaUrl, `${BASE_URL}/?book=12&line=34`);
+  assert.equal(r.otzariaUrl, `${PUBLIC_URL}/?book=12&line=34`);
 });
 
 test('adds direct reader link for snake_case API fields', () => {
   const r = addReaderLinks({ book_id: '12', line_index: 34 });
-  assert.equal(r.otzariaUrl, `${BASE_URL}/?book=12&line=34`);
+  assert.equal(r.otzariaUrl, `${PUBLIC_URL}/?book=12&line=34`);
 });
 
 test('does not fabricate links if IDs are absent', () => {
@@ -35,6 +35,6 @@ test('does not fabricate links if IDs are absent', () => {
 
 test('adds links recursively to results in arrays', () => {
   const r = addReaderLinks({ results: [{ bookId: 2, lineIndex: 8 }, { book_id: 3, line_index: 9 }] });
-  assert.equal(r.results[0].otzariaUrl, `${BASE_URL}/?book=2&line=8`);
-  assert.equal(r.results[1].otzariaUrl, `${BASE_URL}/?book=3&line=9`);
+  assert.equal(r.results[0].otzariaUrl, `${PUBLIC_URL}/?book=2&line=8`);
+  assert.equal(r.results[1].otzariaUrl, `${PUBLIC_URL}/?book=3&line=9`);
 });
