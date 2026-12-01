@@ -1741,7 +1741,7 @@ export function getBookAnchorsFromDb(
       'JOIN link_anchor displayed ON displayed.' + quote(anchorLinkIdCol) + ' = l.' + quote(linkIdCol) +
         ' AND displayed.' + quote(anchorSideCol) + ' = visible.anchorSide',
       connectionTypeJoin,
-      'WHERE 1 = 1 ' + suppressionSql,
+      'WHERE UPPER(TRIM(' + connectionTypeExpr + ")) <> 'SOURCE' " + suppressionSql,
       'ORDER BY anchorLine.' + quote(lineIndexCol) + ' ASC, displayed.' + quote(anchorStartCol) +
         ' ASC, l.' + quote(linkIdCol) + ' ASC, visible.anchorSide ASC',
     ].filter(Boolean).join('\n');
@@ -1778,6 +1778,7 @@ export function getBookAnchorsFromDb(
     }>();
 
     for (const row of rows) {
+      if (String(row.connectionType || '').trim().toUpperCase() === 'SOURCE') continue;
       if (isExcludedBook(row.targetBookId)) continue;
       const lineIndex = Number(row.lineIndex);
       const targetLine = Number(row.targetLine);
