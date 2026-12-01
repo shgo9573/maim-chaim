@@ -5,6 +5,7 @@ import {
   COLLAPSED_VERTICAL_TAB_WIDTH,
   DEFAULT_VERTICAL_TAB_WIDTH,
   getVerticalTabAutoScrollDelta,
+  VERTICAL_TAB_HOVER_DELAY_MS,
   getVerticalTabDropPositionAt,
   MAX_VERTICAL_TAB_WIDTH,
   MIN_VERTICAL_TAB_WIDTH,
@@ -89,4 +90,8 @@ test('custom edge and speed values are respected', () => {
 test('invalid auto-scroll geometry produces no movement', () => {
   assert.equal(getVerticalTabAutoScrollDelta(Number.NaN, 0, 200), 0);
   assert.equal(getVerticalTabAutoScrollDelta(10, 0, 0), 0);
+});
+
+test('collapsed vertical tab column waits for the source hover expansion delay', () => {
+  assert.equal(VERTICAL_TAB_HOVER_DELAY_MS, 200);
 });

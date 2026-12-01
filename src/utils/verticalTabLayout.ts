@@ -80,3 +80,5 @@ export function getVerticalTabAutoScrollDelta(
   }
   return 0;
 }
+
+export const VERTICAL_TAB_HOVER_DELAY_MS = 200;

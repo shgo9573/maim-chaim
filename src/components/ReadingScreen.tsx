@@ -343,6 +343,9 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
       const target = menuReturnFocusRef.current;
       window.requestAnimationFrame(() => {
         if (target?.isConnected) target.focus();
+        else if (typeof document !== 'undefined') {
+          document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+        }
       });
     }
   };
@@ -466,7 +469,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
       const closingIds = selectedTabIds.includes(tab.id) && selectedTabIds.length > 1
         ? selectedTabIds
         : [tab.id];
-      dismissTabContextMenu(false);
+      dismissTabContextMenu(true);
       closeTabs(closingIds);
       setSelectedTabIds([]);
     } else if (action === 'close-all') {
@@ -474,12 +477,12 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
       setConfirmCloseAll(true);
     } else if (action === 'close-others') {
       const closing = tabsOtherThanClosable(tabs, tab.id);
-      dismissTabContextMenu(false);
+      dismissTabContextMenu(true);
       closeTabs(closing.map((item) => item.id));
       setSelectedTabIds([]);
     } else if (action === 'close-after') {
       const closing = tabsAfterClosable(tabs, tab.id);
-      dismissTabContextMenu(false);
+      dismissTabContextMenu(true);
       closeTabs(closing.map((item) => item.id));
     } else if (action === 'duplicate') {
       dismissTabContextMenu(false);

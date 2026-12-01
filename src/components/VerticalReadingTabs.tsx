@@ -1,9 +1,9 @@
-import { useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, FileText, Pin, Search, Wrench, X } from 'lucide-react';
 import type { Language } from '../i18n';
 import type { Tab } from '../types';
 import TabSearch from './TabSearch';
-import { getVerticalTabAutoScrollDelta, getVerticalTabDropPositionAt, resolveVerticalTabPanelLayout, clampVerticalTabWidth } from '../utils/verticalTabLayout';
+import { getVerticalTabAutoScrollDelta, getVerticalTabDropPositionAt, resolveVerticalTabPanelLayout, clampVerticalTabWidth, VERTICAL_TAB_HOVER_DELAY_MS } from '../utils/verticalTabLayout';
 import { getVerticalTabKeyboardTargetIndex } from '../utils/verticalTabNavigation';
 
 interface Props {
@@ -62,11 +62,32 @@ export default function VerticalReadingTabs({
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const resizeStart = useRef<{ x: number; width: number } | null>(null);
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
+  const collapseButtonRef = useRef<HTMLButtonElement>(null);
+  const activeTabIdRef = useRef(activeTabId);
+  const hoverTimerRef = useRef<number | null>(null);
+  activeTabIdRef.current = activeTabId;
   const listRef = useRef<HTMLDivElement>(null);
   const dragSourceRef = useRef<string | null>(null);
   const english = language === 'en';
   const visuallyCollapsed = collapsed && !hoverExpanded;
   const layout = resolveVerticalTabPanelLayout(width, collapsed, hoverExpanded);
+
+  const cancelHoverTimer = () => {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  };
+
+  const closeTabAndRestoreFocus = (tabId: string) => {
+    onClose(tabId);
+    window.requestAnimationFrame(() => {
+      const activeRow = activeTabIdRef.current ? rowRefs.current.get(activeTabIdRef.current) : null;
+      (activeRow ?? collapseButtonRef.current)?.focus();
+    });
+  };
+
+  useEffect(() => () => cancelHoverTimer(), []);
 
   const finishDrag = () => {
     dragSourceRef.current = null;
@@ -78,7 +99,7 @@ export default function VerticalReadingTabs({
     if (index < 0) return;
     if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
-      onClose(tabId);
+      closeTabAndRestoreFocus(tabId);
       return;
     }
 
@@ -149,8 +170,16 @@ export default function VerticalReadingTabs({
       aria-label={english ? 'Vertical reading tabs' : 'כרטיסיות עיון אנכיות'}
       className="relative h-full shrink-0"
       style={{ width: layout.reservedWidth }}
-      onMouseEnter={() => { if (collapsed) setHoverExpanded(true); }}
+      onMouseEnter={() => {
+        if (!collapsed) return;
+        cancelHoverTimer();
+        hoverTimerRef.current = window.setTimeout(() => {
+          setHoverExpanded(true);
+          hoverTimerRef.current = null;
+        }, VERTICAL_TAB_HOVER_DELAY_MS);
+      }}
       onMouseLeave={() => {
+        cancelHoverTimer();
         setHoverExpanded(false);
         setHoveredTabId(null);
       }}
@@ -161,8 +190,10 @@ export default function VerticalReadingTabs({
       >
         <header className={"flex shrink-0 items-center gap-1 border-b border-outline-variant " + (visuallyCollapsed ? 'flex-col py-1' : 'h-9 justify-between px-1.5')}>
           <button
+            ref={collapseButtonRef}
             type="button"
             onClick={() => {
+              cancelHoverTimer();
               setCollapsed((value) => !value);
               setHoverExpanded(false);
             }}
@@ -190,7 +221,7 @@ export default function VerticalReadingTabs({
             activeTabId={activeTabId}
             language={language}
             onSelect={onSelect}
-            onClose={onClose}
+            onClose={closeTabAndRestoreFocus}
             onRestoreClosed={onRestoreClosed}
             onClearRecentlyClosed={onClearRecentlyClosed}
           />
@@ -295,7 +326,7 @@ export default function VerticalReadingTabs({
                   <button
                     type="button"
                     data-tab-control
-                    onClick={() => onClose(tab.id)}
+                    onClick={() => closeTabAndRestoreFocus(tab.id)}
                     title={(english ? 'Close ' : 'סגור ') + label}
                     aria-label={(english ? 'Close ' : 'סגור ') + label}
                     className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
