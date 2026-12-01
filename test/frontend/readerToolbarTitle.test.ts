@@ -10,6 +10,21 @@ test('reader title combines book name and current reference', () => {
   });
 });
 
+test('reader title does not duplicate a reference already prefixed by the book', () => {
+  assert.equal(formatReaderToolbarTitle('בכורות', 'בכורות, דף ב').primary, 'בכורות, דף ב');
+});
+
+test('reader title recognizes significant book words already present in a reference', () => {
+  assert.equal(formatReaderToolbarTitle('חברותא - בכורות', 'חברותא על בכורות').primary, 'חברותא על בכורות');
+});
+
+test('reader title replaces a shortened location with the full book title when it is a prefix', () => {
+  assert.equal(
+    formatReaderToolbarTitle('בית מאיר על שו״ע אורח חיים', 'בית מאיר אורח חיים').primary,
+    'בית מאיר על שו״ע אורח חיים',
+  );
+});
+
 test('reader title keeps the book name when no current reference exists', () => {
   assert.deepEqual(formatReaderToolbarTitle('משנה תורה', '', 'הרמב״ם'), {
     primary: 'משנה תורה',
