@@ -10,6 +10,7 @@ export default function ReaderInlineLinkPreview({
   title,
   subtitle,
   reference,
+  canOpen = true,
   status,
   preview,
   onKeepOpen,
@@ -23,6 +24,7 @@ export default function ReaderInlineLinkPreview({
   title: string;
   subtitle: string;
   reference: string;
+  canOpen?: boolean;
   status: PreviewStatus;
   preview: string;
   onKeepOpen: () => void;
@@ -128,29 +130,31 @@ export default function ReaderInlineLinkPreview({
             ? 'לא ניתן לטעון תצוגה מקדימה'
             : preview || 'אין תוכן לתצוגה מקדימה'}
       </div>
-      <div className="mt-2 flex items-center justify-start gap-2">
-        <button
-          type="button"
-          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-primary hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          onClick={() => {
-            onClose();
-            onOpen();
-          }}
-        >
-          פתח
-          <ArrowUpRight size={13} />
-        </button>
-        <button
-          type="button"
-          className="rounded-lg px-2 py-1 text-xs text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          onClick={() => {
-            onClose();
-            onOpenInBackground();
-          }}
-        >
-          פתח ברקע
-        </button>
-      </div>
+      {canOpen && (
+        <div className="mt-2 flex items-center justify-start gap-2">
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-primary hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            onClick={() => {
+              onClose();
+              onOpen();
+            }}
+          >
+            פתח
+            <ArrowUpRight size={13} />
+          </button>
+          <button
+            type="button"
+            className="rounded-lg px-2 py-1 text-xs text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            onClick={() => {
+              onClose();
+              onOpenInBackground();
+            }}
+          >
+            פתח ברקע
+          </button>
+        </div>
+      )}
     </div>,
     document.body,
   );
