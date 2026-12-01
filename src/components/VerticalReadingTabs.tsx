@@ -61,11 +61,15 @@ export default function VerticalReadingTabs({
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const resizeStart = useRef<{ x: number; width: number } | null>(null);
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
+  const dragSourceRef = useRef<string | null>(null);
   const english = language === 'en';
   const visuallyCollapsed = collapsed && !hoverExpanded;
   const layout = resolveVerticalTabPanelLayout(width, collapsed, hoverExpanded);
 
-  const finishDrag = () => setDropTarget(null);
+  const finishDrag = () => {
+    dragSourceRef.current = null;
+    setDropTarget(null);
+  };
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, tabId: string) => {
     const index = tabs.findIndex((tab) => tab.id === tabId);
@@ -112,7 +116,7 @@ export default function VerticalReadingTabs({
   };
 
   const handleDragOver = (event: ReactDragEvent<HTMLDivElement>, tabId: string) => {
-    const sourceId = event.dataTransfer.getData('text/plain');
+    const sourceId = event.dataTransfer.getData('text/plain') || dragSourceRef.current;
     if (!sourceId || sourceId === tabId) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
@@ -124,7 +128,7 @@ export default function VerticalReadingTabs({
   };
 
   const handleDrop = (event: ReactDragEvent<HTMLDivElement>, tabId: string) => {
-    const sourceId = event.dataTransfer.getData('text/plain');
+    const sourceId = event.dataTransfer.getData('text/plain') || dragSourceRef.current;
     if (!sourceId || sourceId === tabId) {
       finishDrag();
       return;
@@ -225,6 +229,7 @@ export default function VerticalReadingTabs({
                     event.preventDefault();
                     return;
                   }
+                  dragSourceRef.current = tab.id;
                   event.dataTransfer.effectAllowed = 'move';
                   event.dataTransfer.setData('text/plain', tab.id);
                   setDropTarget(null);
