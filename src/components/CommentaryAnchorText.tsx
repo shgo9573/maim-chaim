@@ -1,0 +1,360 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
+import { api } from '../api';
+import type { BookItem, CommentaryLink } from '../types';
+import { EXCLUDED_BOOK_NOTICE } from '../utils/bookFilter';
+import {
+  decorateReaderLineWithAnchors,
+  parseReaderAnchorHref,
+  type ReaderAnchorLink,
+  type ReaderAnchorNote,
+} from '../utils/readerAnchors';
+import {
+  formatReaderInlineLinkPreviewText,
+  isReaderInlinePreviewHoverPointer,
+} from '../utils/readerInlineLinkPreview';
+import {
+  resolveReaderCommentaryAnchorSourceBook,
+  resolveReaderCommentaryAnchorTarget,
+} from '../utils/readerCommentaryAnchors';
+import ReaderInlineLinkPreview from './ReaderInlineLinkPreview';
+
+interface CommentaryAnchorTextProps {
+  link: CommentaryLink;
+  html: string;
+  books: readonly BookItem[] | null;
+  onOpenTarget: (book: BookItem, line: number, inBackground: boolean) => void;
+  onUnavailable: (message: string) => void;
+}
+
+interface AnchorData {
+  status: 'loading' | 'ready' | 'error';
+  anchors: ReaderAnchorLink[];
+  notes: ReaderAnchorNote[];
+}
+
+interface PreviewState {
+  requestId: number;
+  anchor: HTMLAnchorElement;
+  href: string;
+  title: string;
+  subtitle: string;
+  reference: string;
+  status: 'loading' | 'ready' | 'error';
+  preview: string;
+  canOpen: boolean;
+  target?: { book: BookItem; line: number };
+}
+
+function unavailableMessage(status: 'invalid' | 'missing-book' | 'excluded-book'): string {
+  if (status === 'excluded-book') return EXCLUDED_BOOK_NOTICE;
+  if (status === 'missing-book') return 'הספר המקושר אינו זמין בקטלוג';
+  return 'קישור העוגן אינו זמין עוד';
+}
+
+/**
+ * Adds the same anchored-commentary markers used by Otzaria's CommentaryContent.
+ * Anchor offsets are projected through the source line's database footnotes before
+ * the HTML is decorated, and links keep the native otzaria://anchor URL contract.
+ */
+export default function CommentaryAnchorText({
+  link,
+  html,
+  books,
+  onOpenTarget,
+  onUnavailable,
+}: CommentaryAnchorTextProps) {
+  const sourceBook = useMemo(
+    () => resolveReaderCommentaryAnchorSourceBook(link, books),
+    [link.targetBookId, link.sourceBook, books],
+  );
+  const [anchorData, setAnchorData] = useState<AnchorData>({
+    status: 'loading',
+    anchors: [],
+    notes: [],
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!sourceBook || !Number.isSafeInteger(link.line) || link.line < 1) {
+      setAnchorData({ status: 'ready', anchors: [], notes: [] });
+      return () => { cancelled = true; };
+    }
+
+    setAnchorData({ status: 'loading', anchors: [], notes: [] });
+    void api.anchors(sourceBook.id, link.line, link.line)
+      .then(async (response) => {
+        const anchors = response.anchors ?? [];
+        if (!anchors.length) {
+          if (!cancelled) setAnchorData({ status: 'ready', anchors: [], notes: [] });
+          return;
+        }
+
+        // The native source waits for the commentary book's line notes before
+        // placing anchors; their bodies shift the stored visible-character offsets.
+        const content = await api.content(sourceBook.id, link.line, link.line);
+        const sourceLine = content.lines?.find((item) => item.lineIndex === link.line);
+        if (!sourceLine) throw new Error('Commentary source line is unavailable');
+        const notes: ReaderAnchorNote[] = (sourceLine.notes ?? []).map((note) => ({
+          charPos: note.charPos,
+          body: note.body,
+        }));
+        if (!cancelled) setAnchorData({ status: 'ready', anchors, notes });
+      })
+      .catch(() => {
+        if (!cancelled) setAnchorData({ status: 'error', anchors: [], notes: [] });
+      });
+
+    return () => { cancelled = true; };
+  }, [sourceBook?.id, link.line]);
+
+  const renderedHtml = useMemo(() => {
+    if (anchorData.status !== 'ready' || !anchorData.anchors.length) return html;
+    return decorateReaderLineWithAnchors(
+      html,
+      link.line - 1,
+      anchorData.anchors,
+      anchorData.notes,
+    );
+  }, [anchorData, html, link.line]);
+
+  const previewRequestRef = useRef(0);
+  const showTimerRef = useRef<number | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
+  const pinnedRef = useRef(false);
+  const [preview, setPreview] = useState<PreviewState | null>(null);
+
+  const clearPreviewTimers = useCallback(() => {
+    if (showTimerRef.current !== null) {
+      window.clearTimeout(showTimerRef.current);
+      showTimerRef.current = null;
+    }
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  }, []);
+
+  const closePreview = useCallback(() => {
+    clearPreviewTimers();
+    previewRequestRef.current++;
+    pinnedRef.current = false;
+    setPreview(null);
+  }, [clearPreviewTimers]);
+
+  const keepPreviewOpen = useCallback(() => {
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  }, []);
+
+  const schedulePreviewHide = useCallback(() => {
+    if (pinnedRef.current) return;
+    if (showTimerRef.current !== null) {
+      window.clearTimeout(showTimerRef.current);
+      showTimerRef.current = null;
+    }
+    if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = window.setTimeout(() => {
+      hideTimerRef.current = null;
+      if (!pinnedRef.current) {
+        previewRequestRef.current++;
+        setPreview(null);
+      }
+    }, 180);
+  }, []);
+
+  const showPreview = useCallback((
+    anchor: HTMLAnchorElement,
+    href: string,
+    immediate = false,
+  ) => {
+    if (pinnedRef.current) return false;
+    const target = resolveReaderCommentaryAnchorTarget(href, anchorData.anchors, books);
+    if (target.status === 'invalid') return false;
+
+    if (preview?.anchor === anchor && preview.href === href) {
+      keepPreviewOpen();
+      return true;
+    }
+
+    clearPreviewTimers();
+    const requestId = ++previewRequestRef.current;
+    const load = () => {
+      showTimerRef.current = null;
+      if (requestId !== previewRequestRef.current || !anchor.isConnected) return;
+
+      if (target.status !== 'resolved') {
+        setPreview({
+          requestId,
+          anchor,
+          href,
+          title: target.title || 'קישור מעוגן',
+          subtitle: 'קישור מתוך מפרש',
+          reference: '',
+          status: 'ready',
+          preview: target.status === 'excluded-book'
+            ? EXCLUDED_BOOK_NOTICE
+            : 'הספר המקושר אינו זמין בספרייה',
+          canOpen: false,
+        });
+        return;
+      }
+
+      setPreview({
+        requestId,
+        anchor,
+        href,
+        title: target.book.title,
+        subtitle: 'קישור מתוך מפרש',
+        reference: target.reference,
+        status: 'loading',
+        preview: '',
+        canOpen: true,
+        target: { book: target.book, line: target.line },
+      });
+      void api.content(target.book.id, target.line, target.line)
+        .then((response) => {
+          if (requestId !== previewRequestRef.current) return;
+          const targetLine = response.lines?.find((item) => item.lineIndex === target.line);
+          if (!targetLine) {
+            setPreview((current) => current?.requestId === requestId
+              ? {
+                  ...current,
+                  status: 'ready',
+                  preview: 'השורה המקושרת אינה זמינה בספר היעד',
+                  canOpen: false,
+                }
+              : current);
+            return;
+          }
+          const previewText = formatReaderInlineLinkPreviewText(targetLine.content);
+          setPreview((current) => current?.requestId === requestId
+            ? { ...current, status: 'ready', preview: previewText }
+            : current);
+        })
+        .catch(() => {
+          setPreview((current) => current?.requestId === requestId
+            ? { ...current, status: 'error' }
+            : current);
+        });
+    };
+
+    if (immediate) load();
+    else showTimerRef.current = window.setTimeout(load, 280);
+    return true;
+  }, [anchorData.anchors, books, preview, keepPreviewOpen, clearPreviewTimers]);
+
+  const openAnchor = useCallback((href: string, inBackground: boolean) => {
+    const target = resolveReaderCommentaryAnchorTarget(href, anchorData.anchors, books);
+    if (target.status !== 'resolved') {
+      onUnavailable(unavailableMessage(target.status));
+      return;
+    }
+    closePreview();
+    onOpenTarget(target.book, target.line, inBackground);
+  }, [anchorData.anchors, books, closePreview, onOpenTarget, onUnavailable]);
+
+  const handlePointerOver = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    if (!isReaderInlinePreviewHoverPointer(event.pointerType)) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const anchor = target?.closest<HTMLAnchorElement>('a[href]');
+    if (!anchor || !event.currentTarget.contains(anchor)) return;
+    if (event.relatedTarget instanceof Node && anchor.contains(event.relatedTarget)) return;
+    const href = anchor.getAttribute('href');
+    if (href) showPreview(anchor, href);
+  };
+
+  const handlePointerOut = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    if (!isReaderInlinePreviewHoverPointer(event.pointerType)) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const anchor = target?.closest<HTMLAnchorElement>('a[href]');
+    if (!anchor || !event.currentTarget.contains(anchor)) return;
+    if (event.relatedTarget instanceof Node && anchor.contains(event.relatedTarget)) return;
+    schedulePreviewHide();
+  };
+
+  const handleFocusCapture = (event: React.FocusEvent<HTMLSpanElement>) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const anchor = target?.closest<HTMLAnchorElement>('a[href]');
+    const href = anchor?.getAttribute('href');
+    if (anchor && href) showPreview(anchor, href, true);
+  };
+
+  const handleClick = (event: ReactMouseEvent<HTMLSpanElement>) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const anchor = target?.closest<HTMLAnchorElement>('a[href]');
+    if (!anchor || !event.currentTarget.contains(anchor)) return;
+    const href = anchor.getAttribute('href') || '';
+    if (!parseReaderAnchorHref(href)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openAnchor(href, false);
+  };
+
+  const handleAuxClick = (event: ReactMouseEvent<HTMLSpanElement>) => {
+    if (event.button !== 1) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const anchor = target?.closest<HTMLAnchorElement>('a[href]');
+    if (!anchor || !event.currentTarget.contains(anchor)) return;
+    const href = anchor.getAttribute('href') || '';
+    if (!parseReaderAnchorHref(href)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openAnchor(href, true);
+  };
+
+  useEffect(() => () => {
+    clearPreviewTimers();
+    previewRequestRef.current++;
+  }, [clearPreviewTimers]);
+
+  const previewTarget = preview?.target;
+  return (
+    <>
+      <span
+        data-commentary-anchor-scope="true"
+        onPointerOver={handlePointerOver}
+        onPointerOut={handlePointerOut}
+        onFocusCapture={handleFocusCapture}
+        onBlurCapture={schedulePreviewHide}
+        onClick={handleClick}
+        onAuxClick={handleAuxClick}
+        dangerouslySetInnerHTML={{ __html: renderedHtml }}
+      />
+      {preview && (
+        <ReaderInlineLinkPreview
+          anchor={preview.anchor}
+          title={preview.title}
+          subtitle={preview.subtitle}
+          reference={preview.reference}
+          canOpen={preview.canOpen}
+          status={preview.status}
+          preview={preview.preview}
+          onKeepOpen={keepPreviewOpen}
+          onScheduleHide={schedulePreviewHide}
+          onPinnedChange={(pinned) => { pinnedRef.current = pinned; }}
+          onClose={closePreview}
+          onOpen={() => {
+            if (!previewTarget) return;
+            closePreview();
+            onOpenTarget(previewTarget.book, previewTarget.line, false);
+          }}
+          onOpenInBackground={() => {
+            if (!previewTarget) return;
+            closePreview();
+            onOpenTarget(previewTarget.book, previewTarget.line, true);
+          }}
+        />
+      )}
+    </>
+  );
+}

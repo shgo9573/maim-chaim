@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { api, getUid } from '../api';
 import { useApp } from '../store';
-import type { ID, LinksResponse, CommentaryLink } from '../types';
+import type { ID, LinksResponse, CommentaryLink, BookItem } from '../types';
 import { highlight, normalizeHe, processHtml, snippetAround, stripTags, type TextOpts } from '../utils/text';
 import { Spinner } from './ui';
 import { BookOpen, Check, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Eraser, FilePlus2, FileText, Filter, ListChecks, MoreVertical, PenLine, Scissors, Search, Trash2, X, AlignJustify } from 'lucide-react';
@@ -13,8 +13,10 @@ import { getPersonalNoteEditorContextMenuActions, type PersonalNoteEditorContext
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
 import { planReaderLinkOpen } from '../utils/readerLinkOpen';
 import { readerAnchorMatches, readerLinkCanOpenInBackground } from '../utils/readerLinks';
+import { parseReaderAnchorHref } from '../utils/readerAnchors';
 import ReaderCopyAsMenu from './ReaderCopyAsMenu';
 import ReaderActionIcon from './ReaderActionIcon';
+import CommentaryAnchorText from './CommentaryAnchorText';
 
 interface BookFilterPreference {
   hidden: string[];
@@ -302,12 +304,25 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
     }
   };
 
+  const openCommentaryAnchorTarget = (book: BookItem, targetLine: number, inBackground: boolean) => {
+    const bookRef = { id: book.id, title: book.title, categoryPath: book.categoryPath };
+    const highlight = { line: targetLine, selectLine: true };
+    if (inBackground) {
+      openBookInBackground(bookRef, targetLine, highlight, { insertAdjacent: true });
+    } else {
+      openBookInNewTab(bookRef, targetLine, highlight, { textOnly: true, insertAdjacent: true });
+    }
+  };
+
   const handleCommentaryLinkClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
     const target = event.target instanceof Element ? event.target : null;
     const anchor = target?.closest<HTMLAnchorElement>('a[href]');
     if (!anchor || !event.currentTarget.contains(anchor)) return;
+    const href = anchor.getAttribute('href') || '';
+    // עוגני מפרשים מטופלים ברכיב הטקסט המקומי, עם רשימת העוגנים של אותו ספר ושורה.
+    if (parseReaderAnchorHref(href)) return;
     event.preventDefault();
-    openCommentaryLink(anchor.getAttribute('href') || '', false);
+    openCommentaryLink(href, false);
   };
 
   const runContextMenuAction = async (
@@ -592,11 +607,21 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
   const renderText = (l: CommentaryLink, k: string) => {
     const open = isOpen(k);
     const full = processHtml(l.text, opts);
-    if (open) return <span dangerouslySetInnerHTML={{ __html: qn ? highlight(full, q) : full }} />;
+    const fullHtml = qn ? highlight(full, q) : full;
+    const anchoredFullText = (
+      <CommentaryAnchorText
+        link={l}
+        html={fullHtml}
+        books={library?.books ?? null}
+        onOpenTarget={openCommentaryAnchorTarget}
+        onUnavailable={toast}
+      />
+    );
+    if (open) return anchoredFullText;
     const plain = stripTags(processHtml(l.text, opts));
     const words = plain.split(/\s+/).filter(Boolean);
     const short = qn ? snippetAround(plain, q, 8) : words.slice(0, PARTIAL_WORDS).join(' ') + (words.length > PARTIAL_WORDS ? '…' : '');
-    if (!qn && words.length <= PARTIAL_WORDS && expand !== 'none') return <span dangerouslySetInnerHTML={{ __html: full }} />;
+    if (!qn && words.length <= PARTIAL_WORDS && expand !== 'none') return anchoredFullText;
     return (
       <span>
         <span dangerouslySetInnerHTML={{ __html: qn ? highlight(short, q) : short }} />{' '}

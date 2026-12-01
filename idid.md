@@ -4672,3 +4672,31 @@ Commits חדשים ב־main שנבדקו:
 - `book-note` מחובר מקצה לקצה בקוד ונוספו בדיקות יחידה.
 - המשימה הבאה: לממש את `otzaria://anchor?ref=<line>_<index>` לפי `lib/book_common/utils/link_anchor_markers.dart`, `lib/widgets/commentary/panel_anchor_links.dart` וזרימת ה-preview במקור; לבדוק עוגנים בתוך גוף הערה, מפרשים וחלוניות, ולמנוע קישור שגוי כאשר יעד העוגן חסר או עמום.
 - לאחר מכן להשלים בדיקת deep link של העתקת טקסט כקישור, פתיחה/רקע, היסטוריה, Workspaces, RTL ומובייל. אין להכריז על כיסוי מלא לפני אימות כל סוגי הקישורים שנמצאים במקור.
+
+## 1 בדצמבר 2026 — קישורים מעוגנים בתוך תוכן המפרשים
+
+### נקודת התחלה, סריקה ומניעת כפילות
+- ראש shgo9573/maim-chaim:main בתחילת הריצה: 6f6aae53cdaffd2b3469d0d6edf600713b9a94bf.
+- ראש המקור לקריאה בלבד, Otzaria/otzaria:dev: 9f63ecafc3a5a39aa54038d963f59b60e1ea5b69.
+- נקראו idid.md, newbugs.md, AGENTS.md ו-package.json. ב-newbugs.md אין דיווחי מוצר פתוחים.
+- נסרקו כל 11 ענפי היעד: תשעה ענפי arena מאחורי main ללא commits ייחודיים קדימה; arena/fd98a458-maim-chaim מפוצל עם commit אחד קדימה (חלון חיפוש, לא תחום העבודה הנוכחי) ו-34 commits מאחור. לא נכתבו לענפים אלה.
+- commits אחרונים ב-main שכבר טיפלו בקישורי עוגן בגוף הספר: 507aebc (עוזרים), 7b7acec (בדיקות), 4ce34e1 (endpoint), cf65b34 (API טווח), 756b47e (שימור URL בטוח), db46bed (רינדור וניווט), e90ed66 (סינון יחסי מקור וירטואליים), 6f6aae5 (תפריט הקשר). לא שוכפלה העבודה הזאת.
+- נבדק מקור Otzaria/otzaria:dev בקבצים lib/book_common/utils/link_anchor_markers.dart, lib/widgets/commentary/panel_anchor_links.dart ו-lib/widgets/commentary/commentary_content.dart. המקור משתמש ב-PanelAnchorLinksMixin גם בתוך טקסט מפרש, כולל טעינת עוגנים לשורת ספר המפרש, הקרנת offsets דרך הערות מסד, תצוגה מקדימה בריחוף וניווט בלחיצה/גלגלת.
+
+### הפער שאומת באתר
+- BookViewer.tsx כבר טוען ומציג עוגנים בגוף הספר, אבל CommentaryPanel.tsx מציג את l.text דרך processHtml בלבד.
+- לחיצה על קישור עוגן בתוך מפרש נבלעה על ידי handleCommentaryLinkClickCapture, שהעביר את ה-URL ל-planReaderLinkOpen שאינו פותר otzaria://anchor.
+- נתוני המקור הדרושים זמינים בחוזה הקיים: CommentaryLink.targetBookId/line, api.anchors(bookId,start,end), ו-api.content(bookId,start,end) עם הערות השורה. לא נדרש שינוי API או Backend.
+
+### מימוש
+- נוסף CommentaryAnchorText.tsx: טעינת עוגנים לשורת המפרש, טעינת הערות אותה שורה רק כשיש עוגנים, הקרנת offsets דרך גופי הערות, והזרקת קישורי otzaria://anchor לתוכן המפרש.
+- נוספה תצוגה מקדימה בריחוף/מיקוד באמצעות ReaderInlineLinkPreview, עם טעינת שורת היעד, הודעת יעד חסר/מוחרג, פתיחה בכרטיסייה ופתיחה ברקע.
+- CommentaryPanel.tsx מעביר עוגני otzaria://anchor לטיפול המקומי של רכיב הטקסט, תוך שמירת טיפול הקישורים הקיים לכל יתר הסכמות.
+- נוסף readerCommentaryAnchors.ts לפתרון בטוח של ספר המקור לפי ID מדויק (או כותרת יחידה רק בקישורים ישנים ללא ID) ושל ספר היעד לפי ID מדויק.
+- תוקנה גם תקלה קיימת שחסמה את ה-CI: seforimDatabase.ts קורא ל-sysLogger.warn, אך LoggerService לא חשף מתודה זו. נוספה מתודת warn דקה שמנתבת ל-addLog('warn', ...).
+
+### בדיקות
+- נוסף test/frontend/readerCommentaryAnchors.test.ts: פתרון ספר מקור לפי ID, fallback לכותרת יחידה, דחיית ID חסר, פתרון יעד/שורה/מראה מקום, ודחיית URL/יעד לא תקינים.
+- נוסף test/frontend/logger.test.ts לבדיקת רישום warning.
+- תוצאות CI/פריסה יתועדו לאחר הרצת workflow ה-push של commit זה.
+- לא שונו מנוע החיפוש, שירות החיפוש, API/payload של חיפוש, Rust/Tantivy, Workers, cache או אינדקסים. לא נגעתי ב-PDF, בשרת החי או ב-DNS; אין פריסה ידנית.
