@@ -2292,6 +2292,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                   searchAutoRun={bookSearchAutoRun}
                   toc={toc}
                   tocError={tocError}
+                  onClose={() => setSidebarOpen(false)}
                 />}
               </div>
             </div>

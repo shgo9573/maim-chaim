@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronUp, Search, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { Check, ChevronDown, ChevronLeft, ChevronUp, List, Search, X } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { api } from '../api';
 import { useApp } from '../store';
@@ -31,6 +31,7 @@ export default function BookSidebar({
   searchAutoRun = false,
   toc,
   tocError,
+  onClose,
 }: {
   bookId: ID;
   bookTitle: string;
@@ -44,6 +45,7 @@ export default function BookSidebar({
   searchAutoRun?: boolean;
   toc: TocEntry[] | null;
   tocError: string;
+  onClose?: () => void;
 }) {
   const { settings, updateSettings } = useApp();
   const [filter, setFilter] = useState('');
@@ -334,18 +336,41 @@ export default function BookSidebar({
     items[next]?.focus();
   };
 
-  const tabBtn = (k: 'toc' | 'search', label: string) => (
-    <button key={k} type="button" onClick={() => setTab(k)} className={`relative flex-1 py-2.5 text-sm font-medium ${tab === k ? 'text-primary' : 'text-on-variant hover:bg-surface-3'}`}>
-      {label}
-      {tab === k && <span className="absolute inset-x-6 bottom-0 h-[3px] rounded-t-full bg-primary" />}
+  const isEnglish = settings.interfaceLanguage === 'en';
+  const tabBtn = (k: 'toc' | 'search', label: string, icon: ReactNode) => (
+    <button
+      key={k}
+      id={`book-sidebar-tab-${k}`}
+      type="button"
+      role="tab"
+      aria-selected={tab === k}
+      onClick={() => setTab(k)}
+      className={`relative flex h-full min-w-0 flex-1 items-center justify-center gap-1.5 px-2 text-[11px] font-medium transition-colors motion-reduce:transition-none ${tab === k ? 'text-primary' : 'text-on-variant hover:bg-surface-3'}`}
+    >
+      <span className="shrink-0">{icon}</span>
+      <span className="truncate">{label}</span>
+      {tab === k && <span className="absolute inset-x-4 bottom-0 h-0.5 rounded-t-full bg-primary" />}
     </button>
   );
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface-1">
-      <div className="flex border-b border-outline-variant">
-        {tabBtn('toc', 'ניווט')}
-        {tabBtn('search', 'חיפוש בספר')}
+      <div className="flex h-11 shrink-0 items-center border-b border-outline-variant">
+        <div role="tablist" aria-label={isEnglish ? 'Book navigation' : 'ניווט בספר'} className="flex h-full min-w-0 flex-1 items-stretch">
+          {tabBtn('toc', isEnglish ? 'Contents' : 'ניווט', <List size={16} />)}
+          {tabBtn('search', isEnglish ? 'Book search' : 'חיפוש בספר', <Search size={16} />)}
+        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            title={isEnglish ? 'Close panel' : 'סגור חלונית'}
+            aria-label={isEnglish ? 'Close panel' : 'סגור חלונית'}
+            className="mx-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+          >
+            <X size={16} />
+          </button>
+        )}
       </div>
 
       {tab === 'toc' ? (
