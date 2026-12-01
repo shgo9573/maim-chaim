@@ -653,10 +653,18 @@ function findBookInDb(bookId: number | string): { id: number; title: string; tot
   return found;
 }
 
+export interface BookLineNoteItem {
+  noteIndex: number;
+  charPos: number;
+  hasMarker: boolean;
+  body: string;
+}
+
 export interface BookLineItem {
   lineIndex: number;
   content: string;
   heRef?: string;
+  notes?: BookLineNoteItem[];
 }
 
 const zstdDictionaryCache = new Map<number, Buffer>();
@@ -771,13 +779,14 @@ export function getBookContentFromDb(
       : 'line l';
     const contentExpr = useSplitContent ? 'lc.' + q(splitContentCol!) : 'l.' + q(contentCol!);
     const selectRef = refCol ? ', l.' + q(refCol) + ' AS heRef' : '';
+    const selectLineId = lineIdCol ? ', l.' + q(lineIdCol) + ' AS lineId' : '';
     const countRow = queryGet<{ cnt: number }>(
       'SELECT COUNT(*) AS cnt FROM line l WHERE l.' + q(bookIdCol) + ' = ?',
       [book.id]
     );
     const totalLines = Number(countRow?.cnt ?? 0);
 
-    let linesRows: Array<{ lineIndex: number; content: unknown; heRef?: string }> = [];
+    let linesRows: Array<{ lineIndex: number; content: unknown; heRef?: string; lineId?: number }> = [];
 
     if (startLine !== undefined && endLine !== undefined) {
       let actualStart = startLine;
@@ -806,28 +815,94 @@ export function getBookContentFromDb(
         actualEnd = Math.max(actualStart + 50, Math.max(startLine, endLine));
       }
 
-      const rangeSql = 'SELECT l.' + q(indexCol) + ' AS lineIndex, ' + contentExpr + ' AS content' + selectRef +
+      const rangeSql = 'SELECT l.' + q(indexCol) + ' AS lineIndex, ' + contentExpr + ' AS content' + selectRef + selectLineId +
         ' FROM ' + lineFrom + ' WHERE l.' + q(bookIdCol) + ' = ? AND l.' + q(indexCol) +
         ' >= ? AND l.' + q(indexCol) + ' <= ? ORDER BY l.' + q(indexCol) + ' ASC';
       linesRows = queryAll(rangeSql, [book.id, actualStart, actualEnd]);
 
       if (linesRows.length === 0) {
-        const fallbackSql = 'SELECT l.' + q(indexCol) + ' AS lineIndex, ' + contentExpr + ' AS content' + selectRef +
+        const fallbackSql = 'SELECT l.' + q(indexCol) + ' AS lineIndex, ' + contentExpr + ' AS content' + selectRef + selectLineId +
           ' FROM ' + lineFrom + ' WHERE l.' + q(bookIdCol) + ' = ? ORDER BY l.' + q(indexCol) + ' ASC LIMIT 170';
         linesRows = queryAll(fallbackSql, [book.id]);
       }
     } else {
-      const allSql = 'SELECT l.' + q(indexCol) + ' AS lineIndex, ' + contentExpr + ' AS content' + selectRef +
+      const allSql = 'SELECT l.' + q(indexCol) + ' AS lineIndex, ' + contentExpr + ' AS content' + selectRef + selectLineId +
         ' FROM ' + lineFrom + ' WHERE l.' + q(bookIdCol) + ' = ? ORDER BY l.' + q(indexCol) + ' ASC LIMIT 35000';
       linesRows = queryAll(allSql, [book.id]);
     }
 
     if (linesRows.length === 0) return null;
-    const decodedLines: BookLineItem[] = linesRows.map(line => ({
-      lineIndex: Number(line.lineIndex),
-      content: decodeStoredLineContent(line.content, useSplitContent),
-      ...(line.heRef ? { heRef: line.heRef } : {})
-    }));
+
+    const notesByLineId = new Map<number, BookLineNoteItem[]>();
+    const noteColumns = getTableColumns('line_note');
+    const noteLineIdCol = noteColumns.find(column => /^line.*id$/i.test(column));
+    const noteIndexCol = noteColumns.find(column => /^note.*index$/i.test(column));
+    const noteCharPosCol = noteColumns.find(column => /^char.*pos$/i.test(column));
+    const noteHasMarkerCol = noteColumns.find(column => /^has.*marker$/i.test(column));
+    const noteBodyCol = noteColumns.find(column => /^body$/i.test(column));
+    const visibleLineIds = [...new Set(linesRows
+      .map(line => Number(line.lineId))
+      .filter(lineId => Number.isSafeInteger(lineId) && lineId > 0))];
+
+    if (
+      lineIdCol && noteLineIdCol && noteIndexCol && noteCharPosCol &&
+      noteHasMarkerCol && noteBodyCol && visibleLineIds.length
+    ) {
+      try {
+        for (let offset = 0; offset < visibleLineIds.length; offset += 500) {
+          const batch = visibleLineIds.slice(offset, offset + 500);
+          const placeholders = batch.map(() => '?').join(',');
+          const noteRows = queryAll<{
+            lineId: number;
+            noteIndex: number;
+            charPos: number | null;
+            hasMarker: number | boolean;
+            body: unknown;
+          }>(
+            'SELECT ' + q(noteLineIdCol) + ' AS lineId, ' +
+              q(noteIndexCol) + ' AS noteIndex, ' +
+              q(noteCharPosCol) + ' AS charPos, ' +
+              q(noteHasMarkerCol) + ' AS hasMarker, ' +
+              q(noteBodyCol) + ' AS body FROM line_note WHERE ' +
+              q(noteLineIdCol) + ' IN (' + placeholders + ') ORDER BY ' +
+              q(noteLineIdCol) + ', ' + q(noteIndexCol),
+            batch
+          );
+
+          for (const note of noteRows) {
+            const lineId = Number(note.lineId);
+            const noteIndex = Number(note.noteIndex);
+            if (!Number.isSafeInteger(lineId) || !Number.isSafeInteger(noteIndex) || noteIndex < 0) continue;
+            try {
+              const body = decodeStoredLineContent(note.body, true);
+              const current = notesByLineId.get(lineId) ?? [];
+              current.push({
+                noteIndex,
+                charPos: Number.isFinite(Number(note.charPos)) ? Number(note.charPos) : -1,
+                hasMarker: Number(note.hasMarker) === 1 || note.hasMarker === true,
+                body
+              });
+              notesByLineId.set(lineId, current);
+            } catch (error) {
+              sysLogger.warn('[SQLite Book] Could not decode line_note body', { bookId: book.id, lineId, noteIndex, error });
+            }
+          }
+        }
+      } catch (error) {
+        // A missing/unsupported optional note table must not prevent the book text from loading.
+        sysLogger.warn('[SQLite Book] Could not load optional line_note data', { bookId: book.id, error });
+      }
+    }
+
+    const decodedLines: BookLineItem[] = linesRows.map(line => {
+      const notes = line.lineId === undefined ? undefined : notesByLineId.get(Number(line.lineId));
+      return {
+        lineIndex: Number(line.lineIndex),
+        content: decodeStoredLineContent(line.content, useSplitContent),
+        ...(line.heRef ? { heRef: line.heRef } : {}),
+        ...(notes?.length ? { notes } : {})
+      };
+    });
     const content = decodedLines.map(line => line.content).join('\n');
     const result = {
       id: book.id,
