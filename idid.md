@@ -4698,5 +4698,13 @@ Commits חדשים ב־main שנבדקו:
 ### בדיקות
 - נוסף test/frontend/readerCommentaryAnchors.test.ts: פתרון ספר מקור לפי ID, fallback לכותרת יחידה, דחיית ID חסר, פתרון יעד/שורה/מראה מקום, ודחיית URL/יעד לא תקינים.
 - נוסף test/frontend/logger.test.ts לבדיקת רישום warning.
-- תוצאות CI/פריסה יתועדו לאחר הרצת workflow ה-push של commit זה.
+- commit המימוש הראשוני af6786b נכשל ב-typecheck בגלל escaping שגוי ב-fallback של מראה המקום; תוקן ב-0d17af3.
+- ריצת 240 (46667345546) חשפה אי-התאמה נוספת: שני callers קיימים של sysLogger.warn מעבירים message ו-details, לא category/message/details. החתימה הותאמה ב-fcf7482 ונוסף test תואם.
+- workflow run 241 (46667660247), על fcf7482c7ced0cdf705fbcc29f5327b14ec8609d: success. npm run lint עבר; npm run typecheck:frontend עבר; npm run test:frontend עבר עם 395/395 בדיקות וללא כשלונות; build Beta עבר (2227 מודולים, dist/index.html בגודל 3,569.11 kB); שלבי SSH ו-rsync ל-/var/www/beta/ הסתיימו בהצלחה. לא בוצעה פריסה ידנית.
+
+### מה נשאר להמשך
+- עוגנים בתוך גופי הערות-ספר (book-note) שמוצגים בתצוגה מקדימה עדיין אינם מעוטרים/פעילים; במקור _noteBodyWithAnchors מטפל גם בהם.
+- מודל CommentaryLink באתר מייצג כרגע שורת מפרש אחת; לא הועברו טווחי index2End מרובי-שורות למודל Web, ולכן המימוש מכסה כל פריט/שורה בנפרד.
+- לא נוספה עדיין הגדרת משתמש נפרדת להפעלה/כיבוי של עוגנים במפרשים; כרגע הם מוצגים כאשר הנתונים קיימים.
+- לא בוצעה בדיקת דפדפן ידנית; האימות בריצה זו הוא typecheck, בדיקות אוטומטיות, build ופריסה אוטומטית מוצלחת.
 - לא שונו מנוע החיפוש, שירות החיפוש, API/payload של חיפוש, Rust/Tantivy, Workers, cache או אינדקסים. לא נגעתי ב-PDF, בשרת החי או ב-DNS; אין פריסה ידנית.
