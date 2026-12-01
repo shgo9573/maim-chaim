@@ -138,7 +138,7 @@ export interface ReaderNoteMarkerTarget {
 /** Parses native numbered-note markers without treating them as book-opening links. */
 export function parseReaderNoteMarkerHref(value: string): ReaderNoteMarkerTarget | null {
   const href = value.trim();
-  if (!href || /[\\u0000-\\u001f\\u007f]/u.test(href)) return null;
+  if (!href || /[\u0000-\u001f\u007f]/u.test(href)) return null;
   try {
     const url = new URL(href);
     if (
@@ -150,10 +150,10 @@ export function parseReaderNoteMarkerHref(value: string): ReaderNoteMarkerTarget
     ) return null;
     const rawLine = url.searchParams.get('line');
     const marker = (url.searchParams.get('num') ?? '').trim();
-    if (rawLine === null || !/^\\d+$/u.test(rawLine)) return null;
+    if (rawLine === null || !/^\d+$/u.test(rawLine)) return null;
     const line = Number(rawLine);
     if (!Number.isSafeInteger(line) || line < 0) return null;
-    if (!/^(?:\\d{1,4}|[\\u05d0-\\u05ea]{1,6}\\*{0,2})$/u.test(marker)) return null;
+    if (!/^(?:\d{1,4}|[\u05d0-\u05ea]{1,6}\*{0,2})$/u.test(marker)) return null;
     return { line, marker };
   } catch {
     return null;
