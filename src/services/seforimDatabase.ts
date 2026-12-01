@@ -67,6 +67,7 @@ const bookLookupCache = new Map<string, { id: number; title: string } | null>();
 const bookContentCache = new Map<string, { id: number | string; title: string; content: string; totalLines: number }>();
 const bookTocCache = new Map<string, TocNode[]>();
 const bookLinksCache = new Map<string, any>();
+const bookAnchorsCache = new Map<string, any>();
 const inFlightLinksPromises = new Map<string, Promise<any>>();
 let fullCatalogCache: CatalogData | null = null;
 let excludedBookIdsCache: Set<number> | null = null;
@@ -1602,6 +1603,256 @@ export async function getBookLinksFromDbAsync(
     return await promise;
   } finally {
     inFlightLinksPromises.delete(cacheKey);
+  }
+}
+
+
+export function getBookAnchorsFromDb(
+  bookId: number | string,
+  startLine: number,
+  endLine: number,
+): {
+  id: number | string;
+  start: number;
+  end: number;
+  anchors: Array<{
+    lineIndex: number;
+    linkId: number | string;
+    anchorSide: 0 | 1;
+    targetBookId: number | string;
+    targetBookTitle: string;
+    targetLine: number;
+    targetReference: string;
+    connectionType: string;
+    anchorStart: number;
+    anchorEnd?: number;
+    anchorLabel?: string;
+    linkedAnchorStart?: number;
+    linkedAnchorEnd?: number;
+    anchorSpans: Array<{ start: number; end?: number; label?: string }>;
+  }>;
+} | null {
+  if (!isSeforimDbAvailable() || isExcludedBook(bookId)) return null;
+  const start = Number.isSafeInteger(startLine) && startLine > 0 ? startLine : 1;
+  const requestedEnd = Number.isSafeInteger(endLine) && endLine >= start ? endLine : start;
+  const end = Math.min(requestedEnd, start + 499);
+  const book = findBookInDb(bookId);
+  if (!book) return null;
+
+  const cacheKey = String(book.id) + '_' + start + '_' + end;
+  const cached = bookAnchorsCache.get(cacheKey);
+  if (cached) return cached;
+
+  const lineCols = getTableColumns('line');
+  const bookCols = getTableColumns('book');
+  const linkCols = getTableColumns('link');
+  const anchorCols = getTableColumns('link_anchor');
+  const lineIdCol = lineCols.find((column) => /^id$/i.test(column));
+  const lineBookIdCol = lineCols.find((column) => /^bookid$/i.test(column));
+  const lineIndexCol = lineCols.find((column) => /^lineindex$/i.test(column));
+  const lineRefCol = lineCols.find((column) => /^heref$/i.test(column));
+  const bookIdCol = bookCols.find((column) => /^id$/i.test(column));
+  const bookTitleCol = bookCols.find((column) => /^title$/i.test(column));
+  const linkIdCol = linkCols.find((column) => /^id$/i.test(column));
+  const sourceLineCol = linkCols.find((column) => /^sourcelineid$/i.test(column));
+  const targetLineCol = linkCols.find((column) => /^targetlineid$/i.test(column));
+  const anchorLinkIdCol = anchorCols.find((column) => /^linkid$/i.test(column));
+  const anchorSideCol = anchorCols.find((column) => /^side$/i.test(column));
+  const anchorStartCol = anchorCols.find((column) => /^charstart$/i.test(column));
+  const anchorEndCol = anchorCols.find((column) => /^charend$/i.test(column));
+  const anchorLabelCol = anchorCols.find((column) => /^label$/i.test(column));
+
+  const empty = { id: book.id, start, end, anchors: [] as any[] };
+  if (
+    !lineIdCol || !lineBookIdCol || !lineIndexCol || !bookIdCol || !bookTitleCol ||
+    !linkIdCol || !sourceLineCol || !targetLineCol ||
+    !anchorLinkIdCol || !anchorSideCol || !anchorStartCol
+  ) {
+    bookAnchorsCache.set(cacheKey, empty);
+    return empty;
+  }
+
+  const quote = (column: string) => '"' + column.replace(/"/g, '""') + '"';
+  const connectionTypeIdCol = linkCols.find((column) => /^connectiontypeid$/i.test(column));
+  const directConnectionTypeCol = linkCols.find((column) => /^connectiontype$/i.test(column));
+  const connectionTypeCols = getTableColumns('connection_type');
+  const connectionTypeTableId = connectionTypeCols.find((column) => /^id$/i.test(column));
+  const connectionTypeTableName = connectionTypeCols.find((column) => /^name$/i.test(column));
+  const canJoinConnectionType = Boolean(connectionTypeIdCol && connectionTypeTableId && connectionTypeTableName);
+  const connectionTypeJoin = canJoinConnectionType
+    ? 'LEFT JOIN connection_type ct ON l.' + quote(connectionTypeIdCol!) + ' = ct.' + quote(connectionTypeTableId!)
+    : '';
+  const connectionTypeExpr = canJoinConnectionType
+    ? "COALESCE(ct." + quote(connectionTypeTableName!) + ", '')"
+    : directConnectionTypeCol
+      ? "COALESCE(l." + quote(directConnectionTypeCol) + ", '')"
+      : "''";
+  const targetReferenceExpr = lineRefCol ? "COALESCE(otherLine." + quote(lineRefCol) + ", '')" : "''";
+  const anchorEndExpr = anchorEndCol ? "displayed." + quote(anchorEndCol) : 'NULL';
+  const anchorLabelExpr = anchorLabelCol ? "displayed." + quote(anchorLabelCol) : 'NULL';
+  const linkedStartExpr =
+    '(SELECT linked.' + quote(anchorStartCol) + ' FROM link_anchor linked ' +
+    'WHERE linked.' + quote(anchorLinkIdCol) + ' = l.' + quote(linkIdCol) + ' ' +
+    'AND linked.' + quote(anchorSideCol) + ' = 1 - visible.anchorSide ' +
+    'ORDER BY linked.' + quote(anchorStartCol) + ' ASC LIMIT 1)';
+  const linkedEndExpr = anchorEndCol
+    ? '(SELECT linked.' + quote(anchorEndCol) + ' FROM link_anchor linked ' +
+      'WHERE linked.' + quote(anchorLinkIdCol) + ' = l.' + quote(linkIdCol) + ' ' +
+      'AND linked.' + quote(anchorSideCol) + ' = 1 - visible.anchorSide ' +
+      'ORDER BY linked.' + quote(anchorStartCol) + ' ASC LIMIT 1)'
+    : 'NULL';
+  const suppressedCols = getTableColumns('link_suppressed_side');
+  const suppressedLinkIdCol = suppressedCols.find((column) => /^linkid$/i.test(column));
+  const suppressedSideCol = suppressedCols.find((column) => /^side$/i.test(column));
+  const suppressionSql = suppressedLinkIdCol && suppressedSideCol
+    ? 'AND NOT EXISTS (SELECT 1 FROM link_suppressed_side suppressed ' +
+      'WHERE suppressed.' + quote(suppressedLinkIdCol) + ' = l.' + quote(linkIdCol) + ' ' +
+      'AND suppressed.' + quote(suppressedSideCol) + ' = visible.anchorSide)'
+    : '';
+
+  try {
+    const query = [
+      'WITH visible AS (',
+      ' SELECT l.' + quote(linkIdCol) + ' AS linkId, 0 AS anchorSide,',
+      '        l.' + quote(sourceLineCol) + ' AS anchorLineId, l.' + quote(targetLineCol) + ' AS otherLineId',
+      ' FROM link l JOIN line anchorLine ON anchorLine.' + quote(lineIdCol) + ' = l.' + quote(sourceLineCol),
+      ' WHERE anchorLine.' + quote(lineBookIdCol) + ' = ? AND anchorLine.' + quote(lineIndexCol) + ' BETWEEN ? AND ?',
+      ' UNION ALL',
+      ' SELECT l.' + quote(linkIdCol) + ' AS linkId, 1 AS anchorSide,',
+      '        l.' + quote(targetLineCol) + ' AS anchorLineId, l.' + quote(sourceLineCol) + ' AS otherLineId',
+      ' FROM link l JOIN line anchorLine ON anchorLine.' + quote(lineIdCol) + ' = l.' + quote(targetLineCol),
+      ' WHERE anchorLine.' + quote(lineBookIdCol) + ' = ? AND anchorLine.' + quote(lineIndexCol) + ' BETWEEN ? AND ?',
+      ')',
+      'SELECT anchorLine.' + quote(lineIndexCol) + ' AS lineIndex,',
+      '       l.' + quote(linkIdCol) + ' AS linkId, visible.anchorSide AS anchorSide,',
+      '       targetBook.' + quote(bookIdCol) + ' AS targetBookId,',
+      '       targetBook.' + quote(bookTitleCol) + ' AS targetBookTitle,',
+      '       otherLine.' + quote(lineIndexCol) + ' AS targetLine,',
+      '       ' + targetReferenceExpr + ' AS targetReference,',
+      '       ' + connectionTypeExpr + ' AS connectionType,',
+      '       displayed.' + quote(anchorStartCol) + ' AS anchorStart,',
+      '       ' + anchorEndExpr + ' AS anchorEnd, ' + anchorLabelExpr + ' AS anchorLabel,',
+      '       ' + linkedStartExpr + ' AS linkedAnchorStart, ' + linkedEndExpr + ' AS linkedAnchorEnd',
+      'FROM visible',
+      'JOIN link l ON l.' + quote(linkIdCol) + ' = visible.linkId',
+      'JOIN line anchorLine ON anchorLine.' + quote(lineIdCol) + ' = visible.anchorLineId',
+      'JOIN line otherLine ON otherLine.' + quote(lineIdCol) + ' = visible.otherLineId',
+      'JOIN book targetBook ON targetBook.' + quote(bookIdCol) + ' = otherLine.' + quote(lineBookIdCol),
+      'JOIN link_anchor displayed ON displayed.' + quote(anchorLinkIdCol) + ' = l.' + quote(linkIdCol) +
+        ' AND displayed.' + quote(anchorSideCol) + ' = visible.anchorSide',
+      connectionTypeJoin,
+      'WHERE 1 = 1 ' + suppressionSql,
+      'ORDER BY anchorLine.' + quote(lineIndexCol) + ' ASC, displayed.' + quote(anchorStartCol) +
+        ' ASC, l.' + quote(linkIdCol) + ' ASC, visible.anchorSide ASC',
+    ].filter(Boolean).join('\n');
+
+    const rows = queryAll<{
+      lineIndex: number;
+      linkId: number | string;
+      anchorSide: number;
+      targetBookId: number | string;
+      targetBookTitle: string;
+      targetLine: number;
+      targetReference: string;
+      connectionType: string;
+      anchorStart: number;
+      anchorEnd?: number | null;
+      anchorLabel?: string | null;
+      linkedAnchorStart?: number | null;
+      linkedAnchorEnd?: number | null;
+    }>(query, [book.id, start, end, book.id, start, end]);
+
+    const grouped = new Map<string, {
+      lineIndex: number;
+      linkId: number | string;
+      anchorSide: 0 | 1;
+      targetBookId: number | string;
+      targetBookTitle: string;
+      targetLine: number;
+      targetReference: string;
+      connectionType: string;
+      linkedAnchorStart?: number;
+      linkedAnchorEnd?: number;
+      anchorSpans: Array<{ start: number; end?: number; label?: string }>;
+      spanKeys: Set<string>;
+    }>();
+
+    for (const row of rows) {
+      if (isExcludedBook(row.targetBookId)) continue;
+      const lineIndex = Number(row.lineIndex);
+      const targetLine = Number(row.targetLine);
+      const anchorStart = Number(row.anchorStart);
+      if (
+        !Number.isSafeInteger(lineIndex) || lineIndex < start || lineIndex > end ||
+        !Number.isSafeInteger(targetLine) || targetLine < 1 ||
+        !Number.isSafeInteger(anchorStart) || anchorStart < 0 ||
+        !String(row.targetBookTitle || '').trim()
+      ) continue;
+      const anchorSide: 0 | 1 = Number(row.anchorSide) === 1 ? 1 : 0;
+      const key = String(lineIndex) + '|' + String(row.linkId) + '|' + anchorSide;
+      let item = grouped.get(key);
+      if (!item) {
+        const linkedAnchorStart = row.linkedAnchorStart == null ? undefined : Number(row.linkedAnchorStart);
+        const linkedAnchorEnd = row.linkedAnchorEnd == null ? undefined : Number(row.linkedAnchorEnd);
+        item = {
+          lineIndex,
+          linkId: row.linkId,
+          anchorSide,
+          targetBookId: row.targetBookId,
+          targetBookTitle: String(row.targetBookTitle),
+          targetLine,
+          targetReference: String(row.targetReference || row.targetBookTitle),
+          connectionType: String(row.connectionType || ''),
+          ...(Number.isSafeInteger(linkedAnchorStart) ? { linkedAnchorStart } : {}),
+          ...(Number.isSafeInteger(linkedAnchorEnd) ? { linkedAnchorEnd } : {}),
+          anchorSpans: [],
+          spanKeys: new Set<string>(),
+        };
+        grouped.set(key, item);
+      }
+      const endValue = row.anchorEnd == null ? undefined : Number(row.anchorEnd);
+      const label = row.anchorLabel == null ? undefined : String(row.anchorLabel);
+      const span = {
+        start: anchorStart,
+        ...(Number.isSafeInteger(endValue) && endValue! > anchorStart ? { end: endValue } : {}),
+        ...(label ? { label } : {}),
+      };
+      const spanKey = String(span.start) + '|' + String(span.end ?? '') + '|' + String(span.label ?? '');
+      if (!item.spanKeys.has(spanKey)) {
+        item.spanKeys.add(spanKey);
+        item.anchorSpans.push(span);
+      }
+    }
+
+    const anchors = [...grouped.values()].flatMap((item) => {
+      item.anchorSpans.sort((a, b) => a.start - b.start);
+      const first = item.anchorSpans[0];
+      if (!first) return [];
+      const { spanKeys: _spanKeys, ...rest } = item;
+      return [{
+        ...rest,
+        anchorStart: first.start,
+        ...(first.end == null ? {} : { anchorEnd: first.end }),
+        ...(first.label ? { anchorLabel: first.label } : {}),
+      }];
+    }).sort((a, b) =>
+      a.lineIndex - b.lineIndex ||
+      a.anchorStart - b.anchorStart ||
+      String(a.linkId).localeCompare(String(b.linkId), 'en', { numeric: true }) ||
+      a.anchorSide - b.anchorSide,
+    );
+
+    const result = { id: book.id, start, end, anchors };
+    bookAnchorsCache.set(cacheKey, result);
+    if (bookAnchorsCache.size > 100) {
+      const oldestKey = bookAnchorsCache.keys().next().value;
+      if (oldestKey) bookAnchorsCache.delete(oldestKey);
+    }
+    return result;
+  } catch (err: any) {
+    console.warn('[SQLite Link Anchors] Error loading anchors:', err.message);
+    sysLogger.addLog('warn', 'SQLite', 'שגיאה בשליפת עוגני קישורים: ' + err.message);
+    return empty;
   }
 }
 
