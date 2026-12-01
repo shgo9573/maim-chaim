@@ -16,6 +16,7 @@ import { findReaderLinkTocLine, parseReaderBookNoteHref, parseReaderLinkTarget, 
 import { planReaderLinkOpen } from '../utils/readerLinkOpen';
 import { formatReaderInlineLinkPreviewText, isReaderInlinePreviewHoverPointer, resolveReaderInlineLinkPreviewTarget, resolveReaderNumberedNotePreviewTarget } from '../utils/readerInlineLinkPreview';
 import { decorateReaderLineWithBookNoteLinks, resolveReaderBookNotePreview } from '../utils/readerBookNotes';
+import { decorateReaderLineWithAnchors, mergeReaderAnchorLinks, parseReaderAnchorHref, resolveReaderAnchorBook, resolveReaderAnchorLink, type ReaderAnchorLink } from '../utils/readerAnchors';
 
 import { findUniqueReaderCommentaryBook, groupReaderCommentaryLinks } from '../utils/readerCommentaryContextMenu';
 import { groupReaderReferenceLinks } from '../utils/readerReferenceContextMenu';
@@ -131,6 +132,7 @@ interface ReaderInlineLinkPreviewState {
   reference: string;
   status: 'loading' | 'ready' | 'error';
   preview: string;
+  canOpen?: boolean;
 }
 
 function isPointInsideReaderSelection(range: Range, lineNode: HTMLElement, x: number, y: number) {
@@ -191,6 +193,9 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const { screen, activeTabId, settings, updateSettings, updateTab, addBookmark, saveNote, notes, openSearch, openBookByTitle, openBookInNewTab, openBookInBackground, saveHistory, library, libraryLoading, toast, openTzuratHaDaf } = useApp();
   const { isCompact, topBarHeight } = useWindowLayout();
   const [lines, setLines] = useState<ContentLine[]>([]);
+  const [anchorLinks, setAnchorLinks] = useState<ReaderAnchorLink[]>([]);
+  const anchorBookIdRef = useRef(String(tab.bookId));
+  anchorBookIdRef.current = String(tab.bookId);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -265,7 +270,8 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     const target = resolveReaderInlineLinkPreviewTarget(href, library?.books ?? null);
     const noteMarkerTarget = parseReaderNoteMarkerHref(href);
     const bookNoteTarget = parseReaderBookNoteHref(href);
-    if (!target && !noteMarkerTarget && !bookNoteTarget) return false;
+    const anchorLinkTarget = resolveReaderAnchorLink(href, anchorLinks);
+    if (!target && !noteMarkerTarget && !bookNoteTarget && !anchorLinkTarget) return false;
 
     if (inlineLinkPreview?.anchor === anchor && inlineLinkPreview.href === href) {
       keepInlineLinkPreviewOpen();
@@ -303,6 +309,51 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           .catch(() => {
             setInlineLinkPreview((current) => current?.requestId === requestId
               ? { ...current, status: 'error' }
+              : current);
+          });
+        return;
+      }
+
+      if (anchorLinkTarget) {
+        const link = anchorLinkTarget.link;
+        const candidateBook = resolveReaderAnchorBook(link, library?.books ?? null);
+        const targetBook = candidateBook && !isExcludedBook(candidateBook) ? candidateBook : null;
+        const placeholderBook: BookItem = targetBook ?? {
+          id: 'anchor-' + String(link.linkId) + '-' + link.anchorSide,
+          title: link.targetBookTitle,
+          categoryPath: 'הספר המקושר אינו זמין בספרייה',
+        };
+        const reference = link.targetReference || 'שורה ' + link.targetLine;
+        setInlineLinkPreview({
+          requestId,
+          anchor,
+          href,
+          book: placeholderBook,
+          line: link.targetLine,
+          reference,
+          status: targetBook ? 'loading' : 'ready',
+          preview: targetBook ? '' : 'הספר המקושר אינו זמין בספרייה',
+          canOpen: Boolean(targetBook),
+        });
+        if (!targetBook) return;
+        void api.content(targetBook.id, link.targetLine, link.targetLine)
+          .then((response) => {
+            if (requestId !== inlinePreviewRequestRef.current) return;
+            const targetLine = response.lines?.find((item) => item.lineIndex === link.targetLine);
+            if (!targetLine) {
+              setInlineLinkPreview((current) => current?.requestId === requestId
+                ? { ...current, status: 'ready', preview: 'השורה המקושרת אינה זמינה בספר היעד', canOpen: false }
+                : current);
+              return;
+            }
+            const preview = formatReaderInlineLinkPreviewText(targetLine.content);
+            setInlineLinkPreview((current) => current?.requestId === requestId
+              ? { ...current, status: 'ready', preview, canOpen: true }
+              : current);
+          })
+          .catch(() => {
+            setInlineLinkPreview((current) => current?.requestId === requestId
+              ? { ...current, status: 'error', canOpen: true }
               : current);
           });
         return;
@@ -406,13 +457,22 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       inlinePreviewShowTimerRef.current = window.setTimeout(loadPreview, 320);
     }
     return true;
-  }, [library, inlineLinkPreview, clearInlinePreviewTimers, keepInlineLinkPreviewOpen, tab.bookId, tab.title, tab.category]);
+  }, [library, anchorLinks, inlineLinkPreview, clearInlinePreviewTimers, keepInlineLinkPreviewOpen, tab.bookId, tab.title, tab.category]);
   const [bookSearchQuery, setBookSearchQuery] = useState('');
   const [bookSearchAutoRun, setBookSearchAutoRun] = useState(false);
   const [topLine, setTopLine] = useState(tab.line);
   const navigationHistoryRef = useRef(normalizeReaderNavigationHistory(tab.navigationHistory));
   const currentLineRef = useRef(tab.line);
   const personalNotesByLine = useMemo(() => groupReaderPersonalNotes(notes, tab.bookId), [notes, tab.bookId]);
+  const anchorLinksByLine = useMemo(() => {
+    const grouped = new Map<number, ReaderAnchorLink[]>();
+    for (const link of anchorLinks) {
+      const current = grouped.get(link.lineIndex) ?? [];
+      current.push(link);
+      grouped.set(link.lineIndex, current);
+    }
+    return grouped;
+  }, [anchorLinks]);
   const notePreviewNotes = useMemo(() => notePreview
     ? selectReaderPersonalNotesForPreview(personalNotesByLine.get(notePreview.line) ?? [], notePreview)
     : [], [personalNotesByLine, notePreview]);
@@ -612,6 +672,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const jumpN = tab.jump?.n ?? 0;
   useEffect(() => {
     let cancelled = false;
+    setAnchorLinks([]);
     setReady(false);
     setLoading(true);
     setError('');
@@ -648,6 +709,11 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
         const safeTarget = r.totalLines > 0 ? Math.min(target, r.totalLines) : target;
         pending.current = { type: 'jump', line: safeTarget };
         setLines(r.lines);
+        void api.anchors(tab.bookId, start, end)
+          .then((response) => {
+            if (!cancelled) setAnchorLinks((current) => mergeReaderAnchorLinks(current, response.anchors ?? []));
+          })
+          .catch(() => {});
         if (tab.jump || tab.highlight?.selectLine) setSelected(safeTarget);
         if (tab.highlight?.selectLine) {
           setCommentLine(safeTarget);
@@ -713,6 +779,13 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
         return;
       }
       const r = await api.content(tab.bookId, from, effectiveTo);
+      void api.anchors(tab.bookId, from, effectiveTo)
+        .then((response) => {
+          if (anchorBookIdRef.current === String(tab.bookId)) {
+            setAnchorLinks((current) => mergeReaderAnchorLinks(current, response.anchors ?? []));
+          }
+        })
+        .catch(() => {});
       if (r.totalLines) {
         setTotal(r.totalLines);
         totalRef.current = r.totalLines;
@@ -773,6 +846,13 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     try {
       const start = Math.max(1, first.lineIndex - CHUNK);
       const r = await api.content(tab.bookId, start, first.lineIndex - 1);
+      void api.anchors(tab.bookId, start, first.lineIndex - 1)
+        .then((response) => {
+          if (anchorBookIdRef.current === String(tab.bookId)) {
+            setAnchorLinks((current) => mergeReaderAnchorLinks(current, response.anchors ?? []));
+          }
+        })
+        .catch(() => {});
       const sc = scRef.current;
       const incoming = r.lines || [];
       const fresh = incoming.filter((l) => l.lineIndex < first.lineIndex);
@@ -1089,6 +1169,10 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const addMark = () => addMarkAt(selected ?? topLine);
 
   const openReaderLink = async (href: string, inBackground = false) => {
+    if (parseReaderAnchorHref(href)) {
+      openReaderAnchor(href, inBackground);
+      return;
+    }
     const plan = planReaderLinkOpen(href, library ? library.books : null);
 
     if (plan.status === 'unsupported' || plan.status === 'ambiguous' || plan.status === 'missing' || plan.status === 'excluded') {
@@ -1169,6 +1253,28 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     else openBookInNewTab(bookRef, targetLine, linkHighlight, { textOnly: true, insertAdjacent: true });
   };
 
+
+  const openReaderAnchor = (href: string, inBackground = false) => {
+    const resolved = resolveReaderAnchorLink(href, anchorLinks);
+    if (!resolved) {
+      toast('קישור העוגן אינו זמין עוד');
+      return;
+    }
+    if (!library) {
+      toast(libraryLoading ? 'הספרייה עדיין נטענת, נסה שוב בעוד רגע' : 'הספרייה אינה זמינה');
+      return;
+    }
+    const targetBook = resolveReaderAnchorBook(resolved.link, library.books);
+    if (!targetBook || isExcludedBook(targetBook)) {
+      toast(targetBook ? EXCLUDED_BOOK_NOTICE : 'הספר המקושר אינו זמין בקטלוג');
+      return;
+    }
+    const targetLine = resolved.link.targetLine;
+    const linkHighlight = { line: targetLine, selectLine: true };
+    if (inBackground) openBookInBackground(targetBook, targetLine, linkHighlight, { insertAdjacent: true });
+    else openBookInNewTab(targetBook, targetLine, linkHighlight, { textOnly: true, insertAdjacent: true });
+  };
+
   const handleReaderPointerDownCapture = (event: React.PointerEvent<HTMLDivElement>) => {
     const target = event.target instanceof Element ? event.target : null;
     const anchor = target?.closest<HTMLAnchorElement>('a[href]');
@@ -1246,6 +1352,19 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       return;
     }
 
+    const anchorTarget = parseReaderAnchorHref(href);
+    if (anchorTarget) {
+      event.stopPropagation();
+      event.preventDefault();
+      if (pointerType === 'touch' && !anchorTarget.range) {
+        if (!showInlineLinkPreview(anchor, href, true)) toast('הקישור אינו זמין');
+        return;
+      }
+      closeInlineLinkPreview();
+      openReaderAnchor(href);
+      return;
+    }
+
     const linkTarget = parseReaderLinkTarget(href);
     if (!linkTarget) return;
     event.stopPropagation();
@@ -1268,6 +1387,14 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     if (!anchor || !event.currentTarget.contains(anchor)) return;
     const href = anchor.getAttribute('href');
     if (!href) return;
+
+    if (parseReaderAnchorHref(href)) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeInlineLinkPreview();
+      openReaderAnchor(href, true);
+      return;
+    }
 
     if (parseReaderNoteMarkerHref(href) || parseReaderBookNoteHref(href)) {
       event.preventDefault();
@@ -1677,6 +1804,12 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
         let html = processHtml(linkedNotesHtml, opts);
         if (hl?.from !== undefined && hl.line === l.lineIndex) html = highlightWords(html, hl.from, hl.to ?? hl.from);
         else if (hl?.text && (hl.line === undefined || hl.line === l.lineIndex)) html = highlight(html, hl.text);
+        html = decorateReaderLineWithAnchors(
+          html,
+          l.lineIndex - 1,
+          anchorLinksByLine.get(l.lineIndex) ?? [],
+          l.notes ?? [],
+        );
         return decorateReaderLineWithPersonalNotes(
           html,
           l.lineIndex - 1,
@@ -1684,7 +1817,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
         );
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lines, optsKey, hl?.text, hl?.line, hl?.from, hl?.to, personalNotesByLine],
+    [lines, optsKey, hl?.text, hl?.line, hl?.from, hl?.to, personalNotesByLine, anchorLinksByLine],
   );
 
   const atStart = lines[0]?.lineIndex <= 1;
@@ -2613,15 +2746,23 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           title={inlineLinkPreview.book.title}
           subtitle={inlineLinkPreview.book.categoryPath}
           reference={inlineLinkPreview.reference}
-          canOpen={Boolean(inlineLinkPreview.openHref || parseReaderLinkTarget(inlineLinkPreview.href)?.kind === 'inline-book')}
+          canOpen={inlineLinkPreview.canOpen ?? Boolean(inlineLinkPreview.openHref || parseReaderLinkTarget(inlineLinkPreview.href)?.kind === 'inline-book')}
           status={inlineLinkPreview.status}
           preview={inlineLinkPreview.preview}
           onKeepOpen={keepInlineLinkPreviewOpen}
           onScheduleHide={scheduleInlineLinkPreviewHide}
           onPinnedChange={(pinned) => { inlinePreviewPinnedRef.current = pinned; }}
           onClose={closeInlineLinkPreview}
-          onOpen={() => { void openReaderLink(inlineLinkPreview.openHref ?? inlineLinkPreview.href); }}
-          onOpenInBackground={() => { void openReaderLink(inlineLinkPreview.openHref ?? inlineLinkPreview.href, true); }}
+          onOpen={() => {
+            const href = inlineLinkPreview.openHref ?? inlineLinkPreview.href;
+            if (parseReaderAnchorHref(href)) openReaderAnchor(href);
+            else void openReaderLink(href);
+          }}
+          onOpenInBackground={() => {
+            const href = inlineLinkPreview.openHref ?? inlineLinkPreview.href;
+            if (parseReaderAnchorHref(href)) openReaderAnchor(href, true);
+            else void openReaderLink(href, true);
+          }}
         />
       )}
 
