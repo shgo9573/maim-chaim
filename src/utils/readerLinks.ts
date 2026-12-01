@@ -129,9 +129,41 @@ export function parseReaderLinkTarget(value: string): ReaderLinkTarget | null {
   return null;
 }
 
+export interface ReaderNoteMarkerTarget {
+  /** Zero-based source line index used by the native reader. */
+  line: number;
+  marker: string;
+}
+
+/** Parses native numbered-note markers without treating them as book-opening links. */
+export function parseReaderNoteMarkerHref(value: string): ReaderNoteMarkerTarget | null {
+  const href = value.trim();
+  if (!href || /[\\u0000-\\u001f\\u007f]/u.test(href)) return null;
+  try {
+    const url = new URL(href);
+    if (
+      url.protocol !== 'otzaria:' ||
+      url.hostname.toLowerCase() !== 'note-marker' ||
+      url.username ||
+      url.password ||
+      url.port
+    ) return null;
+    const rawLine = url.searchParams.get('line');
+    const marker = (url.searchParams.get('num') ?? '').trim();
+    if (rawLine === null || !/^\\d+$/u.test(rawLine)) return null;
+    const line = Number(rawLine);
+    if (!Number.isSafeInteger(line) || line < 0) return null;
+    if (!/^(?:\\d{1,4}|[\\u05d0-\\u05ea]{1,6}\\*{0,2})$/u.test(marker)) return null;
+    return { line, marker };
+  } catch {
+    return null;
+  }
+}
+
 /** Sanitizer entry point: unsafe and unsupported schemes are removed. */
 export function sanitizeReaderHref(value: string): string | null {
-  return parseReaderLinkTarget(value) ? value.trim() : null;
+  const href = value.trim();
+  return parseReaderLinkTarget(href) || parseReaderNoteMarkerHref(href) ? href : null;
 }
 
 /** HTTP(S) links open a new browser tab; mail and telephone links use the browser handler. */
