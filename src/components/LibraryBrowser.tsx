@@ -22,6 +22,7 @@ import { resolveLibraryChromeLayout } from '../utils/libraryChromeLayout';
 import { createLibraryNavigationHistory, travelLibraryPath, visitLibraryPath } from '../utils/libraryNavigationHistory';
 import { getMaxVisibleLibraryActions, partitionLibraryNavigationActions } from '../utils/libraryActionBarLayout';
 import { resolveLibraryHistorySwipe } from '../utils/libraryHistoryGestures';
+import { formatLibraryCategoryCounts, getLibraryCategoryParentPath } from '../utils/libraryCategoryPreview';
 import { getLibraryGridItemMinHeight, resolveLibraryGridMode, type LibraryGridMode } from '../utils/libraryGridLayout';
 
 // ─── קבועים מתוך עיצוב אוצריא המקורי (lib/library/view) ────────────────────────
@@ -231,14 +232,26 @@ function TopicChips({ items, selected, onToggle }: { items: string[]; selected: 
 }
 
 /// שורת תיקייה בתוצאות האיתור (רשימה) — לחיצה מנווטת לקטגוריה.
-function CategorySearchListRow({ name, onOpen }: { name: string; onOpen: () => void }) {
+function CategorySearchListRow({ name, onOpen, onDoubleClick, selected }: {
+  name: string;
+  onOpen: () => void;
+  onDoubleClick?: () => void;
+  selected?: boolean;
+}) {
   return (
     <div
       role="button"
       tabIndex={0}
+      aria-pressed={selected}
       onClick={onOpen}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
-      className="my-[2px] flex w-full cursor-pointer items-center gap-[9px] rounded-lg py-2 text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+      onDoubleClick={onDoubleClick}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        if (event.key === 'Enter' && selected && onDoubleClick) onDoubleClick();
+        else onOpen();
+      }}
+      className={`my-[2px] flex w-full cursor-pointer items-center gap-[9px] rounded-lg py-2 text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'bg-sec-container/30 ring-1 ring-primary' : ''}`}
       style={{ paddingRight: 12, paddingLeft: 12 }}
     >
       <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
@@ -249,16 +262,31 @@ function CategorySearchListRow({ name, onOpen }: { name: string; onOpen: () => v
   );
 }
 
-function CategoryGridCard({ name, onOpen, compact = false, parentPath }: { name: string; onOpen: () => void; compact?: boolean; parentPath?: string }) {
+function CategoryGridCard({ name, onOpen, onDoubleClick, compact = false, parentPath, selected = false }: {
+  name: string;
+  onOpen: () => void;
+  onDoubleClick?: () => void;
+  compact?: boolean;
+  parentPath?: string;
+  selected?: boolean;
+}) {
   return (
     <button
       type="button"
       data-grid-card
+      aria-pressed={selected}
       onClick={onOpen}
+      onDoubleClick={onDoubleClick}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && selected && onDoubleClick) {
+          event.preventDefault();
+          onDoubleClick();
+        }
+      }}
       title={name}
-      className={`flex h-full w-full flex-1 items-center rounded-lg border border-outline-variant text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
-        compact ? 'gap-3 bg-surface-1 px-3 py-1.5' : 'gap-[18px] bg-surface px-[14px] py-[10px]'
-      }`}
+      className={`flex h-full w-full flex-1 items-center rounded-lg border text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
+        selected ? 'border-primary bg-sec-container/30 ring-1 ring-primary' : 'border-outline-variant'
+      } ${compact ? 'gap-3 bg-surface-1 px-3 py-1.5' : 'gap-[18px] bg-surface px-[14px] py-[10px]'}`}
     >
       <span className={compact ? 'min-w-0 shrink-0 truncate text-[14px] font-extrabold leading-tight text-on-surface' : 'min-w-0 flex-1 line-clamp-2 text-[16px] font-bold leading-tight text-on-surface'}>{name}</span>
       {compact ? (
@@ -580,6 +608,76 @@ function BreadcrumbBar({ crumbs, onNavigate, onHome }: { crumbs: string[]; onNav
   );
 }
 
+function CategoryPreviewPanel({ node, parentPath, onClose, onOpen, onOpenCategory, onSelectBook, onOpenBook }: {
+  node: LibraryCategoryNode;
+  parentPath: string;
+  onClose: () => void;
+  onOpen: () => void;
+  onOpenCategory: (path: string) => void;
+  onSelectBook: (book: BookItem) => void;
+  onOpenBook: (book: BookItem) => void;
+}) {
+  const counts = formatLibraryCategoryCounts(node.children.length, node.books.length);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-start gap-3 border-b border-outline-variant p-4">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
+          <Folder size={22} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-bold text-on-surface">{node.name}</h2>
+          {parentPath && <p className="mt-0.5 truncate text-sm text-primary">{parentPath}</p>}
+          {counts && <p className="mt-1 text-xs text-on-variant">{counts}</p>}
+        </div>
+        <button type="button" onClick={onClose} className="rounded-lg p-2 text-on-variant hover:bg-surface-3 hover:text-on-surface" title="סגור תצוגה מקדימה">
+          <X size={18} />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        {node.children.map((child) => (
+          <button
+            key={child.path}
+            type="button"
+            onClick={() => onOpenCategory(child.path)}
+            className="my-0.5 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start transition-colors hover:bg-surface-1"
+          >
+            <Folder size={16} className="shrink-0 text-on-sec-container" />
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-on-surface">{child.name}</span>
+            <ChevronRight size={14} className="shrink-0 text-outline" />
+          </button>
+        ))}
+        {node.books.map((book) => (
+          <button
+            key={book.id}
+            type="button"
+            onClick={() => onSelectBook(book)}
+            onDoubleClick={() => onOpenBook(book)}
+            className="my-0.5 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start transition-colors hover:bg-surface-1"
+          >
+            <BookText size={16} className="shrink-0 text-on-sec-container" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-on-surface">{book.title}</span>
+              {book.author && <span className="block truncate text-xs text-on-variant">{book.author}</span>}
+            </span>
+          </button>
+        ))}
+        {node.children.length === 0 && node.books.length === 0 && (
+          <p className="px-3 py-6 text-center text-xs text-on-variant">אין פריטים בתיקייה זו.</p>
+        )}
+      </div>
+      <div className="border-t border-outline-variant p-3">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="h-10 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
+        >
+          פתח תיקייה
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ─── תצוגת פרקים בתצוגה המקדימה ───────────────────────────────────────────────
 
 function ChapterGrid({ label, nodes, selectedIndex, onPick, onOpen }: { label: string; nodes: TocNode[]; selectedIndex: number | null; onPick: (node: TocNode) => void; onOpen: (node: TocNode) => void }) {
@@ -676,6 +774,7 @@ export default function LibraryBrowser() {
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [infoBook, setInfoBook] = useState<BookItem | null>(null);
   const [previewBook, setPreviewBook] = useState<BookItem | null>(null);
+  const [previewCategoryPath, setPreviewCategoryPath] = useState<string | null>(null);
   const [toc, setToc] = useState<TocEntry[]>([]);
   const [tocLoading, setTocLoading] = useState(false);
   const [tocPath, setTocPath] = useState<TocNode[]>([]);
@@ -737,6 +836,8 @@ export default function LibraryBrowser() {
   }, []);
 
   const node = library?.nodes.get(path) ?? library?.root;
+  const previewCategoryNode = previewCategoryPath ? library?.nodes.get(previewCategoryPath) ?? null : null;
+  const previewCategoryParentPath = previewCategoryPath ? getLibraryCategoryParentPath(previewCategoryPath) : '';
   const categoryName = path ? path.split('/').slice(-1)[0] : '';
   const chrome = resolveLibraryChromeLayout({
     topBarHeight,
@@ -811,8 +912,19 @@ export default function LibraryBrowser() {
     libraryHistoryRef.current = nextHistory;
     setLibraryHistory(nextHistory);
     setPath(nextPath);
+    setPreviewBook(null);
+    setPreviewCategoryPath(null);
     inputRef.current?.focus();
   }, []);
+
+  const selectCategory = useCallback((categoryPath: string) => {
+    if (settings.showBookPreview) {
+      setPreviewCategoryPath(categoryPath);
+      setPreviewBook(null);
+    } else {
+      navigateToPath(categoryPath);
+    }
+  }, [settings.showBookPreview, navigateToPath]);
 
   const travelHistory = useCallback((direction: 'back' | 'forward') => {
     const result = travelLibraryPath(
@@ -825,6 +937,7 @@ export default function LibraryBrowser() {
     setLibraryHistory(result.history);
     setPath(result.path);
     setPreviewBook(null);
+    setPreviewCategoryPath(null);
     listRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     requestAnimationFrame(() => inputRef.current?.focus());
   }, [library]);
@@ -1176,6 +1289,7 @@ export default function LibraryBrowser() {
       return;
     }
     selectionGestureRef.current = false;
+    setPreviewCategoryPath(null);
     if (settings.showBookPreview) setPreviewBook(book);
     else openBook(book);
   };
@@ -1471,7 +1585,9 @@ export default function LibraryBrowser() {
                               name={c.name}
                               compact
                               parentPath={c.path.split('/').slice(0, -1).join(' / ')}
-                              onOpen={() => { navigateToPath(c.path); setSelectedTopics([]); requestAnimationFrame(() => inputRef.current?.focus()); }}
+                              selected={previewCategoryPath === c.path}
+                              onOpen={() => { selectCategory(c.path); setSelectedTopics([]); }}
+                              onDoubleClick={() => { navigateToPath(c.path); setSelectedTopics([]); }}
                             />
                           ),
                         }))}
@@ -1497,7 +1613,13 @@ export default function LibraryBrowser() {
                           <div key={String(b.id)}>{bookRowPropsFor(b, 'search', true)}</div>
                         ))}
                         {displayCategories.map((c) => (
-                          <CategorySearchListRow key={c.path} name={c.name} onOpen={() => { navigateToPath(c.path); setSelectedTopics([]); requestAnimationFrame(() => inputRef.current?.focus()); }} />
+                          <CategorySearchListRow
+                            key={c.path}
+                            name={c.name}
+                            selected={previewCategoryPath === c.path}
+                            onOpen={() => { selectCategory(c.path); setSelectedTopics([]); }}
+                            onDoubleClick={() => { navigateToPath(c.path); setSelectedTopics([]); }}
+                          />
                         ))}
                       </div>
                     )}
@@ -1518,7 +1640,9 @@ export default function LibraryBrowser() {
                       content: (
                         <CategoryGridCard
                           name={c.name}
-                          onOpen={() => { navigateToPath(c.path); requestAnimationFrame(() => inputRef.current?.focus()); }}
+                          selected={previewCategoryPath === c.path}
+                          onOpen={() => selectCategory(c.path)}
+                          onDoubleClick={() => navigateToPath(c.path)}
                         />
                       ),
                     }))}
@@ -1589,6 +1713,19 @@ export default function LibraryBrowser() {
           </div>
 
           {/* ── חלונית תצוגה מקדימה ── */}
+          {previewCategoryNode && settings.showBookPreview && (
+            <aside className="flex max-h-[45vh] min-h-0 w-full max-w-none shrink-0 flex-col border-t border-outline-variant bg-surface lg:max-h-none lg:w-[390px] lg:max-w-[390px] lg:border-t-0 lg:border-r">
+              <CategoryPreviewPanel
+                node={previewCategoryNode}
+                parentPath={previewCategoryParentPath}
+                onClose={() => setPreviewCategoryPath(null)}
+                onOpen={() => navigateToPath(previewCategoryNode.path)}
+                onOpenCategory={navigateToPath}
+                onSelectBook={(book) => { setPreviewCategoryPath(null); setPreviewBook(book); }}
+                onOpenBook={openBook}
+              />
+            </aside>
+          )}
           {previewBook && settings.showBookPreview && (
             <aside className="flex max-h-[45vh] min-h-0 w-full max-w-none shrink-0 flex-col border-t border-outline-variant bg-surface lg:max-h-none lg:w-[390px] lg:max-w-[390px] lg:border-t-0 lg:border-r">
               <div className="flex items-center gap-3 border-b border-outline-variant p-4">
