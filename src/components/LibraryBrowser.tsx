@@ -18,6 +18,7 @@ import { getLibraryBookContextMenuAction, reconcileLibraryBookSelection, selectL
 import type { BookItem, CategoryNode } from '../types';
 import BookInfoDialog from './BookInfoDialog';
 import { calculateDafYomi, getHebrewDateString } from '../utils/hebrewCalendar';
+import { resolveLibraryChromeLayout } from '../utils/libraryChromeLayout';
 
 // ─── קבועים מתוך עיצוב אוצריא המקורי (lib/library/view) ────────────────────────
 
@@ -48,7 +49,6 @@ const DAF_YOMI_INLINE_MIN_WIDTH = 820;
 /// גבהים (AppDensity.topBarHeight / AppInputTokens.regularHeight)
 const SEARCH_FIELD_MAX_WIDTH = 400;
 /// גובה השורה השנייה (kSecondaryRowMaxH)
-const SECONDARY_ROW_HEIGHT = 52;
 
 interface TocNode {
   entry: TocEntry;
@@ -697,6 +697,12 @@ export default function LibraryBrowser() {
 
   const node = library?.nodes.get(path) ?? library?.root;
   const categoryName = path ? path.split('/').slice(-1)[0] : '';
+  const chrome = resolveLibraryChromeLayout({
+    topBarHeight,
+    fieldHeight,
+    showSecondaryRow: !dafYomiInline && secondaryRowVisible,
+    showBreadcrumbs: Boolean(path && !debouncedQuery),
+  });
 
   const results = useMemo(() => {
     const raw = debouncedQuery.trim();
@@ -1138,7 +1144,7 @@ export default function LibraryBrowser() {
       {/* ── הסרגל העליון הצף (AppTopBar) ── */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
         <div className="pointer-events-auto bg-surface-2 shadow-[0_1px_3px_rgba(0,0,0,0.13)]">
-          <div className="flex h-14 items-center gap-2 px-2">
+          <div className="flex items-center gap-2 px-2" style={{ height: chrome.topBarHeight }}>
             {/* פעולות ניווט (right in RTL) — מצטמצמות ברוחב צר (ResponsiveActionBar) */}
             <div className="flex shrink-0 items-center gap-0.5 pl-1">
               <BarIconBtn title="חזרה לתיקיה הקודמת" onClick={goUp} disabled={!path || Boolean(debouncedQuery.trim())}>
@@ -1170,7 +1176,7 @@ export default function LibraryBrowser() {
                   }}
                   placeholder={categoryName ? `איתור ספר או מחבר ב${categoryName}` : t('איתור ספר או מחבר', lang)}
                   className="w-full rounded-lg bg-on-surface/[0.07] pr-10 pl-10 text-[15px] text-on-surface outline-none transition-colors placeholder:text-on-variant focus:bg-primary/[0.12]"
-                  style={{ height: fieldHeight }}
+                  style={{ height: chrome.fieldHeight }}
                 />
                 {query && (
                   <button
@@ -1213,7 +1219,7 @@ export default function LibraryBrowser() {
               className={`overflow-hidden transition-all duration-200 ${secondaryRowVisible ? 'max-h-14 opacity-100' : 'max-h-0 opacity-0'}`}
             >
               <div className="h-px w-full bg-outline-variant/40" />
-              <div className="flex items-center justify-center" style={{ height: SECONDARY_ROW_HEIGHT }}>
+              <div className="flex items-center justify-center" style={{ height: chrome.secondaryRowHeight }}>
                 <LibraryDafYomi onOpenDaf={openDafYomiToday} />
               </div>
             </div>
@@ -1223,7 +1229,7 @@ export default function LibraryBrowser() {
 
       {/* ── פירורי לחם ── */}
       {path && !debouncedQuery && (
-        <div className="absolute inset-x-0 z-20 bg-panel" style={{ top: topBarHeight }}>
+        <div className="absolute inset-x-0 z-20 bg-panel" style={{ top: chrome.topBarHeight }}>
           <BreadcrumbBar crumbs={crumbs} onNavigate={(i) => setPath(crumbs.slice(0, i + 1).join('/'))} onHome={goHome} />
         </div>
       )}
@@ -1232,7 +1238,7 @@ export default function LibraryBrowser() {
       <div
         className="min-h-0 flex-1 overflow-hidden"
         style={{
-          paddingTop: topBarHeight + (!dafYomiInline && secondaryRowVisible ? SECONDARY_ROW_HEIGHT : 0) + (path && !debouncedQuery ? 40 : 0),
+          paddingTop: chrome.bodyPaddingTop,
           transition: 'padding-top 200ms ease',
         }}
       >
