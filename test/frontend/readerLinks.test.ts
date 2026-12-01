@@ -17,6 +17,23 @@ test('parses a book link with a hierarchical table-of-contents target', () => {
   );
 });
 
+test('recognizes book and Otzaria URI schemes and native action paths case-insensitively', () => {
+  assert.deepEqual(parseReaderLinkTarget('BOOK://ברכות#דף ב'), {
+    kind: 'book',
+    title: 'ברכות',
+    headings: ['דף ב'],
+  });
+  assert.deepEqual(parseReaderLinkTarget('OTZARIA://OPEN/BOOK/8154?index=0'), {
+    kind: 'book-id',
+    id: '8154',
+    line: 1,
+  });
+  assert.deepEqual(
+    parseReaderLinkTarget('OTZARIA://INLINE-LINK?path=%2Fbooks%2F%D7%91%D7%A8%D7%9B%D7%95%D7%AA.txt&index=42&ref=%D7%91%D7%A8%D7%9B%D7%95%D7%AA'),
+    { kind: 'inline-book', title: 'ברכות', line: 42, reference: 'ברכות' },
+  );
+});
+
 test('decodes encoded book titles and headings without splitting encoded separators', () => {
   assert.deepEqual(
     parseReaderLinkTarget('book://%D7%91%D7%A8%D7%9B%D7%95%D7%AA#%D7%93%D7%A3%20%D7%91'),
