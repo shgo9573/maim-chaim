@@ -2346,7 +2346,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                 void copy(url, message);
               }}
             />
-            {contextMenu.linkUrl && parseReaderLinkTarget(contextMenu.linkUrl) && (
+            {contextMenu.linkUrl && (parseReaderLinkTarget(contextMenu.linkUrl) || parseReaderAnchorHref(contextMenu.linkUrl)) && (
               <>
                 <div role="separator" className="my-[3.5px] border-t border-outline-variant" />
                 <button
@@ -2361,7 +2361,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                 >
                   <BookOpen size={18} /> פתח קישור
                 </button>
-                {readerLinkCanOpenInBackground(parseReaderLinkTarget(contextMenu.linkUrl)) && (
+                {(parseReaderAnchorHref(contextMenu.linkUrl) || readerLinkCanOpenInBackground(parseReaderLinkTarget(contextMenu.linkUrl))) && (
                   <button
                     type="button"
                     role="menuitem"
