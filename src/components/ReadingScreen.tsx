@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { BookOpen, ChevronDown, Copy, Folder, Pin, Search as SearchIcon, X } from 'lucide-react';
+import { BookOpen, ChevronDown, Copy, Folder, PanelLeft, Pin, Search as SearchIcon, X } from 'lucide-react';
 import { getRecentReadingBooks } from '../utils/recentReadingBooks';
 import { useApp } from '../store';
 import BookViewer from './BookViewer';
@@ -17,6 +17,8 @@ import { useWindowLayout } from '../hooks/useWindowLayout';
 import { resolveTabStripPlacement } from '../utils/titleBarLayout';
 import { getNextReadingTabId } from '../utils/readerTabNavigation';
 import { computeReadingTabWidths } from '../utils/readerTabWidths';
+import { getSplitRatioAfterDrag } from '../utils/splitPaneLayout';
+import type { Tab } from '../types';
 import {
   getTabAutoScrollDelta,
   getTabDropPositionAt,
@@ -61,6 +63,8 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
   const [tabMenu, setTabMenu] = useState<TabContextMenuState | null>(null);
   const [menuPosition, setMenuPosition] = useState<ReturnType<typeof placeReaderContextMenu> | null>(null);
   const [openTabsExpanded, setOpenTabsExpanded] = useState(false);
+  const [sideBySideExpanded, setSideBySideExpanded] = useState(false);
+  const [splitState, setSplitState] = useState<{ firstId: string; secondId: string; ratio: number } | null>(null);
   const [selectedTabIds, setSelectedTabIds] = useState<string[]>([]);
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<TabDropTarget | null>(null);
@@ -108,6 +112,8 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
   );
   const menuRef = useRef<HTMLDivElement>(null);
   const menuReturnFocusRef = useRef<HTMLElement | null>(null);
+  const splitContainerRef = useRef<HTMLDivElement>(null);
+  const splitDragRef = useRef<{ x: number; y: number; ratio: number; extent: number; axis: 'horizontal' | 'vertical'; direction: 'rtl' | 'ltr' } | null>(null);
   const touchTimerRef = useRef<number | null>(null);
   const touchArmTimerRef = useRef<number | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -322,6 +328,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
   const openTabContextMenu = (tabId: string, x: number, y: number, returnFocus: HTMLElement | null) => {
     menuReturnFocusRef.current = returnFocus;
     setOpenTabsExpanded(false);
+    setSideBySideExpanded(false);
     setMenuPosition(null);
     setTabMenu({ tabId, x, y });
   };
@@ -330,6 +337,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
     setTabMenu(null);
     setMenuPosition(null);
     setOpenTabsExpanded(false);
+    setSideBySideExpanded(false);
     if (restoreFocus) {
       const target = menuReturnFocusRef.current;
       window.requestAnimationFrame(() => {
@@ -337,6 +345,57 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
       });
     }
   };
+
+  const showTabAlongside = (otherId: string) => {
+    if (!tabMenu || otherId === tabMenu.tabId) return;
+    const firstId = tabMenu.tabId;
+    setSplitState({ firstId, secondId: otherId, ratio: 0.5 });
+    setActiveTab(firstId);
+    dismissTabContextMenu(false);
+  };
+
+  const beginSplitResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!splitState || event.button !== 0) return;
+    const rect = splitContainerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const axis = isMobile ? 'vertical' : 'horizontal';
+    const extent = axis === 'vertical' ? rect.height : rect.width;
+    if (!Number.isFinite(extent) || extent <= 0) return;
+    event.preventDefault();
+    splitDragRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      ratio: splitState.ratio,
+      extent,
+      axis,
+      direction: lang === 'en' ? 'ltr' : 'rtl',
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const moveSplitResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = splitDragRef.current;
+    if (!drag) return;
+    const delta = drag.axis === 'vertical' ? event.clientY - drag.y : event.clientX - drag.x;
+    setSplitState((current) => current
+      ? { ...current, ratio: getSplitRatioAfterDrag(drag.ratio, delta, drag.extent, drag.axis, drag.direction) }
+      : current);
+  };
+
+  const endSplitResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    splitDragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  useEffect(() => {
+    if (!splitState) return;
+    const firstExists = tabs.some((tab) => tab.id === splitState.firstId);
+    const secondExists = tabs.some((tab) => tab.id === splitState.secondId);
+    const activeBelongsToSplit = activeTabId === splitState.firstId || activeTabId === splitState.secondId;
+    if (!firstExists || !secondExists || !activeBelongsToSplit) setSplitState(null);
+  }, [activeTabId, splitState, tabs]);
 
   const handleTabMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(
@@ -410,7 +469,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
       ),
     );
     menu.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
-  }, [tabMenu, openTabsExpanded, tabs.length]);
+  }, [tabMenu, openTabsExpanded, sideBySideExpanded, splitState, tabs.length]);
 
   useEffect(() => {
     if (!tabMenu) return;
@@ -419,6 +478,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
         setTabMenu(null);
         setMenuPosition(null);
         setOpenTabsExpanded(false);
+        setSideBySideExpanded(false);
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -427,6 +487,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
       setTabMenu(null);
       setMenuPosition(null);
       setOpenTabsExpanded(false);
+      setSideBySideExpanded(false);
       const target = menuReturnFocusRef.current;
       window.requestAnimationFrame(() => {
         if (target?.isConnected) target.focus();
@@ -829,6 +890,28 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
         )}
       </div>
   );
+
+  const renderTabContent = (tab: Tab) => {
+    const isActive = tab.id === active?.id;
+    if (tab.kind === 'book') {
+      return <BookViewer tab={tab} onInitialContentReady={isActive ? onInitialContentReady : undefined} />;
+    }
+    if (tab.kind === 'search') return <SearchTabView tab={tab} />;
+    if (tab.kind === 'tool') return <ToolTabView tab={tab} />;
+    return (
+      <TzuratHaDafView
+        key={tab.id}
+        bookTitle={tab.tractate}
+        bookId={tab.bookId}
+        initialDaf={'דף ' + tab.daf + ' ע״' + (tab.amud === 'a' ? 'א' : 'ב')}
+        onCloseTab={() => closeTab(tab.id)}
+      />
+    );
+  };
+
+  const splitFirst = splitState ? tabs.find((tab) => tab.id === splitState.firstId) : undefined;
+  const splitSecond = splitState ? tabs.find((tab) => tab.id === splitState.secondId) : undefined;
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       {!showVerticalTabs && (tabStripTarget ? createPortal(tabStrip, tabStripTarget) : tabStrip)}
@@ -870,6 +953,43 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
               </button>
             </div>
           ))}
+          {tabs.length > 1 && (
+            <div className="mt-1 border-t border-outline-variant pt-1">
+              <button
+                type="button"
+                role="menuitem"
+                aria-expanded={sideBySideExpanded}
+                onClick={() => setSideBySideExpanded((expanded) => !expanded)}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <PanelLeft size={15} className="shrink-0" />
+                <span className="min-w-0 flex-1">{lang === 'en' ? 'Show alongside' : 'הצג לצד'}</span>
+                <ChevronDown size={14} className={sideBySideExpanded ? 'rotate-180' : ''} />
+              </button>
+              {sideBySideExpanded && tabs.filter((tab) => tab.id !== tabMenu.tabId).map((otherTab) => (
+                <button
+                  key={otherTab.id}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => showTabAlongside(otherTab.id)}
+                  className="flex w-full items-center rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <span className="min-w-0 flex-1 truncate">{otherTab.kind === 'search' ? (otherTab.query || (lang === 'en' ? 'Search' : 'חיפוש')) : otherTab.title}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {splitState && (splitState.firstId === tabMenu.tabId || splitState.secondId === tabMenu.tabId) && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => { setSplitState(null); dismissTabContextMenu(false); }}
+              className="mt-1 flex w-full items-center gap-2 border-t border-outline-variant px-3 py-2 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <X size={15} />
+              {lang === 'en' ? 'Return to normal view' : 'חזרה לתצוגה רגילה'}
+            </button>
+          )}
           {openTabsExpanded && (
             <div role="group" aria-label={lang === 'en' ? 'Open tabs' : 'כרטיסיות פתוחות'} className="mt-1 max-h-56 overflow-y-auto border-t border-outline-variant pt-1">
               {tabs.map((tab) => (
@@ -952,26 +1072,67 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
             canCloseAll={closableTabs.length > 1}
           />
         )}
-        <div className="min-h-0 min-w-0 flex-1">
-        {tabs.map((tab) => (
-          <div key={tab.id} className={tab.id === active?.id ? 'h-full min-h-0' : 'hidden'}>
-            {tab.kind === 'book'
-              ? <BookViewer tab={tab} onInitialContentReady={tab.id === active?.id ? onInitialContentReady : undefined} />
-              : tab.kind === 'search'
-                ? <SearchTabView tab={tab} />
-                : tab.kind === 'tool'
-                  ? <ToolTabView tab={tab} />
-                  : (
-                  <TzuratHaDafView
-                    key={tab.id}
-                    bookTitle={tab.tractate}
-                    bookId={tab.bookId}
-                    initialDaf={`דף ${tab.daf} ע״${tab.amud === 'a' ? 'א' : 'ב'}`}
-                    onCloseTab={() => closeTab(tab.id)}
-                  />
-                )}
-          </div>
-        ))}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {splitFirst && splitSecond ? (
+            <>
+              <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-outline-variant bg-surface px-3 text-xs">
+                <span className="min-w-0 flex-1 truncate font-medium text-on-variant">
+                  {lang === 'en' ? 'Side by side' : 'תצוגה זה לצד זה'}: {splitFirst.title} | {splitSecond.title}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSplitState(null)}
+                  className="shrink-0 rounded-md px-2 py-1 text-primary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {lang === 'en' ? 'Return to normal' : 'חזרה לתצוגה רגילה'}
+                </button>
+              </div>
+              <div
+                ref={splitContainerRef}
+                className={'flex min-h-0 min-w-0 flex-1 ' + (isMobile ? 'flex-col' : 'flex-row')}
+                dir={lang === 'en' ? 'ltr' : 'rtl'}
+              >
+                <div
+                  className={'h-full min-h-0 min-w-0 overflow-hidden ' + (activeTabId === splitFirst.id ? 'ring-1 ring-inset ring-primary' : '')}
+                  style={isMobile
+                    ? { height: (splitState!.ratio * 100) + '%', flex: '0 0 auto' }
+                    : { width: (splitState!.ratio * 100) + '%', flex: '0 0 auto' }}
+                  onPointerDown={() => setActiveTab(splitFirst.id)}
+                >
+                  {renderTabContent(splitFirst)}
+                </div>
+                <div
+                  role="separator"
+                  aria-orientation={isMobile ? 'horizontal' : 'vertical'}
+                  aria-label={lang === 'en' ? 'Resize reading panes' : 'שנה את גודל חלוניות הקריאה'}
+                  aria-valuemin={20}
+                  aria-valuemax={80}
+                  aria-valuenow={Math.round(splitState!.ratio * 100)}
+                  onPointerDown={beginSplitResize}
+                  onPointerMove={moveSplitResize}
+                  onPointerUp={endSplitResize}
+                  onPointerCancel={endSplitResize}
+                  className={isMobile
+                    ? 'h-1 w-full shrink-0 cursor-row-resize touch-none bg-outline-variant hover:bg-primary'
+                    : 'h-full w-1 shrink-0 cursor-col-resize touch-none bg-outline-variant hover:bg-primary'}
+                />
+                <div
+                  className={'h-full min-h-0 min-w-0 flex-1 overflow-hidden ' + (activeTabId === splitSecond.id ? 'ring-1 ring-inset ring-primary' : '')}
+                  onPointerDown={() => setActiveTab(splitSecond.id)}
+                >
+                  {renderTabContent(splitSecond)}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="min-h-0 flex-1">
+              {tabs.map((tab) => (
+                <div key={tab.id} className={tab.id === active?.id ? 'h-full min-h-0' : 'hidden'}>
+                  {renderTabContent(tab)}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
       {confirmCloseAll && (
