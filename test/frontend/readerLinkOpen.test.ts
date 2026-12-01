@@ -20,6 +20,22 @@ test('book link resolves a unique catalogue title to line 1', () => {
   }
 });
 
+test('resolves case-insensitive book and native Otzaria link forms end to end', () => {
+  const named = planReaderLinkOpen('BOOK://בראשית', LIBRARY);
+  assert.equal(named.status, 'resolved');
+  if (named.status === 'resolved') {
+    assert.equal(named.book.id, 1);
+    assert.equal(named.line, 1);
+  }
+
+  const native = planReaderLinkOpen('OTZARIA://OPEN/BOOK/2?index=5', LIBRARY);
+  assert.equal(native.status, 'resolved');
+  if (native.status === 'resolved') {
+    assert.equal(native.book.id, 2);
+    assert.equal(native.line, 6);
+  }
+});
+
 test('book link resolution trims titles on both sides', () => {
   const plan = planReaderLinkOpen('book://%20%D7%91%D7%A8%D7%90%D7%A9%D7%99%D7%AA%20', LIBRARY);
   assert.equal(plan.status, 'resolved');
