@@ -28,6 +28,7 @@ import { getInitialReaderRange } from '../utils/readerPagination';
 import { resolveReaderNavLayout } from '../utils/readerNavLayout';
 import { resolveReaderSidebarLayout } from '../utils/readerSidebarLayout';
 import { resolveReaderToolbarMetrics } from '../utils/readerToolbarMetrics';
+import { formatReaderToolbarTitle } from '../utils/readerToolbarTitle';
 import { getReaderPaneShortcutAction } from '../utils/readerPaneShortcuts';
 import { normalizeReaderNavigationHistory, recordReaderNavigation, travelReaderNavigation } from '../utils/readerNavigationHistory';
 import { isBookmarkHighlightLine } from '../utils/bookmarkNavigation';
@@ -1182,6 +1183,10 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
 
   const curLine = lines.find((l) => l.lineIndex === topLine);
   const refLabel = curLine?.heRef || '';
+  const toolbarTitle = useMemo(
+    () => formatReaderToolbarTitle(title, refLabel, book?.author),
+    [title, refLabel, book?.author],
+  );
   const contextMenuLine = contextMenu
     ? lines.find((line) => line.lineIndex === contextMenu.line)
     : undefined;
@@ -1991,13 +1996,19 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
             </>
           )}
           <div
-            className={`min-w-0 text-center ${navLayout.arrowsInBar ? 'mx-1' : ''}`}
+            title={toolbarTitle.tooltip}
+            aria-label={toolbarTitle.tooltip}
+            className={`flex min-w-0 flex-col justify-center text-center ${navLayout.arrowsInBar ? 'mx-1' : ''}`}
             style={{ height: 36, width: navLayout.titleWidth, maxWidth: 340, flex: '0 1 auto' }}
           >
-            <div className={`truncate font-medium leading-tight ${isCompact ? 'text-[13px]' : 'text-[15px]'}`}>{title}</div>
-            <div className={`truncate leading-tight text-on-variant tabular-nums ${isCompact ? 'text-[10px]' : 'text-xs'}`} style={{ minHeight: 16 }}>
-              {refLabel}
+            <div className={`truncate font-medium leading-tight ${isCompact ? 'text-[13px]' : 'text-[15px]'}`}>
+              {toolbarTitle.primary}
             </div>
+            {toolbarTitle.secondary && (
+              <div className={`truncate leading-tight text-on-variant ${isCompact ? 'text-[10px]' : 'text-xs'}`}>
+                {toolbarTitle.secondary}
+              </div>
+            )}
           </div>
           {navLayout.arrowsInBar && (
             <>
