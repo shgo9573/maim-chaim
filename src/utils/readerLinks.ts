@@ -160,10 +160,46 @@ export function parseReaderNoteMarkerHref(value: string): ReaderNoteMarkerTarget
   }
 }
 
+export interface ReaderBookNoteTarget {
+  /** Zero-based source line index used by the native reader. */
+  line: number;
+  /** Zero-based position in the combined inline/database note list. */
+  note: number;
+}
+
+/** Parses native footnote preview links. */
+export function parseReaderBookNoteHref(value: string): ReaderBookNoteTarget | null {
+  const href = value.trim();
+  if (!href || /[\u0000-\u001f\u007f]/u.test(href)) return null;
+  try {
+    const url = new URL(href);
+    if (
+      url.protocol !== 'otzaria:' ||
+      url.hostname.toLowerCase() !== 'book-note' ||
+      url.username ||
+      url.password ||
+      url.port
+    ) return null;
+    const rawLine = url.searchParams.get('line');
+    const rawNote = url.searchParams.get('note');
+    if (rawLine === null || rawNote === null || !/^\d+$/u.test(rawLine) || !/^\d+$/u.test(rawNote)) {
+      return null;
+    }
+    const line = Number(rawLine);
+    const note = Number(rawNote);
+    if (!Number.isSafeInteger(line) || line < 0 || !Number.isSafeInteger(note) || note < 0) {
+      return null;
+    }
+    return { line, note };
+  } catch {
+    return null;
+  }
+}
+
 /** Sanitizer entry point: unsafe and unsupported schemes are removed. */
 export function sanitizeReaderHref(value: string): string | null {
   const href = value.trim();
-  return parseReaderLinkTarget(href) || parseReaderNoteMarkerHref(href) ? href : null;
+  return parseReaderLinkTarget(href) || parseReaderNoteMarkerHref(href) || parseReaderBookNoteHref(href) ? href : null;
 }
 
 /** HTTP(S) links open a new browser tab; mail and telephone links use the browser handler. */
