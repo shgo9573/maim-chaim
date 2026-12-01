@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen, ChevronDown, Copy, Folder, Pin, Search as SearchIcon, X } from 'lucide-react';
+import { getRecentReadingBooks } from '../utils/recentReadingBooks';
 import { useApp } from '../store';
 import BookViewer from './BookViewer';
 import SearchTabView from './SearchTabView';
@@ -33,6 +34,9 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
   const {
     tabs,
     recentlyClosedTabs,
+    history,
+    openBook,
+    setDialog,
     activeTabId,
     setActiveTab,
     reorderTab,
@@ -93,6 +97,13 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
   const tabWidths = useMemo(
     () => computeReadingTabWidths(tabStripWidth, tabs.length, activeTabIndex),
     [tabStripWidth, tabs.length, activeTabIndex],
+  );
+  const recentBookLimit = isMobile || (typeof window !== 'undefined' && window.innerHeight < 700)
+    ? 2
+    : typeof window !== 'undefined' && window.innerWidth >= 1200 ? 4 : 3;
+  const recentBooks = useMemo(
+    () => getRecentReadingBooks(history, recentBookLimit),
+    [history, recentBookLimit],
   );
   const menuRef = useRef<HTMLDivElement>(null);
   const menuReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -443,13 +454,55 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
 
   if (tabs.length === 0) {
     return (
-      <EmptyState icon={<BookOpen size={64} />} title={t('אין לשוניות פתוחות', lang)} hint={lang === 'en' ? 'Choose a book from the library or search to start reading.' : 'בחרו ספר מהספרייה או בצעו חיפוש כדי להתחיל לקרוא'}>
-        <div className="mt-2 flex gap-2">
+      <EmptyState
+        icon={<BookOpen size={64} />}
+        title={lang === 'en' ? 'No books selected' : 'לא נבחרו ספרים'}
+        hint={lang === 'en' ? 'Open a book from the library or search to start reading.' : 'פתחו ספר מהספרייה או מהאיתור כדי להתחיל בקריאה'}
+      >
+        {recentBooks.length > 0 && (
+          <div className="mt-3 w-full max-w-xl">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-on-variant">
+                {lang === 'en' ? 'Recently opened' : 'נפתחו לאחרונה'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setDialog('history')}
+                className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                {lang === 'en' ? 'Full history' : 'היסטוריה מלאה'}
+              </button>
+            </div>
+            <div className="grid max-h-[34vh] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
+              {recentBooks.map((item) => (
+                <button
+                  key={String(item.bookId)}
+                  type="button"
+                  onClick={() => openBook({
+                    id: item.bookId,
+                    title: item.bookTitle,
+                    categoryPath: item.category ?? '',
+                  }, item.lastPosition)}
+                  className="flex min-w-0 items-center gap-3 rounded-lg border border-outline-variant bg-surface-1 px-3 py-2.5 text-start transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+                >
+                  <BookOpen size={18} className="shrink-0 text-primary" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-on-surface">{item.bookTitle}</span>
+                    {item.lastSection && (
+                      <span className="mt-0.5 block truncate text-xs text-on-variant">{item.lastSection}</span>
+                    )}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
           <Btn variant="filled" onClick={() => setScreen('library')}>
-            {t('לספרייה', lang)}
+            {lang === 'en' ? 'Browse library' : 'דפדף בספרייה'}
           </Btn>
           <Btn variant="tonal" onClick={() => openSearch()}>
-            {t('חיפוש', lang)}
+            {lang === 'en' ? 'Find a book' : 'איתור ספר'}
           </Btn>
         </div>
       </EmptyState>
