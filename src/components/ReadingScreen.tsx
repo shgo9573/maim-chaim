@@ -65,6 +65,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
   const [openTabsExpanded, setOpenTabsExpanded] = useState(false);
   const [sideBySideExpanded, setSideBySideExpanded] = useState(false);
   const [splitState, setSplitState] = useState<{ firstId: string; secondId: string; ratio: number } | null>(null);
+  const [splitDropTargetId, setSplitDropTargetId] = useState<string | null>(null);
   const [selectedTabIds, setSelectedTabIds] = useState<string[]>([]);
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<TabDropTarget | null>(null);
@@ -213,6 +214,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
     dragPointRef.current = null;
     setDraggedTabId(null);
     setDropTarget(null);
+    setSplitDropTargetId(null);
   };
 
   const scheduleSpringOpen = (sourceId: string, targetId: string | null) => {
@@ -395,18 +397,24 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
 
   const allowTabDropOnPane = (event: ReactDragEvent<HTMLDivElement>, targetId: string) => {
     const sourceId = draggedTabId || dragSourceIdRef.current || event.dataTransfer.getData('text/plain');
-    if (!sourceId || sourceId === targetId || !tabs.some((tab) => tab.id === sourceId)) return;
+    if (!sourceId || sourceId === targetId || !tabs.some((tab) => tab.id === sourceId)) {
+      setSplitDropTargetId(null);
+      return;
+    }
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
+    setSplitDropTargetId(targetId);
   };
 
   const dropTabOnPane = (event: ReactDragEvent<HTMLDivElement>, targetId: string) => {
     const sourceId = draggedTabId || dragSourceIdRef.current || event.dataTransfer.getData('text/plain');
     if (!sourceId || sourceId === targetId || !tabs.some((tab) => tab.id === sourceId)) {
+      setSplitDropTargetId(null);
       clearDragFeedback();
       return;
     }
     event.preventDefault();
+    setSplitDropTargetId(null);
     const rect = event.currentTarget.getBoundingClientRect();
     const axis = isMobile ? 'vertical' : 'horizontal';
     const order = getSplitDropOrderAt(
@@ -426,7 +434,10 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
   };
 
   useEffect(() => {
-    if (!splitState) return;
+    if (!splitState) {
+      setSplitDropTargetId(null);
+      return;
+    }
     const firstExists = tabs.some((tab) => tab.id === splitState.firstId);
     const secondExists = tabs.some((tab) => tab.id === splitState.secondId);
     const activeBelongsToSplit = activeTabId === splitState.firstId || activeTabId === splitState.secondId;
@@ -1152,15 +1163,25 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                 dir={lang === 'en' ? 'ltr' : 'rtl'}
               >
                 <div
-                  className={'h-full min-h-0 min-w-0 overflow-hidden rounded-lg border border-outline-variant bg-surface ' + (activeTabId === splitFirst.id ? 'ring-1 ring-inset ring-primary' : '')}
+                  className={'relative h-full min-h-0 min-w-0 overflow-hidden rounded-lg border border-outline-variant bg-surface ' + (activeTabId === splitFirst.id ? 'ring-1 ring-inset ring-primary' : '') + (splitDropTargetId === splitFirst.id ? ' ring-2 ring-primary/60' : '')}
                   style={isMobile
                     ? { height: (splitState!.ratio * 100) + '%', flex: '0 0 auto' }
                     : { width: (splitState!.ratio * 100) + '%', flex: '0 0 auto' }}
                   onPointerDown={() => setActiveTab(splitFirst.id)}
                   onDragOver={(event) => allowTabDropOnPane(event, splitFirst.id)}
+                  onDragLeave={(event) => {
+                    if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+                      setSplitDropTargetId((current) => current === splitFirst.id ? null : current);
+                    }
+                  }}
                   onDrop={(event) => dropTabOnPane(event, splitFirst.id)}
                 >
                   {renderTabContent(splitFirst)}
+                  {splitDropTargetId === splitFirst.id && (
+                    <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg bg-primary/10 px-4 text-center text-sm font-semibold text-primary">
+                      {lang === 'en' ? 'Drop here to split' : 'שחרר כאן כדי לפצל'}
+                    </div>
+                  )}
                 </div>
                 <div
                   role="separator"
@@ -1198,12 +1219,22 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                     : 'h-full w-1 shrink-0 cursor-col-resize touch-none bg-outline-variant hover:bg-primary'}
                 />
                 <div
-                  className={'h-full min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-outline-variant bg-surface ' + (activeTabId === splitSecond.id ? 'ring-1 ring-inset ring-primary' : '')}
+                  className={'relative h-full min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-outline-variant bg-surface ' + (activeTabId === splitSecond.id ? 'ring-1 ring-inset ring-primary' : '') + (splitDropTargetId === splitSecond.id ? ' ring-2 ring-primary/60' : '')}
                   onPointerDown={() => setActiveTab(splitSecond.id)}
                   onDragOver={(event) => allowTabDropOnPane(event, splitSecond.id)}
+                  onDragLeave={(event) => {
+                    if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+                      setSplitDropTargetId((current) => current === splitSecond.id ? null : current);
+                    }
+                  }}
                   onDrop={(event) => dropTabOnPane(event, splitSecond.id)}
                 >
                   {renderTabContent(splitSecond)}
+                  {splitDropTargetId === splitSecond.id && (
+                    <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg bg-primary/10 px-4 text-center text-sm font-semibold text-primary">
+                      {lang === 'en' ? 'Drop here to split' : 'שחרר כאן כדי לפצל'}
+                    </div>
+                  )}
                 </div>
               </div>
             </>

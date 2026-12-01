@@ -93,5 +93,5 @@ test('invalid auto-scroll geometry produces no movement', () => {
 });
 
 test('collapsed vertical tab column waits for the source hover expansion delay', () => {
-  assert.equal(VERTICAL_TAB_HOVER_DELAY_MS, 200);
+  assert.equal(VERTICAL_TAB_HOVER_DELAY_MS, 250);
 });
