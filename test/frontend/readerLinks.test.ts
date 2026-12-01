@@ -5,6 +5,7 @@ import {
   isReaderExternalWebHref,
   isSafeReaderAnchorId,
   parseReaderLinkTarget,
+  parseReaderNoteMarkerHref,
   readerAnchorMatches,
   readerLinkCanOpenInBackground,
   sanitizeReaderHref,
@@ -111,10 +112,24 @@ test('allows only safe external browser schemes', () => {
   assert.equal(parseReaderLinkTarget('otzaria://open/pdf/8154'), null);
 });
 
+test('parses and preserves native numbered-note marker links', () => {
+  assert.deepEqual(
+    parseReaderNoteMarkerHref('OTZARIA://NOTE-MARKER?line=0&num=%D7%90'),
+    { line: 0, marker: 'א' },
+  );
+  assert.deepEqual(
+    parseReaderNoteMarkerHref('otzaria://note-marker?line=12&num=9'),
+    { line: 12, marker: '9' },
+  );
+  assert.equal(parseReaderNoteMarkerHref('otzaria://note-marker?line=-1&num=9'), null);
+  assert.equal(parseReaderNoteMarkerHref('otzaria://note-marker?line=1&num=bad%20marker'), null);
+});
+
 test('sanitizer preserves supported links and removes unsupported schemes', () => {
   assert.equal(sanitizeReaderHref('book://ברכות'), 'book://ברכות');
   assert.equal(sanitizeReaderHref('#footnote-1'), '#footnote-1');
   assert.equal(sanitizeReaderHref('https://example.org'), 'https://example.org');
+  assert.equal(sanitizeReaderHref('otzaria://note-marker?line=0&num=9'), 'otzaria://note-marker?line=0&num=9');
   assert.equal(sanitizeReaderHref('javascript:alert(1)'), null);
   assert.equal(sanitizeReaderHref('otzaria://open/pdf/8154'), null);
 });
