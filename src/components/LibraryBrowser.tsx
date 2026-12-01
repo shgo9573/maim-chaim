@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, useEffect, useLayoutEffect, useCallback, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowLeft, ArrowRight, ArrowUp, RefreshCw, House, Search, X, Eye, EyeOff, Settings as SettingsIcon, FileSearch,
+  ArrowLeft, ArrowRight, ArrowUp, ChevronRight, RefreshCw, House, Search, X, Eye, EyeOff, Settings as SettingsIcon, FileSearch,
   CalendarDays, BookText, Folder, FolderOpen, Info, MoreVertical, ChevronLeft, BookOpen, List as ListIcon,
 } from 'lucide-react';
 import { useApp } from '../store';

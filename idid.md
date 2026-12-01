@@ -4768,3 +4768,9 @@ Commits חדשים ב־main שנבדקו:
 - נבנה `src/utils/libraryCategoryPreview.ts` למבנה נתיב האב ולניסוח מונים בעברית.
 - נוספו 5 בדיקות ב-`test/frontend/libraryCategoryPreview.test.ts`: נתיב שורש/נתיב מקונן, תיקייה ריקה, יחיד ורבים.
 - אימות מבודד: `tsc --strict` עבר; 5/5 בדיקות Node עברו. CI של יחידה 5 עבר בהצלחה.
+
+
+### תיקון אימות יחידה 6
+- ריצת CI `46702887697` נכשלה בשלב `Typecheck project` עם השגיאה המדויקת: `src/components/LibraryBrowser.tsx(646,14): error TS2304: Cannot find name 'ChevronRight'.`
+- תוקן: נוסף `ChevronRight` לייבוא האייקונים של `LibraryBrowser.tsx`. לא שונו התנהגות או API.
+- ריצת CI חדשה תבדוק מחדש את הפרויקט; יחידה 6 תיחשב מאומתת רק לאחר הצלחה.
