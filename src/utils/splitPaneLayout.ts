@@ -25,3 +25,33 @@ export function getSplitRatioAfterDrag(
     : direction === 'rtl' ? -delta : delta;
   return clampSplitRatio(startRatio + logicalDelta / extent);
 }
+
+
+export function getSplitDropOrderAt(
+  sourceId: string,
+  targetId: string,
+  coordinate: number,
+  start: number,
+  extent: number,
+  direction: SplitDirection,
+  axis: SplitAxis = 'horizontal',
+): { firstId: string; secondId: string } | null {
+  if (
+    !sourceId ||
+    !targetId ||
+    sourceId === targetId ||
+    !Number.isFinite(coordinate) ||
+    !Number.isFinite(start) ||
+    !Number.isFinite(extent) ||
+    extent <= 0
+  ) {
+    return null;
+  }
+  const beforeMidpoint = coordinate < start + extent / 2;
+  const sourceIsFirst = axis === 'vertical'
+    ? beforeMidpoint
+    : direction === 'rtl' ? !beforeMidpoint : beforeMidpoint;
+  return sourceIsFirst
+    ? { firstId: sourceId, secondId: targetId }
+    : { firstId: targetId, secondId: sourceId };
+}

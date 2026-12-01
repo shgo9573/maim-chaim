@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen, ChevronDown, Copy, Folder, PanelLeft, Pin, Search as SearchIcon, X } from 'lucide-react';
 import { getRecentReadingBooks } from '../utils/recentReadingBooks';
@@ -17,7 +17,7 @@ import { useWindowLayout } from '../hooks/useWindowLayout';
 import { resolveTabStripPlacement } from '../utils/titleBarLayout';
 import { getNextReadingTabId } from '../utils/readerTabNavigation';
 import { computeReadingTabWidths } from '../utils/readerTabWidths';
-import { getSplitRatioAfterDrag } from '../utils/splitPaneLayout';
+import { getSplitDropOrderAt, getSplitRatioAfterDrag } from '../utils/splitPaneLayout';
 import type { Tab } from '../types';
 import {
   getTabAutoScrollDelta,
@@ -388,6 +388,38 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
+  };
+
+  const allowTabDropOnPane = (event: ReactDragEvent<HTMLDivElement>, targetId: string) => {
+    const sourceId = draggedTabId || dragSourceIdRef.current || event.dataTransfer.getData('text/plain');
+    if (!sourceId || sourceId === targetId || !tabs.some((tab) => tab.id === sourceId)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  };
+
+  const dropTabOnPane = (event: ReactDragEvent<HTMLDivElement>, targetId: string) => {
+    const sourceId = draggedTabId || dragSourceIdRef.current || event.dataTransfer.getData('text/plain');
+    if (!sourceId || sourceId === targetId || !tabs.some((tab) => tab.id === sourceId)) {
+      clearDragFeedback();
+      return;
+    }
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const axis = isMobile ? 'vertical' : 'horizontal';
+    const order = getSplitDropOrderAt(
+      sourceId,
+      targetId,
+      isMobile ? event.clientY : event.clientX,
+      isMobile ? rect.top : rect.left,
+      isMobile ? rect.height : rect.width,
+      lang === 'en' ? 'ltr' : 'rtl',
+      axis,
+    );
+    if (order) {
+      setSplitState({ ...order, ratio: 0.5 });
+      setActiveTab(sourceId);
+    }
+    clearDragFeedback();
   };
 
   useEffect(() => {
@@ -1122,6 +1154,8 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                     ? { height: (splitState!.ratio * 100) + '%', flex: '0 0 auto' }
                     : { width: (splitState!.ratio * 100) + '%', flex: '0 0 auto' }}
                   onPointerDown={() => setActiveTab(splitFirst.id)}
+                  onDragOver={(event) => allowTabDropOnPane(event, splitFirst.id)}
+                  onDrop={(event) => dropTabOnPane(event, splitFirst.id)}
                 >
                   {renderTabContent(splitFirst)}
                 </div>
@@ -1163,6 +1197,8 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                 <div
                   className={'h-full min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-outline-variant bg-surface ' + (activeTabId === splitSecond.id ? 'ring-1 ring-inset ring-primary' : '')}
                   onPointerDown={() => setActiveTab(splitSecond.id)}
+                  onDragOver={(event) => allowTabDropOnPane(event, splitSecond.id)}
+                  onDrop={(event) => dropTabOnPane(event, splitSecond.id)}
                 >
                   {renderTabContent(splitSecond)}
                 </div>

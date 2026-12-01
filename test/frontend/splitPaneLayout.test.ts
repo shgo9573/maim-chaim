@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   clampSplitRatio,
   DEFAULT_SPLIT_RATIO,
+  getSplitDropOrderAt,
   getSplitRatioAfterDrag,
   MAX_SPLIT_RATIO,
   MIN_SPLIT_RATIO,
@@ -41,4 +42,56 @@ test('vertical mobile divider drag down grows the upper pane', () => {
 test('invalid drag geometry keeps the current split ratio', () => {
   assert.equal(getSplitRatioAfterDrag(0.65, 100, 0, 'horizontal', 'rtl'), 0.65);
   assert.equal(getSplitRatioAfterDrag(0.65, Number.NaN, 100, 'vertical', 'ltr'), 0.65);
+});
+
+
+test('dropping on the right half in RTL places the dragged tab on the right', () => {
+  assert.deepEqual(getSplitDropOrderAt('dragged', 'target', 80, 0, 100, 'rtl'), {
+    firstId: 'dragged',
+    secondId: 'target',
+  });
+});
+
+test('dropping on the left half in RTL places the target tab on the right', () => {
+  assert.deepEqual(getSplitDropOrderAt('dragged', 'target', 20, 0, 100, 'rtl'), {
+    firstId: 'target',
+    secondId: 'dragged',
+  });
+});
+
+test('dropping on the left half in LTR places the dragged tab first', () => {
+  assert.deepEqual(getSplitDropOrderAt('dragged', 'target', 20, 0, 100, 'ltr'), {
+    firstId: 'dragged',
+    secondId: 'target',
+  });
+});
+
+test('dropping on the right half in LTR places the target tab first', () => {
+  assert.deepEqual(getSplitDropOrderAt('dragged', 'target', 80, 0, 100, 'ltr'), {
+    firstId: 'target',
+    secondId: 'dragged',
+  });
+});
+
+test('dropping on the upper half of a mobile pane places the dragged tab first', () => {
+  assert.deepEqual(getSplitDropOrderAt('dragged', 'target', 20, 0, 100, 'rtl', 'vertical'), {
+    firstId: 'dragged',
+    secondId: 'target',
+  });
+});
+
+test('dropping on the lower half of a mobile pane places the target tab first', () => {
+  assert.deepEqual(getSplitDropOrderAt('dragged', 'target', 80, 0, 100, 'rtl', 'vertical'), {
+    firstId: 'target',
+    secondId: 'dragged',
+  });
+});
+
+test('dropping a tab onto itself is rejected', () => {
+  assert.equal(getSplitDropOrderAt('same', 'same', 50, 0, 100, 'rtl'), null);
+});
+
+test('invalid drop geometry is rejected without changing pane order', () => {
+  assert.equal(getSplitDropOrderAt('dragged', 'target', Number.NaN, 0, 100, 'ltr'), null);
+  assert.equal(getSplitDropOrderAt('dragged', 'target', 50, 0, 0, 'ltr'), null);
 });
