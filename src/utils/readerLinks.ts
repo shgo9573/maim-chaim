@@ -1,3 +1,5 @@
+import { parseReaderAnchorHref } from './readerAnchors';
+
 export type ReaderLinkTarget =
   | { kind: 'book'; title: string; headings: string[] }
   | { kind: 'inline-book'; title: string; line: number; reference: string }
@@ -199,7 +201,7 @@ export function parseReaderBookNoteHref(value: string): ReaderBookNoteTarget | n
 /** Sanitizer entry point: unsafe and unsupported schemes are removed. */
 export function sanitizeReaderHref(value: string): string | null {
   const href = value.trim();
-  return parseReaderLinkTarget(href) || parseReaderNoteMarkerHref(href) || parseReaderBookNoteHref(href) ? href : null;
+  return parseReaderLinkTarget(href) || parseReaderNoteMarkerHref(href) || parseReaderBookNoteHref(href) || parseReaderAnchorHref(href) ? href : null;
 }
 
 /** HTTP(S) links open a new browser tab; mail and telephone links use the browser handler. */
