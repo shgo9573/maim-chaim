@@ -48,6 +48,7 @@ import {
   getBookTocFromDb,
   getBookLinksFromDb,
   getBookLinksFromDbAsync,
+  getBookAnchorsFromDb,
   getAllBookCommentatorsFromDb,
   searchDatabase,
   searchBookLinesInDb,
@@ -951,6 +952,25 @@ app.get('/api/books/:id/links', async (req, res) => {
     });
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to get commentary links', message: err.message });
+  }
+});
+
+// Read-only point and range anchors for the text lines currently loaded by the reader.
+app.get('/api/books/:id/anchors', (req, res) => {
+  const rawId = req.params.id;
+  const start = Number(req.query.start ?? 1);
+  const end = Number(req.query.end ?? start);
+  if (
+    !Number.isSafeInteger(start) || start < 1 ||
+    !Number.isSafeInteger(end) || end < start || end - start > 499
+  ) {
+    return res.status(400).json({ error: 'Invalid anchor line range' });
+  }
+  try {
+    const result = getBookAnchorsFromDb(rawId, start, end);
+    return res.json(result ?? { id: rawId, start, end, anchors: [] });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'Failed to get book anchors', message: err.message });
   }
 });
 
