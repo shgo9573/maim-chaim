@@ -4735,3 +4735,11 @@ Commits חדשים ב־main שנבדקו:
 - `CategoryGridCard` קיבל תצוגת מדף קומפקטית עם שם ונתיב אב, בלי להוסיף כפתורי דמה.
 - נוספו 5 בדיקות ב-`test/frontend/libraryGridLayout.test.ts`: סף 800px, צפיפות חלון, גובה תיקייה 64px, מדף איתור 40px וגובה ספר 112px.
 - אימות מבודד: `tsc --strict` עבר; 5/5 בדיקות Node עברו. בדיקת מאגר מלא ו-CI עדיין ממתינות.
+
+
+### יחידה 3 — היסטוריית תיקיות עם חזרה/קדימה
+- נבדק `lib/library/view/library_history_navigation.dart` ו-`lib/library/models/library_navigation_history.dart`: המקור מספק חזרה/קדימה בין נתיבי תיקיות, היסטוריה עד 50 פריטים, ניקוי מסלול קדימה בביקור חדש ודילוג על נתיבים שכבר אינם זמינים.
+- נבנה `src/utils/libraryNavigationHistory.ts` עם אותו מודל נתיבים, גבול 50 פריטים, back/forward ובדיקת זמינות.
+- `LibraryBrowser.tsx` עודכן: כפתורי חזרה/קדימה, עלייה תיקייה ובית; כל פתיחת קטגוריה, breadcrumb, Backspace וחזרה לבית עוברים דרך מנגנון ההיסטוריה. החיפוש נשאר ניתן לשימוש בעת ניווט כמו במקור.
+- נוספו 6 בדיקות ב-`test/frontend/libraryNavigationHistory.test.ts`: אתחול, ביקור חדש, back/forward, ניקוי forward, נתיבים שנמחקו ומגבלת עומק.
+- אימות מבודד: `tsc --strict` עבר; 6/6 בדיקות Node עברו. CI של יחידות 1–2 עבר לפני תחילת יחידה זו.

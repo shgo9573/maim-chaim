@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, useEffect, useLayoutEffect, useCallback, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowUp, RefreshCw, House, Search, X, Eye, EyeOff, Settings as SettingsIcon, FileSearch,
+  ArrowLeft, ArrowRight, ArrowUp, RefreshCw, House, Search, X, Eye, EyeOff, Settings as SettingsIcon, FileSearch,
   CalendarDays, BookText, Folder, FolderOpen, Info, MoreVertical, ChevronLeft, BookOpen, List as ListIcon,
 } from 'lucide-react';
 import { useApp } from '../store';
@@ -19,6 +19,7 @@ import type { BookItem, CategoryNode } from '../types';
 import BookInfoDialog from './BookInfoDialog';
 import { calculateDafYomi, getHebrewDateString } from '../utils/hebrewCalendar';
 import { resolveLibraryChromeLayout } from '../utils/libraryChromeLayout';
+import { createLibraryNavigationHistory, travelLibraryPath, visitLibraryPath } from '../utils/libraryNavigationHistory';
 import { getLibraryGridItemMinHeight, resolveLibraryGridMode, type LibraryGridMode } from '../utils/libraryGridLayout';
 
 // ─── קבועים מתוך עיצוב אוצריא המקורי (lib/library/view) ────────────────────────
@@ -663,6 +664,8 @@ function LibraryGrid({ cols, aspect, categories, books, mode }: {
 export default function LibraryBrowser() {
   const { library, libraryLoading, libraryError, reloadLibrary, settings, updateSettings, openBook, openBooksInReadingTabs, openTzuratHaDaf, screen, setScreen, toast } = useApp();
   const [path, setPath] = useState('');
+  const [libraryHistory, setLibraryHistory] = useState(() => createLibraryNavigationHistory(''));
+  const libraryHistoryRef = useRef(libraryHistory);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [infoBook, setInfoBook] = useState<BookItem | null>(null);
@@ -797,22 +800,45 @@ export default function LibraryBrowser() {
   // במקור: סינון נושאים פעיל מסתיר את קבוצת התיקיות
   const displayCategories = selectedTopics.length ? [] : (results?.categories ?? []);
 
-  const goUp = useCallback(() => {
-    setPath((p) => {
-      if (!p) return p;
-      inputRef.current?.focus();
-      return p.split('/').slice(0, -1).join('/');
-    });
+  const navigateToPath = useCallback((nextPath: string) => {
+    const nextHistory = visitLibraryPath(libraryHistoryRef.current, nextPath);
+    libraryHistoryRef.current = nextHistory;
+    setLibraryHistory(nextHistory);
+    setPath(nextPath);
+    inputRef.current?.focus();
   }, []);
 
+  const travelHistory = useCallback((direction: 'back' | 'forward') => {
+    const result = travelLibraryPath(
+      libraryHistoryRef.current,
+      direction,
+      (target) => target === '' || Boolean(library?.nodes.has(target)),
+    );
+    if (result.path === null) return;
+    libraryHistoryRef.current = result.history;
+    setLibraryHistory(result.history);
+    setPath(result.path);
+    setPreviewBook(null);
+    listRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }, [library]);
+
+  const goBack = useCallback(() => travelHistory('back'), [travelHistory]);
+  const goForward = useCallback(() => travelHistory('forward'), [travelHistory]);
+
+  const goUp = useCallback(() => {
+    if (!path) return;
+    navigateToPath(path.split('/').slice(0, -1).join('/'));
+  }, [path, navigateToPath]);
+
   const goHome = useCallback(() => {
-    setPath('');
+    navigateToPath('');
     setQuery('');
     setPreviewBook(null);
     setExpandedPaths(new Set());
     listRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     inputRef.current?.focus();
-  }, []);
+  }, [navigateToPath]);
 
   const togglePath = useCallback((p: string) => {
     setExpandedPaths((prev) => {
@@ -1179,11 +1205,19 @@ export default function LibraryBrowser() {
           <div className="flex items-center gap-2 px-2" style={{ height: chrome.topBarHeight }}>
             {/* פעולות ניווט (right in RTL) — מצטמצמות ברוחב צר (ResponsiveActionBar) */}
             <div className="flex shrink-0 items-center gap-0.5 pl-1">
-              <BarIconBtn title="חזרה לתיקיה הקודמת" onClick={goUp} disabled={!path || Boolean(debouncedQuery.trim())}>
+              <BarIconBtn title="חזרה אחורה" onClick={goBack} disabled={libraryHistory.back.length === 0}>
+                <ArrowLeft size={20} />
+              </BarIconBtn>
+              <BarIconBtn title="לתיקייה העליונה" onClick={goUp} disabled={!path}>
                 <ArrowUp size={20} />
               </BarIconBtn>
               {maxNavButtons > 2 && (
-                <BarIconBtn title="חזרה לתיקיה הראשית" onClick={goHome} disabled={!path && !query}>
+                <BarIconBtn title="מעבר קדימה" onClick={goForward} disabled={libraryHistory.forward.length === 0}>
+                  <ArrowRight size={20} />
+                </BarIconBtn>
+              )}
+              {maxNavButtons > 3 && (
+                <BarIconBtn title="חזרה לתיקייה הראשית" onClick={goHome} disabled={!path && !query}>
                   <House size={20} />
                 </BarIconBtn>
               )}
@@ -1262,7 +1296,7 @@ export default function LibraryBrowser() {
       {/* ── פירורי לחם ── */}
       {path && !debouncedQuery && (
         <div className="absolute inset-x-0 z-20 bg-panel" style={{ top: chrome.topBarHeight }}>
-          <BreadcrumbBar crumbs={crumbs} onNavigate={(i) => setPath(crumbs.slice(0, i + 1).join('/'))} onHome={goHome} />
+          <BreadcrumbBar crumbs={crumbs} onNavigate={(i) => navigateToPath(crumbs.slice(0, i + 1).join('/'))} onHome={goHome} />
         </div>
       )}
 
@@ -1327,7 +1361,7 @@ export default function LibraryBrowser() {
                               name={c.name}
                               compact
                               parentPath={c.path.split('/').slice(0, -1).join(' / ')}
-                              onOpen={() => { setPath(c.path); setSelectedTopics([]); requestAnimationFrame(() => inputRef.current?.focus()); }}
+                              onOpen={() => { navigateToPath(c.path); setSelectedTopics([]); requestAnimationFrame(() => inputRef.current?.focus()); }}
                             />
                           ),
                         }))}
@@ -1353,7 +1387,7 @@ export default function LibraryBrowser() {
                           <div key={String(b.id)}>{bookRowPropsFor(b, 'search', true)}</div>
                         ))}
                         {displayCategories.map((c) => (
-                          <CategorySearchListRow key={c.path} name={c.name} onOpen={() => { setPath(c.path); setSelectedTopics([]); requestAnimationFrame(() => inputRef.current?.focus()); }} />
+                          <CategorySearchListRow key={c.path} name={c.name} onOpen={() => { navigateToPath(c.path); setSelectedTopics([]); requestAnimationFrame(() => inputRef.current?.focus()); }} />
                         ))}
                       </div>
                     )}
@@ -1374,7 +1408,7 @@ export default function LibraryBrowser() {
                       content: (
                         <CategoryGridCard
                           name={c.name}
-                          onOpen={() => { setPath(c.path); requestAnimationFrame(() => inputRef.current?.focus()); }}
+                          onOpen={() => { navigateToPath(c.path); requestAnimationFrame(() => inputRef.current?.focus()); }}
                         />
                       ),
                     }))}
