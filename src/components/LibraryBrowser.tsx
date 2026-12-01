@@ -19,6 +19,7 @@ import type { BookItem, CategoryNode } from '../types';
 import BookInfoDialog from './BookInfoDialog';
 import { calculateDafYomi, getHebrewDateString } from '../utils/hebrewCalendar';
 import { resolveLibraryChromeLayout } from '../utils/libraryChromeLayout';
+import { getLibraryGridItemMinHeight, resolveLibraryGridMode, type LibraryGridMode } from '../utils/libraryGridLayout';
 
 // ─── קבועים מתוך עיצוב אוצריא המקורי (lib/library/view) ────────────────────────
 
@@ -245,19 +246,25 @@ function CategorySearchListRow({ name, onOpen }: { name: string; onOpen: () => v
   );
 }
 
-function CategoryGridCard({ name, onOpen }: { name: string; onOpen: () => void }) {
+function CategoryGridCard({ name, onOpen, compact = false, parentPath }: { name: string; onOpen: () => void; compact?: boolean; parentPath?: string }) {
   return (
     <button
       type="button"
       data-grid-card
       onClick={onOpen}
       title={name}
-      className="flex h-full w-full items-center gap-[18px] rounded-lg border border-outline-variant bg-surface px-[14px] py-[10px] text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+      className={`flex h-full w-full flex-1 items-center rounded-lg border border-outline-variant text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
+        compact ? 'gap-3 bg-surface-1 px-3 py-1.5' : 'gap-[18px] bg-surface px-[14px] py-[10px]'
+      }`}
     >
-      <span className="min-w-0 flex-1 line-clamp-2 text-[16px] font-bold leading-tight text-on-surface">{name}</span>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
-        <Folder size={16} />
-      </span>
+      <span className={compact ? 'min-w-0 shrink-0 truncate text-[14px] font-extrabold leading-tight text-on-surface' : 'min-w-0 flex-1 line-clamp-2 text-[16px] font-bold leading-tight text-on-surface'}>{name}</span>
+      {compact ? (
+        parentPath ? <span className="min-w-0 flex-1 truncate text-xs text-on-variant">{parentPath}</span> : <span className="flex-1" />
+      ) : (
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
+          <Folder size={16} />
+        </span>
+      )}
     </button>
   );
 }
@@ -599,27 +606,52 @@ function ChapterGrid({ label, nodes, selectedIndex, onPick, onOpen }: { label: s
 
 // ─── רשת הספרייה (MyGridView) ──────────────────────────────────────────────────
 
-function LibraryGrid({ cols, aspect, items }: {
+interface LibraryGridEntry {
+  key: string;
+  content: ReactNode;
+}
+
+function LibraryGrid({ cols, aspect, categories, books, mode }: {
   cols: number;
   aspect: number;
-  items: ReactNode[];
+  categories: LibraryGridEntry[];
+  books: LibraryGridEntry[];
+  mode: LibraryGridMode;
 }) {
+  const renderGrid = (items: LibraryGridEntry[], minHeight: number, compactBand = false) => (
+    <div
+      className="grid"
+      style={{
+        gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+        gap: `${GRID_SPACING}px`,
+      }}
+    >
+      {items.map((item) => (
+        <div
+          key={item.key}
+          className={compactBand ? 'min-w-0 flex' : 'min-w-0'}
+          style={compactBand ? { minHeight } : { aspectRatio: `${aspect}`, minHeight }}
+        >
+          {item.content}
+        </div>
+      ))}
+    </div>
+  );
+
+  const allItems = [...categories, ...books];
+  const content = mode === 'regular'
+    ? renderGrid(allItems, getLibraryGridItemMinHeight('book', mode))
+    : (
+      <div className="flex flex-col gap-[14px]">
+        {categories.length > 0 && renderGrid(categories, getLibraryGridItemMinHeight('category', mode), true)}
+        {books.length > 0 && renderGrid(books, getLibraryGridItemMinHeight('book', mode))}
+      </div>
+    );
+
   return (
     <div className="w-full" style={{ padding: `${GRID_PADDING_TOP}px ${GRID_PADDING_X}px ${GRID_PADDING_BOTTOM}px` }}>
-      <div
-        className="grid"
-        style={{
-          gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-          gap: `${GRID_SPACING}px`,
-        }}
-      >
-        {items.map((item, i) => (
-          <div key={i} className="min-w-0" style={{ aspectRatio: `${aspect}`, minHeight: 112 }}>
-            {item}
-          </div>
-        ))}
-      </div>
-      {items.length === 0 && (
+      {content}
+      {allItems.length === 0 && (
         <EmptyState icon={<Folder size={52} />} title="התיקייה ריקה" />
       )}
     </div>
@@ -673,7 +705,7 @@ export default function LibraryBrowser() {
 
 
   const windowWidth = useWindowWidth();
-  const { topBarHeight, fieldHeight } = useWindowLayout();
+  const { topBarHeight, fieldHeight, isCompact } = useWindowLayout();
   const dafYomiInline = windowWidth >= DAF_YOMI_INLINE_MIN_WIDTH;
   // ResponsiveActionBar: מספר כפתורי הניווט המוצגים לפי רוחב המסך (כמו במקור)
   const maxNavButtons = windowWidth < 400 ? 2 : windowWidth < 600 ? 3 : windowWidth < 800 ? 4 : 5;
@@ -1287,11 +1319,22 @@ export default function LibraryBrowser() {
                       <LibraryGrid
                         cols={cols}
                         aspect={aspect}
-                        items={[
-                          // במקור: בתצוגת רשת מוצגים עד 100 תוצאות
-                          ...filteredBooks!.slice(0, 100).map((b) => (
+                        mode={resolveLibraryGridMode(isCompact, contentWidth || windowWidth, true)}
+                        categories={displayCategories.map((c) => ({
+                          key: `category:${c.path}`,
+                          content: (
+                            <CategoryGridCard
+                              name={c.name}
+                              compact
+                              parentPath={c.path.split('/').slice(0, -1).join(' / ')}
+                              onOpen={() => { setPath(c.path); setSelectedTopics([]); requestAnimationFrame(() => inputRef.current?.focus()); }}
+                            />
+                          ),
+                        }))}
+                        books={filteredBooks!.slice(0, 100).map((b) => ({
+                          key: `book:${b.id}`,
+                          content: (
                             <BookGridCard
-                              key={String(b.id)}
                               b={b}
                               showTopics
                               selected={selectedBookIds.includes(String(b.id))}
@@ -1301,15 +1344,8 @@ export default function LibraryBrowser() {
                               onMore={(x, y, el) => openBookContextMenu(b, x, y, el)}
                               interactionProps={bookInteractionProps(b)}
                             />
-                          )),
-                          ...displayCategories.map((c) => (
-                            <CategoryGridCard
-                              key={c.path}
-                              name={c.name}
-                              onOpen={() => { setPath(c.path); setSelectedTopics([]); requestAnimationFrame(() => inputRef.current?.focus()); }}
-                            />
-                          )),
-                        ]}
+                          ),
+                        }))}
                       />
                     ) : (
                       <div className="px-4 py-2">
@@ -1332,13 +1368,20 @@ export default function LibraryBrowser() {
                   <LibraryGrid
                     cols={cols}
                     aspect={aspect}
-                    items={[
-                      ...node.children.map((c) => (
-                        <CategoryGridCard key={c.path} name={c.name} onOpen={() => { setPath(c.path); requestAnimationFrame(() => inputRef.current?.focus()); }} />
-                      )),
-                      ...node.books.map((b) => (
+                    mode={resolveLibraryGridMode(isCompact, contentWidth || windowWidth, false)}
+                    categories={node.children.map((c) => ({
+                      key: `category:${c.path}`,
+                      content: (
+                        <CategoryGridCard
+                          name={c.name}
+                          onOpen={() => { setPath(c.path); requestAnimationFrame(() => inputRef.current?.focus()); }}
+                        />
+                      ),
+                    }))}
+                    books={node.books.map((b) => ({
+                      key: `book:${b.id}`,
+                      content: (
                         <BookGridCard
-                          key={String(b.id)}
                           b={b}
                           selected={selectedBookIds.includes(String(b.id))}
                           onCardClick={(e) => handleBookClick(b, e)}
@@ -1347,8 +1390,8 @@ export default function LibraryBrowser() {
                           onMore={(x, y, el) => openBookContextMenu(b, x, y, el)}
                           interactionProps={bookInteractionProps(b)}
                         />
-                      )),
-                    ]}
+                      ),
+                    }))}
                   />
                 ) : (
                   <div className="px-4 py-2">
