@@ -1075,10 +1075,33 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {splitFirst && splitSecond ? (
             <>
-              <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-outline-variant bg-surface px-3 text-xs">
+              <div className="flex h-9 shrink-0 items-center gap-2 border-b border-outline-variant bg-surface px-3 text-xs">
                 <span className="min-w-0 flex-1 truncate font-medium text-on-variant">
                   {lang === 'en' ? 'Side by side' : 'תצוגה זה לצד זה'}: {splitFirst.title} | {splitSecond.title}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setSplitState((current) => current
+                    ? { firstId: current.secondId, secondId: current.firstId, ratio: 1 - current.ratio }
+                    : current)}
+                  className="shrink-0 rounded-md px-2 py-1 text-on-variant hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  title={lang === 'en' ? 'Swap pane sides' : 'החלף צדדים'}
+                >
+                  {lang === 'en' ? 'Swap sides' : 'החלף צדדים'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const remainingId = activeTabId === splitFirst.id ? splitSecond.id : splitFirst.id;
+                    if (activeTabId) closeTab(activeTabId);
+                    setSplitState(null);
+                    setActiveTab(remainingId);
+                  }}
+                  className="shrink-0 rounded-md px-2 py-1 text-on-variant hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  title={lang === 'en' ? 'Close active pane' : 'סגור את החלונית הפעילה'}
+                >
+                  {lang === 'en' ? 'Close pane' : 'סגור חלונית'}
+                </button>
                 <button
                   type="button"
                   onClick={() => setSplitState(null)}
@@ -1089,11 +1112,11 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
               </div>
               <div
                 ref={splitContainerRef}
-                className={'flex min-h-0 min-w-0 flex-1 ' + (isMobile ? 'flex-col' : 'flex-row')}
+                className={'flex min-h-0 min-w-0 flex-1 gap-2 bg-surface-2 p-2 ' + (isMobile ? 'flex-col' : 'flex-row')}
                 dir={lang === 'en' ? 'ltr' : 'rtl'}
               >
                 <div
-                  className={'h-full min-h-0 min-w-0 overflow-hidden ' + (activeTabId === splitFirst.id ? 'ring-1 ring-inset ring-primary' : '')}
+                  className={'h-full min-h-0 min-w-0 overflow-hidden rounded-lg border border-outline-variant bg-surface ' + (activeTabId === splitFirst.id ? 'ring-1 ring-inset ring-primary' : '')}
                   style={isMobile
                     ? { height: (splitState!.ratio * 100) + '%', flex: '0 0 auto' }
                     : { width: (splitState!.ratio * 100) + '%', flex: '0 0 auto' }}
@@ -1108,6 +1131,26 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                   aria-valuemin={20}
                   aria-valuemax={80}
                   aria-valuenow={Math.round(splitState!.ratio * 100)}
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    const delta = isMobile
+                      ? event.key === 'ArrowDown' ? 20 : event.key === 'ArrowUp' ? -20 : 0
+                      : event.key === 'ArrowRight' ? 20 : event.key === 'ArrowLeft' ? -20 : 0;
+                    if (delta === 0) return;
+                    event.preventDefault();
+                    setSplitState((current) => current
+                      ? {
+                          ...current,
+                          ratio: getSplitRatioAfterDrag(
+                            current.ratio,
+                            delta,
+                            1000,
+                            isMobile ? 'vertical' : 'horizontal',
+                            lang === 'en' ? 'ltr' : 'rtl',
+                          ),
+                        }
+                      : current);
+                  }}
                   onPointerDown={beginSplitResize}
                   onPointerMove={moveSplitResize}
                   onPointerUp={endSplitResize}
@@ -1117,7 +1160,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                     : 'h-full w-1 shrink-0 cursor-col-resize touch-none bg-outline-variant hover:bg-primary'}
                 />
                 <div
-                  className={'h-full min-h-0 min-w-0 flex-1 overflow-hidden ' + (activeTabId === splitSecond.id ? 'ring-1 ring-inset ring-primary' : '')}
+                  className={'h-full min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-outline-variant bg-surface ' + (activeTabId === splitSecond.id ? 'ring-1 ring-inset ring-primary' : '')}
                   onPointerDown={() => setActiveTab(splitSecond.id)}
                 >
                   {renderTabContent(splitSecond)}
