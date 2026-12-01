@@ -62,7 +62,6 @@ test('numbered-note marker resolves the matching FOOTNOTES link and exact target
 
 test('numbered-note preview fails closed for missing markers and ambiguous target books', () => {
   const link: CommentaryLink = {
-    targetBookId: 3,
     sourceBook: 'הערות על בראשית',
     category: 'FOOTNOTES',
     line: 14,
