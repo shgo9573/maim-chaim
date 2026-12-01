@@ -26,6 +26,7 @@ import ReaderCopyAsMenu from './ReaderCopyAsMenu';
 import { getReaderDirectLinkMenuItems } from '../utils/readerDirectLinkMenu';
 import { getInitialReaderRange } from '../utils/readerPagination';
 import { resolveReaderNavLayout } from '../utils/readerNavLayout';
+import { resolveReaderSidebarLayout } from '../utils/readerSidebarLayout';
 import { getReaderPaneShortcutAction } from '../utils/readerPaneShortcuts';
 import { normalizeReaderNavigationHistory, recordReaderNavigation, travelReaderNavigation } from '../utils/readerNavigationHistory';
 import { isBookmarkHighlightLine } from '../utils/bookmarkNavigation';
@@ -513,6 +514,10 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const [commentOpen, setCommentOpen] = useState(() => bookLayout?.commentaryOpen ?? settings.commentaryOpenByDefault ?? settings.commentaryViewMode !== 'inline');
   const [commentWidth, setCommentWidth] = useState(() => bookLayout?.commentaryPanelWidth ?? settings.commentaryPanelWidth ?? 40); // Area(weight: 0.4) במקור
   const [sidebarWidth, setSidebarWidth] = useState(() => bookLayout?.navigationPanelWidth ?? settings.navigationPanelWidth ?? 16);
+  const [bodyWidth, setBodyWidth] = useState(0);
+  const sidebarLayout = useMemo(() => resolveReaderSidebarLayout(bodyWidth, sidebarWidth), [bodyWidth, sidebarWidth]);
+  const sidebarUsesOverlay = sidebarLayout.mode === 'overlay';
+  const previousSidebarModeRef = useRef<'push' | 'overlay' | null>(null);
   const commentWidthRef = useRef(commentWidth);
   const sidebarWidthRef = useRef(sidebarWidth);
   commentWidthRef.current = commentWidth;
@@ -540,6 +545,39 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const bodyRef = useRef<HTMLDivElement>(null);
   const topSentinel = useRef<HTMLDivElement>(null);
   const botSentinel = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const element = bodyRef.current;
+    if (!element) return;
+    const measure = () => setBodyWidth(Math.max(0, element.getBoundingClientRect().width));
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(measure);
+      observer.observe(element);
+      return () => observer.disconnect();
+    }
+    window.addEventListener('resize', measure, { passive: true });
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+
+  useEffect(() => {
+    const previous = previousSidebarModeRef.current;
+    if (previous === 'push' && sidebarLayout.mode === 'overlay' && sidebarOpen) {
+      setSidebarOpen(false);
+    }
+    previousSidebarModeRef.current = sidebarLayout.mode;
+  }, [sidebarLayout.mode, sidebarOpen]);
+
+  useEffect(() => {
+    if (!sidebarOpen || !sidebarUsesOverlay) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [sidebarOpen, sidebarUsesOverlay]);
 
   useLayoutEffect(() => {
     const element = navCenterRef.current;
@@ -1750,10 +1788,10 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     const move = (ev: MouseEvent) => {
       if (!dragging.current || !bodyRef.current) return;
       const r = bodyRef.current.getBoundingClientRect();
-      const minText = Math.max(24, 320 / r.width * 100);
-      const comment = commentOpen ? commentWidthRef.current : 0;
-      const max = Math.min(32, 100 - comment - minText);
-      setSidebarWidth(Math.max(12, Math.min(max, (r.right - ev.clientX) / r.width * 100)));
+      const maxPaneWidth = Math.min(600, r.width - 22 - 520);
+      if (maxPaneWidth < 200) return;
+      const paneWidth = Math.max(200, Math.min(maxPaneWidth, r.right - ev.clientX - 22));
+      setSidebarWidth(paneWidth / r.width * 100);
     };
     const up = () => {
       dragging.current = false;
@@ -2200,28 +2238,53 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       </div>
 
       <div ref={bodyRef} className="relative flex min-h-0 flex-1">
+        {sidebarOpen && sidebarUsesOverlay && (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="סגור ניווט"
+            onClick={() => setSidebarOpen(false)}
+            className="absolute inset-0 z-20 cursor-default bg-black/30"
+          />
+        )}
         {sidebarOpen && (
           <>
             <div
-              className="absolute inset-y-0 right-0 z-20 w-[min(320px,88vw)] shadow-xl md:static md:z-auto md:w-[var(--sw)] md:shrink-0 md:shadow-none"
-              style={{ ['--sw' as string]: `${sidebarWidth}%` }}
+              className={sidebarUsesOverlay ? 'absolute z-30 shadow-xl' : 'relative z-0 shrink-0'}
+              style={sidebarUsesOverlay
+                ? { top: 14, bottom: 10, right: 10, width: sidebarLayout.overlayWidth }
+                : { width: sidebarLayout.occupiedWidth, padding: '14px 12px 10px 10px' }}
             >
-              {!blocked && !waitingForCatalogue && <BookSidebar
-                bookId={tab.bookId}
-                bookTitle={title}
-                tab={sidebarTab}
-                setTab={setSidebarTab}
-                currentLine={topLine}
-                onGo={goTo}
-                opts={opts}
-                searchSeed={searchSeed}
-                searchQuery={bookSearchQuery}
-                searchAutoRun={bookSearchAutoRun}
-                toc={toc}
-                tocError={tocError}
-              />}
+              <div
+                className="h-full overflow-hidden rounded-lg border border-outline-variant bg-surface-1"
+                style={{
+                  width: sidebarUsesOverlay ? '100%' : sidebarLayout.paneWidth,
+                  boxShadow: sidebarUsesOverlay ? '0 10px 28px rgba(0,0,0,0.22)' : undefined,
+                }}
+              >
+                {!blocked && !waitingForCatalogue && <BookSidebar
+                  bookId={tab.bookId}
+                  bookTitle={title}
+                  tab={sidebarTab}
+                  setTab={setSidebarTab}
+                  currentLine={topLine}
+                  onGo={goTo}
+                  opts={opts}
+                  searchSeed={searchSeed}
+                  searchQuery={bookSearchQuery}
+                  searchAutoRun={bookSearchAutoRun}
+                  toc={toc}
+                  tocError={tocError}
+                />}
+              </div>
             </div>
-            <div onMouseDown={startSidebarDrag} className="hidden w-1.5 shrink-0 cursor-col-resize bg-outline-variant/60 transition-colors hover:bg-primary md:block" title="גרור לשינוי רוחב הניווט" />
+            {!sidebarUsesOverlay && (
+              <div
+                onMouseDown={startSidebarDrag}
+                className="hidden w-1.5 shrink-0 cursor-col-resize bg-outline-variant/60 transition-colors hover:bg-primary md:block"
+                title="גרור לשינוי רוחב הניווט"
+              />
+            )}
           </>
         )}
 

@@ -4784,4 +4784,12 @@ Commits חדשים ב־main שנבדקו:
 - נבנה `src/utils/readerNavLayout.ts` עם מידות המקור: 36/40px לכפתור, שטח מגע 48px, ריפוד חיצוני 2px מכל צד ורווחי מרכז 4px.
 - `BookViewer.tsx` מודד את רוחב אזור המרכז באמצעות `ResizeObserver`; ארבעת החיצים מוצגים יחד רק כאשר הם נכנסים, אחרת כל ארבע הפעולות מופיעות בראש תפריט "פעולות נוספות". גודל הכפתורים מותאם לצפיפות ולמגע.
 - נוספו 6 בדיקות ב-`test/frontend/readerNavLayout.test.ts` לספי רוחב קומפקטי/רגיל, touch, כותרת רחבה ורוחב לא תקין.
-- טרם התקבלה תוצאת CI ל-commit זה; בדיקת דפדפן/Android לא זמינה בריצת GitHub API הנוכחית.
+- CI ל-commit `7a63d44529e7a56475bf8a61bfdf1b07770d5381` הצליח (run `46706404524`): typecheck project, typecheck frontend, frontend tests, build Beta ופריסה אוטומטית ל-`/beta/` עברו. בדיקת דפדפן/Android לא זמינה בריצת GitHub API הנוכחית.
+
+
+### יחידה 8 — חלונית ניווט אדפטיבית במסך הקריאה
+- מקור שנבדק: `Otzaria/otzaria:dev` ב-`9f63ecafc3a5a39aa54038d963f59b60e1ea5b69`, בעיקר `lib/widgets/layout/adaptive_side_pane.dart`, `lib/widgets/navigation/nav_side_panel.dart` ו-`lib/text_book/view/text_book_screen.dart`.
+- נבנה `src/utils/readerSidebarLayout.ts`: חלונית נדחפת רק כשנשארים לפחות 520px לקריאה, עם רוחב חלונית 200–600px ורווחי צד של 22px; אחרת היא overlay עם שוליים של 10px.
+- `BookViewer.tsx` מודד את רוחב גוף הקורא, בוחר push/overlay לפי המידה בפועל, מציג שכבת scrim שניתנת ללחיצה, סוגר ב-Escape, וסוגר חלונית פתוחה במעבר מ-push ל-overlay. גרירת הרוחב מוגבלת ל-200–600px ומשאירה 520px לתוכן.
+- נוספו 5 בדיקות ב-`test/frontend/readerSidebarLayout.test.ts` לספי מעבר, רוחב מינימלי/מקסימלי, overlay צר וערכים לא תקינים.
+- תוצאת CI ליחידה זו תתווסף לאחר שה-workflow יסתיים; אין בדיקת דפדפן/Android ישירה בסביבת GitHub API.
