@@ -76,6 +76,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
     isMobile,
     usesSideNavigation,
   });
+  const showVerticalTabColumn = showVerticalTabs && !isMobile;
   const [tabStripTarget, setTabStripTarget] = useState<HTMLElement | null>(null);
   const closableTabs = tabsToCloseAll(tabs);
   const active = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
@@ -130,12 +131,12 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
   const dropTargetRef = useRef<TabDropTarget | null>(null);
 
   useLayoutEffect(() => {
-    if (showVerticalTabs || tabPlacement !== 'titlebar') {
+    if (showVerticalTabColumn || tabPlacement !== 'titlebar') {
       setTabStripTarget(null);
       return;
     }
     setTabStripTarget(document.getElementById('app-titlebar-tabs'));
-  }, [tabPlacement, showVerticalTabs]);
+  }, [tabPlacement, showVerticalTabColumn]);
   const dragPointRef = useRef<{ x: number; y: number; sourceId: string } | null>(null);
   const autoScrollTimerRef = useRef<number | null>(null);
   const autoScrollDeltaRef = useRef(0);
@@ -914,7 +915,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {!showVerticalTabs && (tabStripTarget ? createPortal(tabStrip, tabStripTarget) : tabStrip)}
+      {!showVerticalTabColumn && (tabStripTarget ? createPortal(tabStrip, tabStripTarget) : tabStrip)}
       {tabMenu && tabs.some((tab) => tab.id === tabMenu.tabId) && typeof document !== 'undefined' && createPortal(
         <div
           ref={menuRef}
@@ -1052,8 +1053,8 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
         </div>,
         document.body,
       )}
-      <div className={`flex min-h-0 flex-1 ${showVerticalTabs ? 'flex-row' : ''}`} dir={lang === 'en' ? 'ltr' : 'rtl'}>
-        {showVerticalTabs && (
+      <div className={`flex min-h-0 flex-1 ${showVerticalTabColumn ? 'flex-row' : ''}`} dir={lang === 'en' ? 'ltr' : 'rtl'}>
+        {showVerticalTabColumn && (
           <VerticalReadingTabs
             tabs={tabs}
             recentlyClosedTabs={recentlyClosedTabs}

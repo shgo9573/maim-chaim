@@ -3,7 +3,7 @@ import { BookOpen, ChevronLeft, ChevronRight, FileText, Pin, Search, Wrench, X }
 import type { Language } from '../i18n';
 import type { Tab } from '../types';
 import TabSearch from './TabSearch';
-import { getVerticalTabDropPositionAt, resolveVerticalTabPanelLayout, clampVerticalTabWidth } from '../utils/verticalTabLayout';
+import { getVerticalTabAutoScrollDelta, getVerticalTabDropPositionAt, resolveVerticalTabPanelLayout, clampVerticalTabWidth } from '../utils/verticalTabLayout';
 import { getVerticalTabKeyboardTargetIndex } from '../utils/verticalTabNavigation';
 
 interface Props {
@@ -62,6 +62,7 @@ export default function VerticalReadingTabs({
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const resizeStart = useRef<{ x: number; width: number } | null>(null);
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
+  const listRef = useRef<HTMLDivElement>(null);
   const dragSourceRef = useRef<string | null>(null);
   const english = language === 'en';
   const visuallyCollapsed = collapsed && !hoverExpanded;
@@ -122,6 +123,12 @@ export default function VerticalReadingTabs({
       id: tabId,
       position: getVerticalTabDropPositionAt(event.clientY, rect.top, rect.height),
     });
+    const list = listRef.current;
+    if (list) {
+      const listRect = list.getBoundingClientRect();
+      const scrollDelta = getVerticalTabAutoScrollDelta(event.clientY, listRect.top, listRect.height);
+      if (scrollDelta !== 0) list.scrollBy({ top: scrollDelta, behavior: 'auto' });
+    }
   };
 
   const handleDrop = (event: ReactDragEvent<HTMLDivElement>, tabId: string) => {
@@ -202,6 +209,7 @@ export default function VerticalReadingTabs({
         </header>
 
         <div
+          ref={listRef}
           role="tablist"
           aria-label={english ? 'Open reading tabs' : 'כרטיסיות עיון פתוחות'}
           aria-orientation="vertical"

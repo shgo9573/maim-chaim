@@ -4,6 +4,7 @@ import {
   clampVerticalTabWidth,
   COLLAPSED_VERTICAL_TAB_WIDTH,
   DEFAULT_VERTICAL_TAB_WIDTH,
+  getVerticalTabAutoScrollDelta,
   getVerticalTabDropPositionAt,
   MAX_VERTICAL_TAB_WIDTH,
   MIN_VERTICAL_TAB_WIDTH,
@@ -53,4 +54,39 @@ test('vertical drag inserts before or after the midpoint independently of RTL', 
 test('invalid vertical drag geometry is ignored safely', () => {
   assert.equal(getVerticalTabDropPositionAt(Number.NaN, 0, 40), 'after');
   assert.equal(getVerticalTabDropPositionAt(20, 0, 0), 'after');
+});
+
+
+test('vertical tab drag auto-scrolls toward the top edge', () => {
+  assert.ok(getVerticalTabAutoScrollDelta(4, 0, 200) < 0);
+});
+
+test('vertical tab drag auto-scrolls toward the bottom edge', () => {
+  assert.ok(getVerticalTabAutoScrollDelta(196, 0, 200) > 0);
+});
+
+test('vertical tab drag does not auto-scroll in the middle of the list', () => {
+  assert.equal(getVerticalTabAutoScrollDelta(100, 0, 200), 0);
+});
+
+test('pointer outside the top edge requests the maximum upward scroll', () => {
+  assert.equal(getVerticalTabAutoScrollDelta(-20, 0, 200), -14);
+});
+
+test('pointer outside the bottom edge requests the maximum downward scroll', () => {
+  assert.equal(getVerticalTabAutoScrollDelta(220, 0, 200), 14);
+});
+
+test('auto-scroll scales as the pointer enters the edge zone', () => {
+  assert.ok(getVerticalTabAutoScrollDelta(18, 0, 200) < 0);
+  assert.ok(getVerticalTabAutoScrollDelta(18, 0, 200) > -14);
+});
+
+test('custom edge and speed values are respected', () => {
+  assert.equal(getVerticalTabAutoScrollDelta(2, 0, 200, 20, 8), -8);
+});
+
+test('invalid auto-scroll geometry produces no movement', () => {
+  assert.equal(getVerticalTabAutoScrollDelta(Number.NaN, 0, 200), 0);
+  assert.equal(getVerticalTabAutoScrollDelta(10, 0, 0), 0);
 });

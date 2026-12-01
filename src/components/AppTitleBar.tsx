@@ -65,7 +65,7 @@ export default function AppTitleBar({ showVerticalTabs = false, onToggleVertical
     isMobile,
     usesSideNavigation,
   });
-  const showTabsInTitleBar = tabPlacement === 'titlebar' && !showVerticalTabs;
+  const showTabsInTitleBar = tabPlacement === 'titlebar' && (!showVerticalTabs || isMobile);
   const readerStyle = shouldUseReaderTitleBarStyle({ screen, hasTabs: tabs.length > 0 });
   // The phone reading row replaces the three fixed desktop actions with one
   // overflow menu, while tablets and narrow desktop windows retain the actions.

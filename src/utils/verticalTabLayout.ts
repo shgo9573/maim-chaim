@@ -47,3 +47,36 @@ export function getVerticalTabDropPositionAt(
   }
   return clientY < top + height / 2 ? 'before' : 'after';
 }
+
+
+export function getVerticalTabAutoScrollDelta(
+  clientY: number,
+  top: number,
+  height: number,
+  edge = 36,
+  maxDelta = 14,
+): number {
+  if (
+    !Number.isFinite(clientY) ||
+    !Number.isFinite(top) ||
+    !Number.isFinite(height) ||
+    !Number.isFinite(edge) ||
+    !Number.isFinite(maxDelta) ||
+    height <= 0 ||
+    edge <= 0 ||
+    maxDelta <= 0
+  ) {
+    return 0;
+  }
+  const edgeSize = Math.min(edge, height / 2);
+  const distance = clientY - top;
+  if (distance < edgeSize) {
+    const progress = Math.max(0, distance) / edgeSize;
+    return -Math.ceil(maxDelta * (1 - progress));
+  }
+  if (distance > height - edgeSize) {
+    const progress = Math.max(0, height - distance) / edgeSize;
+    return Math.ceil(maxDelta * (1 - progress));
+  }
+  return 0;
+}
