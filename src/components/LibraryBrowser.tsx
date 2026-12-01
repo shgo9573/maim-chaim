@@ -21,6 +21,7 @@ import { calculateDafYomi, getHebrewDateString } from '../utils/hebrewCalendar';
 import { resolveLibraryChromeLayout } from '../utils/libraryChromeLayout';
 import { createLibraryNavigationHistory, travelLibraryPath, visitLibraryPath } from '../utils/libraryNavigationHistory';
 import { getMaxVisibleLibraryActions, partitionLibraryNavigationActions } from '../utils/libraryActionBarLayout';
+import { resolveLibraryHistorySwipe } from '../utils/libraryHistoryGestures';
 import { getLibraryGridItemMinHeight, resolveLibraryGridMode, type LibraryGridMode } from '../utils/libraryGridLayout';
 
 // ─── קבועים מתוך עיצוב אוצריא המקורי (lib/library/view) ────────────────────────
@@ -205,7 +206,7 @@ function LibraryDafYomi({ onOpenDaf }: { onOpenDaf: () => void }) {
 /// עוטף ממורכז, ריווח (8,4), צ'יפ M3 — גובה 32, רדיוס 8, תווית labelSmall.
 function TopicChips({ items, selected, onToggle }: { items: string[]; selected: string[]; onToggle: (topic: string) => void }) {
   return (
-    <div className="flex flex-wrap justify-center" style={{ padding: '4px 8px' }}>
+    <div data-library-swipe-exclusion className="flex flex-wrap justify-center" style={{ padding: '4px 8px' }}>
       {items.map((topic) => {
         const isSel = selected.includes(topic);
         return (
@@ -557,7 +558,7 @@ function BreadcrumbBar({ crumbs, onNavigate, onHome }: { crumbs: string[]; onNav
         { title: crumbs[crumbs.length - 1], index: crumbs.length - 1 },
       ];
   return (
-    <div className="flex items-center overflow-x-auto whitespace-nowrap px-3 pt-1">
+    <div data-library-swipe-exclusion className="flex items-center overflow-x-auto whitespace-nowrap px-3 pt-1">
       <button type="button" onClick={onHome} title="חזרה לתיקיה הראשית" className="rounded-lg p-1.5 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface">
         <House size={16} />
       </button>
@@ -669,6 +670,8 @@ export default function LibraryBrowser() {
   const libraryHistoryRef = useRef(libraryHistory);
   const [navOverflowOpen, setNavOverflowOpen] = useState(false);
   const navOverflowRef = useRef<HTMLDivElement>(null);
+  const historyTouchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const historyWheelRef = useRef<{ dx: number; dy: number; at: number }>({ dx: 0, dy: 0, at: 0 });
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [infoBook, setInfoBook] = useState<BookItem | null>(null);
@@ -1228,7 +1231,59 @@ export default function LibraryBrowser() {
   );
 
   return (
-    <div className="relative flex h-full flex-col bg-panel">
+    <div
+      className="relative flex h-full flex-col bg-panel"
+      onAuxClick={(event) => {
+        if (event.button === 3) {
+          event.preventDefault();
+          goBack();
+        } else if (event.button === 4) {
+          event.preventDefault();
+          goForward();
+        }
+      }}
+      onTouchStart={(event) => {
+        const target = event.target;
+        if (target instanceof HTMLElement && target.closest('input, textarea, select, [data-library-swipe-exclusion]')) {
+          historyTouchStartRef.current = null;
+          return;
+        }
+        const touch = event.touches[0];
+        if (touch) historyTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+      }}
+      onTouchEnd={(event) => {
+        const start = historyTouchStartRef.current;
+        historyTouchStartRef.current = null;
+        const touch = event.changedTouches[0];
+        if (!start || !touch) return;
+        const direction = resolveLibraryHistorySwipe(touch.clientX - start.x, touch.clientY - start.y);
+        if (!direction) return;
+        event.preventDefault();
+        if (direction === 'back') goBack();
+        else goForward();
+      }}
+      onTouchCancel={() => { historyTouchStartRef.current = null; }}
+      onWheel={(event) => {
+        const target = event.target;
+        if (target instanceof HTMLElement && target.closest('input, textarea, select, [data-library-swipe-exclusion]')) {
+          historyWheelRef.current = { dx: 0, dy: 0, at: 0 };
+          return;
+        }
+        const now = Date.now();
+        const previous = historyWheelRef.current;
+        const reset = now - previous.at > 250;
+        const dx = (reset ? 0 : previous.dx) + event.deltaX;
+        const dy = (reset ? 0 : previous.dy) + event.deltaY;
+        historyWheelRef.current = { dx, dy, at: now };
+        const direction = resolveLibraryHistorySwipe(dx, dy);
+        if (direction) {
+          historyWheelRef.current = { dx: 0, dy: 0, at: 0 };
+          event.preventDefault();
+          if (direction === 'back') goBack();
+          else goForward();
+        }
+      }}
+    >
       {/* ── הסרגל העליון הצף (AppTopBar) ── */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
         <div className="pointer-events-auto bg-surface-2 shadow-[0_1px_3px_rgba(0,0,0,0.13)]">
@@ -1282,6 +1337,7 @@ export default function LibraryBrowser() {
               <div className="relative w-full" style={{ maxWidth: SEARCH_FIELD_MAX_WIDTH }}>
                 <Search size={20} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-on-variant" />
                 <input
+                  data-library-swipe-exclusion
                   ref={inputRef}
                   value={query}
                   onChange={(e) => {
