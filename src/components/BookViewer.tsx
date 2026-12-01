@@ -12,9 +12,10 @@ import { EmptyState, IconBtn, Spinner } from './ui';
 import { hebrewNumber, masechtaForName, parseDafRef } from '../utils/talmud';
 import { EXCLUDED_BOOK_NOTICE, isExcludedBook } from '../utils/bookFilter';
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
-import { findReaderLinkTocLine, parseReaderLinkTarget, parseReaderNoteMarkerHref, readerAnchorMatches, readerLinkCanOpenInBackground } from '../utils/readerLinks';
+import { findReaderLinkTocLine, parseReaderBookNoteHref, parseReaderLinkTarget, parseReaderNoteMarkerHref, readerAnchorMatches, readerLinkCanOpenInBackground } from '../utils/readerLinks';
 import { planReaderLinkOpen } from '../utils/readerLinkOpen';
 import { formatReaderInlineLinkPreviewText, isReaderInlinePreviewHoverPointer, resolveReaderInlineLinkPreviewTarget, resolveReaderNumberedNotePreviewTarget } from '../utils/readerInlineLinkPreview';
+import { decorateReaderLineWithBookNoteLinks, resolveReaderBookNotePreview } from '../utils/readerBookNotes';
 
 import { findUniqueReaderCommentaryBook, groupReaderCommentaryLinks } from '../utils/readerCommentaryContextMenu';
 import { groupReaderReferenceLinks } from '../utils/readerReferenceContextMenu';
@@ -263,7 +264,8 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     if (inlinePreviewPinnedRef.current) return false;
     const target = resolveReaderInlineLinkPreviewTarget(href, library?.books ?? null);
     const noteMarkerTarget = parseReaderNoteMarkerHref(href);
-    if (!target && !noteMarkerTarget) return false;
+    const bookNoteTarget = parseReaderBookNoteHref(href);
+    if (!target && !noteMarkerTarget && !bookNoteTarget) return false;
 
     if (inlineLinkPreview?.anchor === anchor && inlineLinkPreview.href === href) {
       keepInlineLinkPreviewOpen();
@@ -294,6 +296,50 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
             if (requestId !== inlinePreviewRequestRef.current) return;
             const line = response.lines?.find((item) => item.lineIndex === target.line) ?? response.lines?.[0];
             const preview = formatReaderInlineLinkPreviewText(line?.content ?? '');
+            setInlineLinkPreview((current) => current?.requestId === requestId
+              ? { ...current, status: 'ready', preview }
+              : current);
+          })
+          .catch(() => {
+            setInlineLinkPreview((current) => current?.requestId === requestId
+              ? { ...current, status: 'error' }
+              : current);
+          });
+        return;
+      }
+
+      if (bookNoteTarget) {
+        const sourceLineNumber = bookNoteTarget.line + 1;
+        const placeholderBook: BookItem = {
+          id: tab.bookId,
+          title: tab.title || 'הערה בספר',
+          categoryPath: tab.category || '',
+        };
+        setInlineLinkPreview({
+          requestId,
+          anchor,
+          href,
+          book: placeholderBook,
+          line: sourceLineNumber,
+          reference: '',
+          status: 'loading',
+          preview: '',
+        });
+        void api.content(tab.bookId, sourceLineNumber, sourceLineNumber)
+          .then((response) => {
+            if (requestId !== inlinePreviewRequestRef.current) return;
+            const sourceLine = response.lines?.find((item) => item.lineIndex === sourceLineNumber);
+            const noteHtml = sourceLine
+              ? resolveReaderBookNotePreview(
+                  href,
+                  bookNoteTarget.line,
+                  sourceLine.content,
+                  sourceLine.notes ?? [],
+                )
+              : null;
+            const preview = noteHtml
+              ? formatReaderInlineLinkPreviewText(noteHtml)
+              : 'לא נמצאה הערה זמינה בקישור הזה';
             setInlineLinkPreview((current) => current?.requestId === requestId
               ? { ...current, status: 'ready', preview }
               : current);
@@ -360,7 +406,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       inlinePreviewShowTimerRef.current = window.setTimeout(loadPreview, 320);
     }
     return true;
-  }, [library, inlineLinkPreview, clearInlinePreviewTimers, keepInlineLinkPreviewOpen, tab.bookId]);
+  }, [library, inlineLinkPreview, clearInlinePreviewTimers, keepInlineLinkPreviewOpen, tab.bookId, tab.title, tab.category]);
   const [bookSearchQuery, setBookSearchQuery] = useState('');
   const [bookSearchAutoRun, setBookSearchAutoRun] = useState(false);
   const [topLine, setTopLine] = useState(tab.line);
@@ -1193,7 +1239,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       return;
     }
 
-    if (parseReaderNoteMarkerHref(href)) {
+    if (parseReaderNoteMarkerHref(href) || parseReaderBookNoteHref(href)) {
       event.stopPropagation();
       event.preventDefault();
       showInlineLinkPreview(anchor, href, true);
@@ -1223,7 +1269,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     const href = anchor.getAttribute('href');
     if (!href) return;
 
-    if (parseReaderNoteMarkerHref(href)) {
+    if (parseReaderNoteMarkerHref(href) || parseReaderBookNoteHref(href)) {
       event.preventDefault();
       event.stopPropagation();
       return;
@@ -1627,7 +1673,8 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const processed = useMemo(
     () =>
       lines.map((l) => {
-        let html = processHtml(l.content, opts);
+        const linkedNotesHtml = decorateReaderLineWithBookNoteLinks(l.content, l.lineIndex - 1, l.notes ?? []);
+        let html = processHtml(linkedNotesHtml, opts);
         if (hl?.from !== undefined && hl.line === l.lineIndex) html = highlightWords(html, hl.from, hl.to ?? hl.from);
         else if (hl?.text && (hl.line === undefined || hl.line === l.lineIndex)) html = highlight(html, hl.text);
         return decorateReaderLineWithPersonalNotes(
