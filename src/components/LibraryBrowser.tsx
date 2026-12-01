@@ -20,6 +20,7 @@ import BookInfoDialog from './BookInfoDialog';
 import { calculateDafYomi, getHebrewDateString } from '../utils/hebrewCalendar';
 import { resolveLibraryChromeLayout } from '../utils/libraryChromeLayout';
 import { createLibraryNavigationHistory, travelLibraryPath, visitLibraryPath } from '../utils/libraryNavigationHistory';
+import { getMaxVisibleLibraryActions, partitionLibraryNavigationActions } from '../utils/libraryActionBarLayout';
 import { getLibraryGridItemMinHeight, resolveLibraryGridMode, type LibraryGridMode } from '../utils/libraryGridLayout';
 
 // ─── קבועים מתוך עיצוב אוצריא המקורי (lib/library/view) ────────────────────────
@@ -666,6 +667,8 @@ export default function LibraryBrowser() {
   const [path, setPath] = useState('');
   const [libraryHistory, setLibraryHistory] = useState(() => createLibraryNavigationHistory(''));
   const libraryHistoryRef = useRef(libraryHistory);
+  const [navOverflowOpen, setNavOverflowOpen] = useState(false);
+  const navOverflowRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [infoBook, setInfoBook] = useState<BookItem | null>(null);
@@ -711,7 +714,7 @@ export default function LibraryBrowser() {
   const { topBarHeight, fieldHeight, isCompact } = useWindowLayout();
   const dafYomiInline = windowWidth >= DAF_YOMI_INLINE_MIN_WIDTH;
   // ResponsiveActionBar: מספר כפתורי הניווט המוצגים לפי רוחב המסך (כמו במקור)
-  const maxNavButtons = windowWidth < 400 ? 2 : windowWidth < 600 ? 3 : windowWidth < 800 ? 4 : 5;
+  const maxNavButtons = getMaxVisibleLibraryActions(windowWidth);
   const grid = settings.libraryViewMode === 'grid';
   const lang = settings.interfaceLanguage;
 
@@ -839,6 +842,33 @@ export default function LibraryBrowser() {
     listRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     inputRef.current?.focus();
   }, [navigateToPath]);
+
+  const navActions = [
+    { id: 'back', title: 'חזרה אחורה', icon: <ArrowLeft size={20} />, onClick: goBack, disabled: libraryHistory.back.length === 0 },
+    { id: 'up', title: 'לתיקייה העליונה', icon: <ArrowUp size={20} />, onClick: goUp, disabled: !path },
+    { id: 'forward', title: 'מעבר קדימה', icon: <ArrowRight size={20} />, onClick: goForward, disabled: libraryHistory.forward.length === 0 },
+    { id: 'home', title: 'חזרה לתיקייה הראשית', icon: <House size={20} />, onClick: goHome, disabled: !path && !query },
+  ];
+  const { visible: visibleNavActions, overflow: overflowNavActions } =
+    partitionLibraryNavigationActions(navActions, maxNavButtons);
+
+  useEffect(() => {
+    if (!navOverflowOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!navOverflowRef.current?.contains(event.target as Node)) {
+        setNavOverflowOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setNavOverflowOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [navOverflowOpen]);
 
   const togglePath = useCallback((p: string) => {
     setExpandedPaths((prev) => {
@@ -1204,22 +1234,46 @@ export default function LibraryBrowser() {
         <div className="pointer-events-auto bg-surface-2 shadow-[0_1px_3px_rgba(0,0,0,0.13)]">
           <div className="flex items-center gap-2 px-2" style={{ height: chrome.topBarHeight }}>
             {/* פעולות ניווט (right in RTL) — מצטמצמות ברוחב צר (ResponsiveActionBar) */}
-            <div className="flex shrink-0 items-center gap-0.5 pl-1">
-              <BarIconBtn title="חזרה אחורה" onClick={goBack} disabled={libraryHistory.back.length === 0}>
-                <ArrowLeft size={20} />
-              </BarIconBtn>
-              <BarIconBtn title="לתיקייה העליונה" onClick={goUp} disabled={!path}>
-                <ArrowUp size={20} />
-              </BarIconBtn>
-              {maxNavButtons > 2 && (
-                <BarIconBtn title="מעבר קדימה" onClick={goForward} disabled={libraryHistory.forward.length === 0}>
-                  <ArrowRight size={20} />
+            <div ref={navOverflowRef} className="relative flex shrink-0 items-center gap-0.5 pl-1">
+              {visibleNavActions.map((action) => (
+                <BarIconBtn key={action.id} title={action.title} onClick={action.onClick} disabled={action.disabled}>
+                  {action.icon}
                 </BarIconBtn>
-              )}
-              {maxNavButtons > 3 && (
-                <BarIconBtn title="חזרה לתיקייה הראשית" onClick={goHome} disabled={!path && !query}>
-                  <House size={20} />
-                </BarIconBtn>
+              ))}
+              {overflowNavActions.length > 0 && (
+                <>
+                  <BarIconBtn
+                    title="פעולות ניווט נוספות"
+                    onClick={() => setNavOverflowOpen((open) => !open)}
+                    selected={navOverflowOpen}
+                  >
+                    <MoreVertical size={20} />
+                  </BarIconBtn>
+                  {navOverflowOpen && (
+                    <div
+                      role="menu"
+                      aria-label="פעולות ניווט נוספות"
+                      className="absolute right-0 top-full z-50 mt-1 min-w-[190px] overflow-hidden rounded-lg border border-outline-variant bg-surface-2 py-1 shadow-lg"
+                    >
+                      {overflowNavActions.map((action) => (
+                        <button
+                          key={action.id}
+                          type="button"
+                          role="menuitem"
+                          disabled={action.disabled}
+                          onClick={() => {
+                            setNavOverflowOpen(false);
+                            action.onClick();
+                          }}
+                          className="flex w-full items-center gap-3 px-3 py-2 text-start text-sm text-on-surface transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center text-on-variant">{action.icon}</span>
+                          <span className="min-w-0 flex-1">{action.title}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
             </div>
 
