@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { BookItem } from '../../src/types';
+import type { BookItem, CommentaryLink } from '../../src/types';
 import {
   formatReaderInlineLinkPreviewText,
   isReaderInlinePreviewHoverPointer,
   resolveReaderInlineLinkPreviewTarget,
+  resolveReaderNumberedNotePreviewTarget,
 } from '../../src/utils/readerInlineLinkPreview';
 
 function book(id: number | string, title: string, categoryPath = 'תנ"ך/תורה'): BookItem {
@@ -25,6 +26,56 @@ test('inline-link preview resolves the exact target book, one-based line and ref
   assert.equal(target.book.title, 'ספר החינוך');
   assert.equal(target.line, 7);
   assert.equal(target.reference, 'שער 1');
+});
+
+test('numbered-note marker resolves the matching FOOTNOTES link and exact target line', () => {
+  const links: CommentaryLink[] = [
+    {
+      targetBookId: 3,
+      sourceBook: 'הערות על בראשית',
+      category: 'FOOTNOTES',
+      line: 14,
+      text: '<sup>(9)</sup> תוכן ההערה המקושרת',
+      dibburHamatchil: 'בראשית א, א',
+    },
+    {
+      targetBookId: 2,
+      sourceBook: 'ספר החינוך',
+      category: 'COMMENTARY',
+      line: 4,
+      text: '(9) הערה שאינה מסוג הערות שוליים',
+    },
+  ];
+  const target = resolveReaderNumberedNotePreviewTarget(
+    'otzaria://note-marker?line=5&num=9',
+    links,
+    [...LIBRARY, book(3, 'הערות על בראשית')],
+  );
+
+  assert.ok(target);
+  assert.equal(target.book.id, 3);
+  assert.equal(target.line, 14);
+  assert.equal(target.reference, 'בראשית א, א');
+  assert.equal(target.preview, '(9) תוכן ההערה המקושרת');
+  assert.equal(target.openHref, 'otzaria://open/book/3?index=13');
+});
+
+test('numbered-note preview fails closed for missing markers and ambiguous target books', () => {
+  const link: CommentaryLink = {
+    targetBookId: 3,
+    sourceBook: 'הערות על בראשית',
+    category: 'FOOTNOTES',
+    line: 14,
+    text: '(א) תוכן ההערה',
+  };
+  assert.equal(
+    resolveReaderNumberedNotePreviewTarget('otzaria://note-marker?line=0&num=9', [link], [...LIBRARY, book(3, 'הערות על בראשית')]),
+    null,
+  );
+  assert.equal(
+    resolveReaderNumberedNotePreviewTarget('otzaria://note-marker?line=0&num=%D7%90', [link], [...LIBRARY, book(3, 'הערות על בראשית'), book(4, 'הערות על בראשית')]),
+    null,
+  );
 });
 
 test('ordinary book, anchor and external links do not open inline-link previews', () => {
