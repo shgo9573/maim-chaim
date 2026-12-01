@@ -28,6 +28,7 @@
 @source "./components/ShamorUnitPicker.tsx";
 @source "./components/NavRail.tsx";
 @source "./components/ReadingScreen.tsx";
+@source "./components/VerticalReadingTabs.tsx";
 @source "./components/TabSearch.tsx";
 @source "./components/SearchTabView.tsx";
 @source "./components/SettingsScreen.tsx";

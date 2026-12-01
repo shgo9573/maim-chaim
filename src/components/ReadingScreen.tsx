@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen, ChevronDown, Copy, Folder, Pin, Search as SearchIcon, X } from 'lucide-react';
 import { getRecentReadingBooks } from '../utils/recentReadingBooks';
@@ -6,6 +6,7 @@ import { useApp } from '../store';
 import BookViewer from './BookViewer';
 import SearchTabView from './SearchTabView';
 import TabSearch from './TabSearch';
+import VerticalReadingTabs from './VerticalReadingTabs';
 import TzuratHaDafView from './TzuratHaDafView';
 import ToolTabView from './ToolTabView';
 import { toolMetaById } from '../utils/toolsCatalog';
@@ -30,7 +31,7 @@ import {
 type TabContextMenuState = { tabId: string; x: number; y: number };
 type TabDropTarget = { tabId: string; position: 'before' | 'after' };
 
-export default function ReadingScreen({ onInitialContentReady }: { onInitialContentReady?: () => void }) {
+export default function ReadingScreen({ onInitialContentReady, showVerticalTabs = false }: { onInitialContentReady?: () => void; showVerticalTabs?: boolean }) {
   const {
     tabs,
     recentlyClosedTabs,
@@ -123,12 +124,12 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
   const dropTargetRef = useRef<TabDropTarget | null>(null);
 
   useLayoutEffect(() => {
-    if (tabPlacement !== 'titlebar') {
+    if (showVerticalTabs || tabPlacement !== 'titlebar') {
       setTabStripTarget(null);
       return;
     }
     setTabStripTarget(document.getElementById('app-titlebar-tabs'));
-  }, [tabPlacement]);
+  }, [tabPlacement, showVerticalTabs]);
   const dragPointRef = useRef<{ x: number; y: number; sourceId: string } | null>(null);
   const autoScrollTimerRef = useRef<number | null>(null);
   const autoScrollDeltaRef = useRef(0);
@@ -288,6 +289,35 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
     stopAutoScroll();
     clearSpringOpen();
   }, []);
+
+  const handleVerticalTabClick = (tabId: string, event: ReactMouseEvent<HTMLButtonElement>) => {
+    if (event.ctrlKey || event.metaKey) {
+      setSelectedTabIds((current) => current.includes(tabId)
+        ? current.filter((id) => id !== tabId)
+        : [...current, tabId]);
+      return;
+    }
+    if (event.shiftKey && active) {
+      const anchorIndex = tabs.findIndex((tab) => tab.id === active.id);
+      const targetIndex = tabs.findIndex((tab) => tab.id === tabId);
+      if (anchorIndex >= 0 && targetIndex >= 0) {
+        const start = Math.min(anchorIndex, targetIndex);
+        const end = Math.max(anchorIndex, targetIndex);
+        setSelectedTabIds(tabs.slice(start, end + 1).map((tab) => tab.id));
+        return;
+      }
+    }
+    if (selectedTabIds.length > 0) setSelectedTabIds([]);
+    setActiveTab(tabId);
+  };
+
+  const closeVerticalTab = (tabId: string) => {
+    const ids = selectedTabIds.includes(tabId) && selectedTabIds.length > 1
+      ? selectedTabIds
+      : [tabId];
+    closeTabs(ids);
+    setSelectedTabIds([]);
+  };
 
   const openTabContextMenu = (tabId: string, x: number, y: number, returnFocus: HTMLElement | null) => {
     menuReturnFocusRef.current = returnFocus;
@@ -801,7 +831,7 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
   );
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {tabStripTarget ? createPortal(tabStrip, tabStripTarget) : tabStrip}
+      {!showVerticalTabs && (tabStripTarget ? createPortal(tabStrip, tabStripTarget) : tabStrip)}
       {tabMenu && tabs.some((tab) => tab.id === tabMenu.tabId) && typeof document !== 'undefined' && createPortal(
         <div
           ref={menuRef}
@@ -902,7 +932,27 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
         </div>,
         document.body,
       )}
-      <div className="min-h-0 flex-1">
+      <div className={`flex min-h-0 flex-1 ${showVerticalTabs ? 'flex-row' : ''}`} dir={lang === 'en' ? 'ltr' : 'rtl'}>
+        {showVerticalTabs && (
+          <VerticalReadingTabs
+            tabs={tabs}
+            recentlyClosedTabs={recentlyClosedTabs}
+            activeTabId={activeTabId}
+            selectedTabIds={selectedTabIds}
+            language={lang}
+            onSelect={(id) => { setSelectedTabIds([]); setActiveTab(id); }}
+            onTabClick={handleVerticalTabClick}
+            onClose={closeVerticalTab}
+            onTogglePin={togglePinTab}
+            onReorder={reorderTab}
+            onContextMenu={openTabContextMenu}
+            onRestoreClosed={restoreClosedTab}
+            onClearRecentlyClosed={clearRecentlyClosedTabs}
+            onRequestCloseAll={() => setConfirmCloseAll(true)}
+            canCloseAll={closableTabs.length > 1}
+          />
+        )}
+        <div className="min-h-0 min-w-0 flex-1">
         {tabs.map((tab) => (
           <div key={tab.id} className={tab.id === active?.id ? 'h-full min-h-0' : 'hidden'}>
             {tab.kind === 'book'
@@ -922,6 +972,7 @@ export default function ReadingScreen({ onInitialContentReady }: { onInitialCont
                 )}
           </div>
         ))}
+        </div>
       </div>
       {confirmCloseAll && (
         <div

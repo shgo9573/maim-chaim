@@ -40,6 +40,7 @@ function Shell() {
     initialReaderPending,
   });
   const { usesSideNavigation } = useWindowLayout();
+  const [showVerticalTabs, setShowVerticalTabs] = useState(false);
   const [showDevNotice, setShowDevNotice] = useState(true);
   const [showFeedback, setShowFeedback] = useState(false);
 
@@ -114,7 +115,12 @@ function Shell() {
   return (
     <div className="flex h-full flex-col bg-surface text-on-surface">
       <DailyNotifications />
-      {screen !== 'admin' && <AppTitleBar />}
+      {screen !== 'admin' && (
+        <AppTitleBar
+          showVerticalTabs={showVerticalTabs}
+          onToggleVerticalTabs={() => setShowVerticalTabs((value) => !value)}
+        />
+      )}
       <div className={`flex min-h-0 flex-1 ${usesSideNavigation ? 'flex-row' : 'flex-col-reverse'}`}>
       {screen !== 'admin' && <NavRail />}
       <main className="relative min-h-0 min-w-0 flex-1">
@@ -122,7 +128,7 @@ function Shell() {
           <LibraryBrowser />
         </div>
         <div style={slReading.style} className={slReading.className}>
-          <ReadingScreen onInitialContentReady={onInitialContentReady} />
+          <ReadingScreen showVerticalTabs={showVerticalTabs} onInitialContentReady={onInitialContentReady} />
         </div>
         <div style={slFind.style} className={slFind.className}>
           <FindScreen />

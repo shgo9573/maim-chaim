@@ -4,6 +4,7 @@ import {
   Maximize2,
   Minimize2,
   MoreVertical,
+  PanelLeft,
   Settings,
   SquarePlus,
 } from 'lucide-react';
@@ -43,7 +44,12 @@ function CaptionButton({ onClick, title, children }: { onClick: () => void; titl
   );
 }
 
-export default function AppTitleBar() {
+interface AppTitleBarProps {
+  showVerticalTabs?: boolean;
+  onToggleVerticalTabs?: () => void;
+}
+
+export default function AppTitleBar({ showVerticalTabs = false, onToggleVerticalTabs }: AppTitleBarProps) {
   const {
     screen, tabs, activeTabId, setActiveTab, closeTab, recentlyClosedTabs,
     restoreClosedTab, clearRecentlyClosedTabs, setDialog, setScreen,
@@ -59,7 +65,7 @@ export default function AppTitleBar() {
     isMobile,
     usesSideNavigation,
   });
-  const showTabsInTitleBar = tabPlacement === 'titlebar';
+  const showTabsInTitleBar = tabPlacement === 'titlebar' && !showVerticalTabs;
   const readerStyle = shouldUseReaderTitleBarStyle({ screen, hasTabs: tabs.length > 0 });
   // The phone reading row replaces the three fixed desktop actions with one
   // overflow menu, while tablets and narrow desktop windows retain the actions.
@@ -125,7 +131,7 @@ export default function AppTitleBar() {
       }}
     >
       {!showPhoneReadingChrome && (
-        <div className="flex h-full w-[105px] shrink-0 items-center justify-center gap-0.5">
+        <div className={`flex h-full ${screen === 'reading' && tabs.length > 0 && !isMobile && onToggleVerticalTabs ? 'w-[140px]' : 'w-[105px]'} shrink-0 items-center justify-center gap-0.5`}>
           <CaptionButton onClick={() => setDialog('history')} title="הצג היסטוריה">
             <History size={18} />
           </CaptionButton>
@@ -135,6 +141,14 @@ export default function AppTitleBar() {
           <CaptionButton onClick={() => setDialog('workspace')} title="החלף שולחן עבודה">
             <SquarePlus size={18} />
           </CaptionButton>
+          {screen === 'reading' && tabs.length > 0 && !isMobile && onToggleVerticalTabs && (
+            <CaptionButton
+              onClick={onToggleVerticalTabs}
+              title={showVerticalTabs ? (lang === 'en' ? 'Show tabs across the top' : 'הצג כרטיסיות למעלה') : (lang === 'en' ? 'Show tabs in a side column' : 'הצג כרטיסיות בעמודה צדדית')}
+            >
+              <PanelLeft size={18} />
+            </CaptionButton>
+          )}
         </div>
       )}
 
