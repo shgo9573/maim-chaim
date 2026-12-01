@@ -52,10 +52,19 @@ export interface CatalogData {
   excludedBookIds?: Array<string | number>;
 }
 
+export interface ContentLineNote {
+  noteIndex: number;
+  charPos: number;
+  hasMarker: boolean;
+  body: string;
+}
+
 export interface ContentLine {
   lineIndex: number;
   content: string;
   heRef?: string;
+  /** Database-backed footnotes, in noteIndex order; absent for older APIs. */
+  notes?: ContentLineNote[];
 }
 
 export interface ContentResponse {
