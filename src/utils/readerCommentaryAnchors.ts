@@ -31,8 +31,10 @@ export function resolveReaderCommentaryAnchorSourceBook(
   const matches = hasId
     ? books.filter((book) => String(book.id) === String(link.targetBookId))
     : books.filter((book) => book.title.trim() === link.sourceBook.trim());
-  if (matches.length !== 1 || isExcludedBook(matches[0])) return null;
-  return matches[0];
+  if (matches.length !== 1) return null;
+  const match = matches[0];
+  if (!match || isExcludedBook(match)) return null;
+  return match;
 }
 
 /** Resolves a native anchor marker without guessing a book or a line. */
@@ -50,7 +52,7 @@ export function resolveReaderCommentaryAnchorTarget(
     status: 'resolved',
     book,
     line: resolved.link.targetLine,
-    reference: resolved.link.targetReference?.trim() || \`שורה \${resolved.link.targetLine}\`,
+    reference: resolved.link.targetReference?.trim() || 'שורה ' + resolved.link.targetLine,
     link: resolved.link,
   };
 }
