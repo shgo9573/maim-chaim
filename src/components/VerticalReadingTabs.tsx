@@ -4,6 +4,7 @@ import type { Language } from '../i18n';
 import type { Tab } from '../types';
 import TabSearch from './TabSearch';
 import { getVerticalTabDropPositionAt, resolveVerticalTabPanelLayout, clampVerticalTabWidth } from '../utils/verticalTabLayout';
+import { getVerticalTabKeyboardTargetIndex } from '../utils/verticalTabNavigation';
 
 interface Props {
   tabs: Tab[];
@@ -80,11 +81,7 @@ export default function VerticalReadingTabs({
       return;
     }
 
-    let nextIndex: number | null = null;
-    if (event.key === 'ArrowDown') nextIndex = Math.min(index + 1, tabs.length - 1);
-    else if (event.key === 'ArrowUp') nextIndex = Math.max(index - 1, 0);
-    else if (event.key === 'Home') nextIndex = 0;
-    else if (event.key === 'End') nextIndex = tabs.length - 1;
+    const nextIndex = getVerticalTabKeyboardTargetIndex(tabs.length, index, event.key);
     if (nextIndex === null || nextIndex === index) return;
 
     event.preventDefault();
@@ -168,7 +165,7 @@ export default function VerticalReadingTabs({
             aria-label={visuallyCollapsed
               ? (english ? 'Expand tab column' : 'הרחב את עמודת הכרטיסיות')
               : (english ? 'Collapse tab column' : 'כווץ את עמודת הכרטיסיות')}
-            aria-expanded={!collapsed}
+            aria-expanded={!visuallyCollapsed}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-on-variant hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {english
