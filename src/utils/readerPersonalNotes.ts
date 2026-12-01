@@ -37,7 +37,7 @@ export function buildReaderPersonalNoteHref(line: number, ids: readonly string[]
 export function parseReaderPersonalNoteHref(href: string): ReaderPersonalNoteTarget | null {
   try {
     const url = new URL(href);
-    if (url.protocol !== 'otzaria:' || url.hostname !== 'note') return null;
+    if (url.protocol !== 'otzaria:' || url.hostname.toLowerCase() !== 'note') return null;
     const rawLine = url.searchParams.get('line');
     if (rawLine === null || !/^\d+$/.test(rawLine)) return null;
     const line = Number(rawLine);
