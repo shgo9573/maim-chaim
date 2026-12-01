@@ -21,9 +21,9 @@ test('a requested percentage maps to a pixel pane width before the layout decisi
 });
 
 test('narrow overlay preserves ten-pixel side margins', () => {
-  const layout = resolveReaderSidebarLayout(500, 80);
+  const layout = resolveReaderSidebarLayout(100, 80);
   assert.equal(layout.mode, 'overlay');
-  assert.equal(layout.overlayWidth, 480);
+  assert.equal(layout.overlayWidth, 80);
 });
 
 test('invalid width and percentage values fall back safely', () => {

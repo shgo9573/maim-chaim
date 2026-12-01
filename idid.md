@@ -4792,4 +4792,4 @@ Commits חדשים ב־main שנבדקו:
 - נבנה `src/utils/readerSidebarLayout.ts`: חלונית נדחפת רק כשנשארים לפחות 520px לקריאה, עם רוחב חלונית 200–600px ורווחי צד של 22px; אחרת היא overlay עם שוליים של 10px.
 - `BookViewer.tsx` מודד את רוחב גוף הקורא, בוחר push/overlay לפי המידה בפועל, מציג שכבת scrim שניתנת ללחיצה, סוגר ב-Escape, וסוגר חלונית פתוחה במעבר מ-push ל-overlay. גרירת הרוחב מוגבלת ל-200–600px ומשאירה 520px לתוכן.
 - נוספו 5 בדיקות ב-`test/frontend/readerSidebarLayout.test.ts` לספי מעבר, רוחב מינימלי/מקסימלי, overlay צר וערכים לא תקינים.
-- תוצאת CI ליחידה זו תתווסף לאחר שה-workflow יסתיים; אין בדיקת דפדפן/Android ישירה בסביבת GitHub API.
+- CI ראשון ליחידה זו (run `46707096317`) עבר typecheck project ו-typecheck frontend, אך נכשל בבדיקת overlay אחת בלבד: הבדיקה ציפתה ל-480px למרות שרוחב החלונית הוגבל ל-300px לפי 60% מהרוחב. תוקנה הבדיקה למקרה viewport של 100px שבו רוחב ה-overlay מוגבל ל-80px; מימוש ה-layout לא שונה. CI חוזר ממתין.
