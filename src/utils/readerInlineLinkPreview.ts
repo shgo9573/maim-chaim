@@ -35,7 +35,7 @@ export interface ReaderNumberedNotePreviewTarget {
   openHref: string;
 }
 
-const NOTE_OPENING_MARKER = /^\\s*\\(\\s*(\\d{1,4}|[\\u05d0-\\u05ea]{1,6}\\*{0,2})\\s*\\)/u;
+const NOTE_OPENING_MARKER = /^\s*\(\s*(\d{1,4}|[\u05d0-\u05ea]{1,6}\*{0,2})\s*\)/u;
 
 /**
  * Resolves a native numbered-note marker through the existing links endpoint.
@@ -50,7 +50,7 @@ export function resolveReaderNumberedNotePreviewTarget(
   if (!markerTarget || !books?.length) return null;
 
   const noteLink = links.find((link) => {
-    const category = (link.category ?? '').trim().toUpperCase().replace(/[\\s-]+/gu, '_');
+    const category = (link.category ?? '').trim().toUpperCase().replace(/[\s-]+/gu, '_');
     const isFootnote = category === 'FOOTNOTES' || link.sourceBook.trim().startsWith('הערות');
     if (!isFootnote) return false;
     const opening = NOTE_OPENING_MARKER.exec(stripTags(link.text ?? '').trimStart());
@@ -65,7 +65,7 @@ export function resolveReaderNumberedNotePreviewTarget(
 
   const book = matchingBooks[0];
   const bookId = String(book.id);
-  if (!/^\\d+$/u.test(bookId) || !Number.isSafeInteger(Number(bookId)) || Number(bookId) <= 0) return null;
+  if (!/^\d+$/u.test(bookId) || !Number.isSafeInteger(Number(bookId)) || Number(bookId) <= 0) return null;
 
   return {
     book,
