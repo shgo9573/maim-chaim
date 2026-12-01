@@ -6,7 +6,7 @@ test('LoggerService.warn records a structured warning', () => {
   const originalWarn = console.warn;
   console.warn = () => undefined;
   try {
-    const entry = sysLogger.warn('Database', 'optional note table unavailable', { bookId: 12 });
+    const entry = sysLogger.warn('optional note table unavailable', { bookId: 12 });
     assert.equal(entry.level, 'warn');
     assert.equal(entry.category, 'Database');
     assert.equal(entry.message, 'optional note table unavailable');

@@ -56,8 +56,8 @@ class LoggerService {
   }
 
   /** Convenience method used by database diagnostics and optional-data loaders. */
-  public warn(category: string, message: string, details?: any): LogEntry {
-    return this.addLog('warn', category, message, details);
+  public warn(message: string, details?: any): LogEntry {
+    return this.addLog('warn', 'Database', message, details);
   }
 
   public getLogs(): LogEntry[] {
