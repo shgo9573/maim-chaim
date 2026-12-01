@@ -25,6 +25,7 @@ import ReaderContextIconRow from './ReaderContextIconRow';
 import ReaderCopyAsMenu from './ReaderCopyAsMenu';
 import { getReaderDirectLinkMenuItems } from '../utils/readerDirectLinkMenu';
 import { getInitialReaderRange } from '../utils/readerPagination';
+import { resolveReaderNavLayout } from '../utils/readerNavLayout';
 import { getReaderPaneShortcutAction } from '../utils/readerPaneShortcuts';
 import { normalizeReaderNavigationHistory, recordReaderNavigation, travelReaderNavigation } from '../utils/readerNavigationHistory';
 import { isBookmarkHighlightLine } from '../utils/bookmarkNavigation';
@@ -191,7 +192,7 @@ function getReaderSelectionForContextMenu(root: HTMLElement, lineNode: HTMLEleme
 
 export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTab; onInitialContentReady?: () => void }) {
   const { screen, activeTabId, settings, updateSettings, updateTab, addBookmark, saveNote, notes, openSearch, openBookByTitle, openBookInNewTab, openBookInBackground, saveHistory, library, libraryLoading, toast, openTzuratHaDaf } = useApp();
-  const { isCompact, topBarHeight } = useWindowLayout();
+  const { isCompact, isMobile, topBarHeight } = useWindowLayout();
   const [lines, setLines] = useState<ContentLine[]>([]);
   const [anchorLinks, setAnchorLinks] = useState<ReaderAnchorLink[]>([]);
   const anchorBookIdRef = useRef(String(tab.bookId));
@@ -520,6 +521,8 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const [endReached, setEndReached] = useState(false);
 
   const scRef = useRef<HTMLDivElement>(null);
+  const navCenterRef = useRef<HTMLDivElement>(null);
+  const [navCenterWidth, setNavCenterWidth] = useState(0);
   const contextMenuRef = useRef<HTMLDivElement>(null);
   const firstContextMenuItemRef = useRef<HTMLButtonElement>(null);
   const commentaryMenuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -537,6 +540,20 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const bodyRef = useRef<HTMLDivElement>(null);
   const topSentinel = useRef<HTMLDivElement>(null);
   const botSentinel = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const element = navCenterRef.current;
+    if (!element) return;
+    const measure = () => setNavCenterWidth(Math.max(0, element.getBoundingClientRect().width));
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(measure);
+      observer.observe(element);
+      return () => observer.disconnect();
+    }
+    window.addEventListener('resize', measure, { passive: true });
+    return () => window.removeEventListener('resize', measure);
+  }, []);
 
   useLayoutEffect(() => {
     if (!contextMenu || !contextMenuRef.current) return;
@@ -1827,6 +1844,11 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const forwardLine = readerNavigation.forward[readerNavigation.forward.length - 1];
   const navigationLabel = (line: number) =>
     lines.find((item) => item.lineIndex === line)?.heRef || `שורה ${line}`;
+  const navLayout = useMemo(
+    () => resolveReaderNavLayout(navCenterWidth, isCompact, isMobile),
+    [navCenterWidth, isCompact, isMobile],
+  );
+  const navButtonSizeClass = isMobile ? 'h-12 w-12' : navLayout.compactButtons ? 'h-9 w-9' : 'h-10 w-10';
 
   // תצוגת מפרשים: בצד או מתחת לטקסט (AppPopupMenuButton של מסך הספר)
   const [viewMode, setViewMode] = useState<'side' | 'below'>(() => (window.innerWidth >= 900 ? 'side' : 'below'));
@@ -1911,26 +1933,45 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           <ArrowLeft size={18} />
         </button>
 
-        {/* מרכז: ReaderNavCenter — ניווט פרקים וקטעים סביב הכותרת */}
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-0.5">
-          <IconBtn className="hidden md:flex" title="הדף/פרק הקודם" onClick={() => navToToc(-1)}>
-            <ChevronsLeft size={18} />
-          </IconBtn>
-          <IconBtn title="הקטע הקודם" onClick={() => navToLine(-1)}>
-            <ChevronLeft size={18} />
-          </IconBtn>
-          <div className="min-w-0 px-2 text-center" style={{ height: 36, maxWidth: isCompact ? 220 : 340 }}>
+        {/* ארבעת חיצי הניווט מוצגים יחד או עוברים יחד לתפריט הפעולות. */}
+        <div ref={navCenterRef} className="flex min-w-0 flex-1 items-center justify-center gap-0">
+          {navLayout.arrowsInBar && (
+            <>
+              <div className="shrink-0 px-0.5">
+                <IconBtn className={navButtonSizeClass} title="הדף/פרק הקודם" onClick={() => navToToc(-1)}>
+                  <ChevronsLeft size={18} />
+                </IconBtn>
+              </div>
+              <div className="shrink-0 px-0.5">
+                <IconBtn className={navButtonSizeClass} title="הקטע הקודם" onClick={() => navToLine(-1)}>
+                  <ChevronLeft size={18} />
+                </IconBtn>
+              </div>
+            </>
+          )}
+          <div
+            className={`min-w-0 text-center ${navLayout.arrowsInBar ? 'mx-1' : ''}`}
+            style={{ height: 36, width: navLayout.titleWidth, maxWidth: 340, flex: '0 1 auto' }}
+          >
             <div className={`truncate font-medium leading-tight ${isCompact ? 'text-[13px]' : 'text-[15px]'}`}>{title}</div>
             <div className={`truncate leading-tight text-on-variant tabular-nums ${isCompact ? 'text-[10px]' : 'text-xs'}`} style={{ minHeight: 16 }}>
               {refLabel}
             </div>
           </div>
-          <IconBtn title="הקטע הבא" onClick={() => navToLine(1)}>
-            <ChevronRight size={18} />
-          </IconBtn>
-          <IconBtn className="hidden md:flex" title="הדף/פרק הבא" onClick={() => navToToc(1)}>
-            <ChevronsRight size={18} />
-          </IconBtn>
+          {navLayout.arrowsInBar && (
+            <>
+              <div className="shrink-0 px-0.5">
+                <IconBtn className={navButtonSizeClass} title="הקטע הבא" onClick={() => navToLine(1)}>
+                  <ChevronRight size={18} />
+                </IconBtn>
+              </div>
+              <div className="shrink-0 px-0.5">
+                <IconBtn className={navButtonSizeClass} title="הדף/פרק הבא" onClick={() => navToToc(1)}>
+                  <ChevronsRight size={18} />
+                </IconBtn>
+              </div>
+            </>
+          )}
         </div>
 
         {hl?.matches && hl.matches.length > 0 && (
@@ -2095,6 +2136,23 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
             <>
               <div className="fixed inset-0 z-20" onClick={() => setMoreMenuOpen(false)} />
               <div className="absolute end-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-lg border border-outline-variant bg-surface-3 py-1 shadow-[0_3px_8px_rgba(0,0,0,0.16)]">
+                {!navLayout.arrowsInBar && (
+                  <>
+                    <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); navToToc(-1); }} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3">
+                      <ChevronsLeft size={17} className="text-on-variant" /> הדף/פרק הקודם
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); navToLine(-1); }} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3">
+                      <ChevronLeft size={17} className="text-on-variant" /> הקטע הקודם
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); navToLine(1); }} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3">
+                      <ChevronRight size={17} className="text-on-variant" /> הקטע הבא
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); navToToc(1); }} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3">
+                      <ChevronsRight size={17} className="text-on-variant" /> הדף/פרק הבא
+                    </button>
+                    <div className="my-1 border-t border-outline-variant" role="separator" />
+                  </>
+                )}
                 <button
                   onClick={() => { setMoreMenuOpen(false); addMark(); }}
                   className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"

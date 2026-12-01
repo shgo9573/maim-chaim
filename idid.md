@@ -4774,3 +4774,14 @@ Commits חדשים ב־main שנבדקו:
 - ריצת CI `46702887697` נכשלה בשלב `Typecheck project` עם השגיאה המדויקת: `src/components/LibraryBrowser.tsx(646,14): error TS2304: Cannot find name 'ChevronRight'.`
 - תוקן: נוסף `ChevronRight` לייבוא האייקונים של `LibraryBrowser.tsx`. לא שונו התנהגות או API.
 - ריצת CI חדשה תבדוק מחדש את הפרויקט; יחידה 6 תיחשב מאומתת רק לאחר הצלחה.
+
+
+## 1 בדצמבר 2026 — שחזור מסך הקריאה: ניווט רספונסיבי בכותרת
+
+### יחידה 7 — ניווט ארבעת החיצים בסרגל הקריאה
+- מקור שנבדק: `Otzaria/otzaria:dev` ב-`9f63ecafc3a5a39aa54038d963f59b60e1ea5b69`; הקבצים `lib/widgets/navigation/reader_nav_center.dart`, `lib/widgets/navigation/app_top_bar.dart` ו-`lib/widgets/controls/bar_button.dart`.
+- במקור ארבעת החיצים (דף/פרק קודם, קטע קודם, קטע הבא, דף/פרק הבא) עוברים יחד לתפריט הפעולות כאשר אין רוחב מספיק; אין להסתיר רק את חיצי הדף/פרק ולהשאיר ניווט חלקי.
+- נבנה `src/utils/readerNavLayout.ts` עם מידות המקור: 36/40px לכפתור, שטח מגע 48px, ריפוד חיצוני 2px מכל צד ורווחי מרכז 4px.
+- `BookViewer.tsx` מודד את רוחב אזור המרכז באמצעות `ResizeObserver`; ארבעת החיצים מוצגים יחד רק כאשר הם נכנסים, אחרת כל ארבע הפעולות מופיעות בראש תפריט "פעולות נוספות". גודל הכפתורים מותאם לצפיפות ולמגע.
+- נוספו 6 בדיקות ב-`test/frontend/readerNavLayout.test.ts` לספי רוחב קומפקטי/רגיל, touch, כותרת רחבה ורוחב לא תקין.
+- טרם התקבלה תוצאת CI ל-commit זה; בדיקת דפדפן/Android לא זמינה בריצת GitHub API הנוכחית.
