@@ -50,7 +50,7 @@ export function parseReaderLinkTarget(value: string): ReaderLinkTarget | null {
 
     if (url.protocol !== 'otzaria:' || url.username || url.password || url.port) return null;
 
-    if (url.hostname === 'inline-link') {
+    if (url.hostname.toLowerCase() === 'inline-link') {
       const path = url.searchParams.get('path') ?? '';
       const line = Number(url.searchParams.get('index'));
       const title = titleFromPath(path);
@@ -63,7 +63,7 @@ export function parseReaderLinkTarget(value: string): ReaderLinkTarget | null {
       };
     }
 
-    if (url.hostname === 'open') {
+    if (url.hostname.toLowerCase() === 'open') {
       const parts = url.pathname.split('/').filter(Boolean);
       if (parts.length !== 2 || parts[0].toLowerCase() !== 'book' || !parts[1]) return null;
       const id = safeDecode(parts[1]).trim();
