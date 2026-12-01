@@ -27,6 +27,7 @@ import { getReaderDirectLinkMenuItems } from '../utils/readerDirectLinkMenu';
 import { getInitialReaderRange } from '../utils/readerPagination';
 import { resolveReaderNavLayout } from '../utils/readerNavLayout';
 import { resolveReaderSidebarLayout } from '../utils/readerSidebarLayout';
+import { resolveReaderToolbarMetrics } from '../utils/readerToolbarMetrics';
 import { getReaderPaneShortcutAction } from '../utils/readerPaneShortcuts';
 import { normalizeReaderNavigationHistory, recordReaderNavigation, travelReaderNavigation } from '../utils/readerNavigationHistory';
 import { isBookmarkHighlightLine } from '../utils/bookmarkNavigation';
@@ -193,7 +194,7 @@ function getReaderSelectionForContextMenu(root: HTMLElement, lineNode: HTMLEleme
 
 export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTab; onInitialContentReady?: () => void }) {
   const { screen, activeTabId, settings, updateSettings, updateTab, addBookmark, saveNote, notes, openSearch, openBookByTitle, openBookInNewTab, openBookInBackground, saveHistory, library, libraryLoading, toast, openTzuratHaDaf } = useApp();
-  const { isCompact, isMobile, topBarHeight } = useWindowLayout();
+  const { isCompact, isMobile } = useWindowLayout();
   const [lines, setLines] = useState<ContentLine[]>([]);
   const [anchorLinks, setAnchorLinks] = useState<ReaderAnchorLink[]>([]);
   const anchorBookIdRef = useRef(String(tab.bookId));
@@ -1887,6 +1888,8 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     [navCenterWidth, isCompact, isMobile],
   );
   const navButtonSizeClass = isMobile ? 'h-12 w-12' : navLayout.compactButtons ? 'h-9 w-9' : 'h-10 w-10';
+  const toolbarMetrics = useMemo(() => resolveReaderToolbarMetrics(isCompact, isMobile), [isCompact, isMobile]);
+  const toolbarButtonSizeClass = isMobile ? 'h-12 w-12' : isCompact ? 'h-9 w-9' : 'h-10 w-10';
 
   // תצוגת מפרשים: בצד או מתחת לטקסט (AppPopupMenuButton של מסך הספר)
   const [viewMode, setViewMode] = useState<'side' | 'below'>(() => (window.innerWidth >= 900 ? 'side' : 'below'));
@@ -1953,11 +1956,11 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       {/* toolbar — שחזור AppTopBar של מסך הספר (text_book_screen._buildReaderAppBar) */}
       <div
         aria-label="סרגל פעולות הספר"
-        className={`flex min-w-0 shrink-0 items-center border-b border-outline-variant bg-surface px-2 ${isCompact ? 'gap-1 py-1' : 'gap-2 py-2.5'}`}
-        style={{ minHeight: topBarHeight }}
+        className={`flex min-w-0 shrink-0 items-center border-b border-outline-variant bg-surface px-2 ${isCompact ? 'gap-1' : 'gap-2'}`}
+        style={{ height: toolbarMetrics.height, paddingTop: toolbarMetrics.verticalPadding, paddingBottom: toolbarMetrics.verticalPadding }}
       >
         {/* פתיחה (צד ימין): הצג/הסתר ניווט + חזרה למיקום הקודם (ReaderBackButton) */}
-        <IconBtn title={sidebarOpen ? 'הסתר ניווט' : 'הצג ניווט'} onClick={() => setSidebarOpen((o) => !o)}>
+        <IconBtn className={toolbarButtonSizeClass} title={sidebarOpen ? 'הסתר ניווט' : 'הצג ניווט'} onClick={() => setSidebarOpen((o) => !o)}>
           {sidebarOpen ? <PanelRightClose size={20} /> : <PanelRightOpen size={20} />}
         </IconBtn>
         <button
@@ -1966,7 +1969,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           onClick={() => navigateHistory('back')}
           title={backLine === undefined ? 'חזרה למיקום הקודם' : `חזרה אל ${navigationLabel(backLine)}`}
           aria-label={backLine === undefined ? 'חזרה למיקום הקודם' : `חזרה אל ${navigationLabel(backLine)}`}
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-35 ${backLine === undefined ? '' : 'text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'}`}
+          className={`flex ${toolbarButtonSizeClass} shrink-0 items-center justify-center rounded-lg transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-35 ${backLine === undefined ? '' : 'text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'}`}
         >
           <ArrowLeft size={18} />
         </button>
@@ -2038,7 +2041,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
             onClick={() => navigateHistory('forward')}
             title={`מעבר קדימה אל ${navigationLabel(forwardLine)}`}
             aria-label={`מעבר קדימה אל ${navigationLabel(forwardLine)}`}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-on-variant transition-colors hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className={`flex ${toolbarButtonSizeClass} shrink-0 items-center justify-center rounded-lg text-on-variant transition-colors hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
           >
             <ArrowRight size={18} />
           </button>
@@ -2047,6 +2050,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
         {/* תצוגת מפרשים: מתחת / בצד / צורת הדף */}
         <div className="relative shrink-0">
           <IconBtn
+            className={toolbarButtonSizeClass}
             title="בחר סוג תצוגת מפרשים"
             active={commentOpen}
             onClick={() => { setMoreMenuOpen(false); setNikudMenuOpen(false); setViewMenuOpen((o) => !o); }}
@@ -2090,6 +2094,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
         {/* תצוגת הטקסט: לחיצה מחליפה ניקוד, החץ פותח את כל הפרופיל (TextBookDisplayBarButton) */}
         <div className="relative flex shrink-0 items-center">
           <IconBtn
+            className={toolbarButtonSizeClass}
             title={settings.showNikud ? 'הסתר ניקוד' : 'הצג ניקוד'}
             active={settings.showNikud}
             onClick={() => { setNikudMenuOpen(false); updateSettings({ showNikud: !settings.showNikud }); }}
@@ -2147,6 +2152,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
         {/* מצב קריאה רציף — רק לספרי תנ״ך ותלמוד */}
         {(isTanakh || isBavli) && (
           <IconBtn
+            className={toolbarButtonSizeClass}
             title={inline ? 'מצב קריאה: רציף' : 'מצב קריאה: שורות בודדות'}
             active={inline}
             onClick={() => updateSettings({ continuousReadingMode: !inline })}
@@ -2155,19 +2161,19 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           </IconBtn>
         )}
 
-        <IconBtn title="חיפוש" onClick={() => { closeMenus(); openBookSearch(''); }}>
+        <IconBtn className={toolbarButtonSizeClass} title="חיפוש" onClick={() => { closeMenus(); openBookSearch(''); }}>
           <Search size={20} />
         </IconBtn>
-        <IconBtn title="הגדל את גודל הטקסט" onClick={() => updateSettings({ fontSize: Math.min(50, settings.fontSize + 3) })}>
+        <IconBtn className={toolbarButtonSizeClass} title="הגדל את גודל הטקסט" onClick={() => updateSettings({ fontSize: Math.min(50, settings.fontSize + 3) })}>
           <ZoomIn size={19} />
         </IconBtn>
-        <IconBtn title="הקטן את גודל הטקסט" onClick={() => updateSettings({ fontSize: Math.max(15, settings.fontSize - 3) })}>
+        <IconBtn className={toolbarButtonSizeClass} title="הקטן את גודל הטקסט" onClick={() => updateSettings({ fontSize: Math.max(15, settings.fontSize - 3) })}>
           <ZoomOut size={19} />
         </IconBtn>
 
         {/* פעולות נוספות (overflow) */}
         <div className="relative shrink-0">
-          <IconBtn title="פעולות נוספות" onClick={() => { setViewMenuOpen(false); setNikudMenuOpen(false); setMoreMenuOpen((o) => !o); }}>
+          <IconBtn className={toolbarButtonSizeClass} title="פעולות נוספות" onClick={() => { setViewMenuOpen(false); setNikudMenuOpen(false); setMoreMenuOpen((o) => !o); }}>
             <MoreHorizontal size={20} />
           </IconBtn>
           {moreMenuOpen && (
