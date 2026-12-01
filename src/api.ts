@@ -14,6 +14,7 @@ import type {
   ServerStatus,
   TocEntry,
 } from './types';
+import type { ReaderAnchorsResponse } from './utils/readerAnchors';
 
 export const API_BASE = '/api';
 
@@ -113,6 +114,10 @@ export const api = {
   links: (id: ID, line: number) => {
     if (isExcludedBook({ id })) return Promise.reject(new Error(EXCLUDED_BOOK_NOTICE));
     return request<LinksResponse>(`/books/${enc(id)}/links?line=${line}`);
+  },
+  anchors: (id: ID, start: number, end: number) => {
+    if (isExcludedBook({ id })) return Promise.reject(new Error(EXCLUDED_BOOK_NOTICE));
+    return request<ReaderAnchorsResponse>(`/books/${enc(id)}/anchors?start=${start}&end=${end}`);
   },
   commentators: (id: ID) => {
     if (isExcludedBook({ id })) return Promise.reject(new Error(EXCLUDED_BOOK_NOTICE));
