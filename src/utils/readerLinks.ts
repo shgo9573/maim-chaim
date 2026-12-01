@@ -21,6 +21,7 @@ function titleFromPath(path: string): string {
 /** Parses only the internal and external link schemes supported by the web reader. */
 export function parseReaderLinkTarget(value: string): ReaderLinkTarget | null {
   const href = value.trim();
+  const normalizedPrefix = href.toLowerCase();
   if (!href || /[\u0000-\u001f\u007f]/u.test(href)) return null;
 
   if (href.startsWith('#')) {
@@ -31,7 +32,7 @@ export function parseReaderLinkTarget(value: string): ReaderLinkTarget | null {
     return anchor ? { kind: 'anchor', anchor, headings } : null;
   }
 
-  if (href.startsWith('book://')) {
+  if (normalizedPrefix.startsWith('book://')) {
     const parts = href.slice('book://'.length).split('#');
     const title = safeDecode(parts.shift() ?? '').trim();
     if (!title) return null;
@@ -39,7 +40,7 @@ export function parseReaderLinkTarget(value: string): ReaderLinkTarget | null {
     return { kind: 'book', title, headings };
   }
 
-  if (href.startsWith('otzaria://')) {
+  if (normalizedPrefix.startsWith('otzaria://')) {
     let url: URL;
     try {
       url = new URL(href);
@@ -64,7 +65,7 @@ export function parseReaderLinkTarget(value: string): ReaderLinkTarget | null {
 
     if (url.hostname === 'open') {
       const parts = url.pathname.split('/').filter(Boolean);
-      if (parts.length !== 2 || parts[0] !== 'book' || !parts[1]) return null;
+      if (parts.length !== 2 || parts[0].toLowerCase() !== 'book' || !parts[1]) return null;
       const id = safeDecode(parts[1]).trim();
       if (!/^\d+$/u.test(id) || !Number.isSafeInteger(Number(id)) || Number(id) <= 0) return null;
 
