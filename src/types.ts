@@ -426,6 +426,8 @@ export interface ToolTab {
   kind: 'tool';
   toolId: string;
   title: string;
+  /** One-shot query supplied by a reader context-menu action. */
+  initialQuery?: string;
 }
 
 export type Tab = BookTab | SearchTab | TzuratHaDafTab | ToolTab;
