@@ -66,10 +66,15 @@ export default function BackupRestorePanel() {
       if (!serverData || typeof serverData !== 'object' || Array.isArray(serverData)) {
         throw new Error('שרת הגיבוי החזיר מבנה נתונים לא תקין.');
       }
+      const workspaceSnapshot = snapshotWorkspaceList(workspaces, activeWorkspaceId, tabs, activeTabId);
+      if (workspaceSnapshot.length === 0) throw new Error('לא נמצא שולחן עבודה לגיבוי.');
+      const currentWorkspace = workspaceSnapshot.some((workspace) => workspace.id === activeWorkspaceId)
+        ? activeWorkspaceId
+        : workspaceSnapshot[0].id;
       const backupData = {
         ...(serverData as Record<string, unknown>),
-        workspaces: snapshotWorkspaceList(workspaces, activeWorkspaceId, tabs, activeTabId),
-        currentWorkspace: activeWorkspaceId,
+        workspaces: workspaceSnapshot,
+        currentWorkspace,
       };
       const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
       if (blob.size > MAX_USER_BACKUP_FILE_BYTES) {
@@ -136,11 +141,11 @@ export default function BackupRestorePanel() {
       setBookmarks(result.bookmarks || []);
       setHistory(result.history || []);
       replaceSettings(result.settings || {});
-      await refreshUser();
       const backupData = pending.data as { workspaces?: Workspace[]; currentWorkspace?: string };
       const restoredWorkspaces = Array.isArray(backupData.workspaces)
         ? importWorkspaces(backupData.workspaces, mode, backupData.currentWorkspace ?? null)
         : null;
+      await refreshUser();
       setPending(null);
       setConfirmReplace(false);
       const workspaceSummary = restoredWorkspaces === null
