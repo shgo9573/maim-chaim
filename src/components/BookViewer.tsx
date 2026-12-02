@@ -15,7 +15,7 @@ import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/re
 import { findReaderLinkTocLine, parseReaderBookNoteHref, parseReaderLinkTarget, parseReaderNoteMarkerHref, readerAnchorMatches, readerLinkCanOpenInBackground } from '../utils/readerLinks';
 import { planReaderLinkOpen } from '../utils/readerLinkOpen';
 import { formatReaderInlineLinkPreviewText, isReaderInlinePreviewHoverPointer, resolveReaderInlineLinkPreviewTarget, resolveReaderNumberedNotePreviewTarget } from '../utils/readerInlineLinkPreview';
-import { decorateReaderLineWithBookNoteLinks, resolveReaderBookNotePreview } from '../utils/readerBookNotes';
+import { decorateReaderLineWithBookNoteLinks, resolveReaderBookNoteDatabaseIndex, resolveReaderBookNotePreview } from '../utils/readerBookNotes';
 import { decorateReaderLineWithAnchors, mergeReaderAnchorLinks, parseReaderAnchorHref, resolveReaderAnchorBook, resolveReaderAnchorLink, type ReaderAnchorLink } from '../utils/readerAnchors';
 
 import { findUniqueReaderCommentaryBook, groupReaderCommentaryLinks } from '../utils/readerCommentaryContextMenu';
@@ -136,6 +136,7 @@ interface ReaderInlineLinkPreviewState {
   reference: string;
   status: 'loading' | 'ready' | 'error';
   preview: string;
+  previewHtml?: string;
   canOpen?: boolean;
 }
 
@@ -381,7 +382,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           preview: '',
         });
         void api.content(tab.bookId, sourceLineNumber, sourceLineNumber)
-          .then((response) => {
+          .then(async (response) => {
             if (requestId !== inlinePreviewRequestRef.current) return;
             const sourceLine = response.lines?.find((item) => item.lineIndex === sourceLineNumber);
             const noteHtml = sourceLine
@@ -392,11 +393,43 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                   sourceLine.notes ?? [],
                 )
               : null;
-            const preview = noteHtml
-              ? formatReaderInlineLinkPreviewText(noteHtml)
-              : 'לא נמצאה הערה זמינה בקישור הזה';
+            if (!sourceLine || !noteHtml) {
+              setInlineLinkPreview((current) => current?.requestId === requestId
+                ? { ...current, status: 'ready', preview: 'לא נמצאה הערה זמינה בקישור הזה' }
+                : current);
+              return;
+            }
+
+            // URL note indexes include inline HTML notes first and line_note rows
+            // afterward. Only database-backed notes have source-line anchor offsets.
+            const databaseNoteIndex = resolveReaderBookNoteDatabaseIndex(
+              href,
+              bookNoteTarget.line,
+              sourceLine.content,
+              sourceLine.notes ?? [],
+            );
+            let previewHtml = processHtml(noteHtml, opts);
+            if (databaseNoteIndex !== null) {
+              try {
+                const anchorResponse = await api.anchors(tab.bookId, sourceLineNumber, sourceLineNumber);
+                if (requestId !== inlinePreviewRequestRef.current) return;
+                const anchorsForLine = mergeReaderAnchorLinks(anchorLinks, anchorResponse.anchors ?? []);
+                setAnchorLinks((current) => mergeReaderAnchorLinks(current, anchorResponse.anchors ?? []));
+                previewHtml = decorateReaderLineWithAnchors(
+                  previewHtml,
+                  bookNoteTarget.line,
+                  anchorsForLine,
+                  sourceLine.notes ?? [],
+                  databaseNoteIndex,
+                );
+              } catch {
+                // Keep the safe note body visible if anchor metadata is unavailable.
+              }
+            }
+
+            const preview = formatReaderInlineLinkPreviewText(noteHtml);
             setInlineLinkPreview((current) => current?.requestId === requestId
-              ? { ...current, status: 'ready', preview }
+              ? { ...current, status: 'ready', preview, previewHtml }
               : current);
           })
           .catch(() => {
@@ -2888,6 +2921,11 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           canOpen={inlineLinkPreview.canOpen ?? Boolean(inlineLinkPreview.openHref || parseReaderLinkTarget(inlineLinkPreview.href)?.kind === 'inline-book')}
           status={inlineLinkPreview.status}
           preview={inlineLinkPreview.preview}
+          previewHtml={inlineLinkPreview.previewHtml}
+          onPreviewAnchorClick={(href) => {
+            closeInlineLinkPreview();
+            openReaderAnchor(href);
+          }}
           onKeepOpen={keepInlineLinkPreviewOpen}
           onScheduleHide={scheduleInlineLinkPreviewHide}
           onPinnedChange={(pinned) => { inlinePreviewPinnedRef.current = pinned; }}
