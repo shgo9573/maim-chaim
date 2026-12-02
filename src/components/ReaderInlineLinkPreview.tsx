@@ -13,6 +13,8 @@ export default function ReaderInlineLinkPreview({
   canOpen = true,
   status,
   preview,
+  previewHtml,
+  onPreviewAnchorClick,
   onKeepOpen,
   onScheduleHide,
   onPinnedChange,
@@ -27,6 +29,8 @@ export default function ReaderInlineLinkPreview({
   canOpen?: boolean;
   status: PreviewStatus;
   preview: string;
+  previewHtml?: string;
+  onPreviewAnchorClick?: (href: string) => void;
   onKeepOpen: () => void;
   onScheduleHide: () => void;
   onPinnedChange: (pinned: boolean) => void;
@@ -128,7 +132,32 @@ export default function ReaderInlineLinkPreview({
           ? 'טוען תצוגה מקדימה…'
           : status === 'error'
             ? 'לא ניתן לטעון תצוגה מקדימה'
-            : preview || 'אין תוכן לתצוגה מקדימה'}
+            : previewHtml !== undefined
+              ? (
+                  <div
+                    data-reader-inline-preview-html="true"
+                    onClick={(event) => {
+                      const target = event.target instanceof Element ? event.target : null;
+                      const anchor = target?.closest<HTMLAnchorElement>('a[href]');
+                      const href = anchor?.getAttribute('href') || '';
+                      if (!anchor || !event.currentTarget.contains(anchor) || !href.startsWith('otzaria://anchor')) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onPreviewAnchorClick?.(href);
+                    }}
+                    onAuxClick={(event) => {
+                      if (event.button !== 1) return;
+                      const target = event.target instanceof Element ? event.target : null;
+                      const anchor = target?.closest<HTMLAnchorElement>('a[href]');
+                      const href = anchor?.getAttribute('href') || '';
+                      if (!anchor || !event.currentTarget.contains(anchor) || !href.startsWith('otzaria://anchor')) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                    }}
+                    dangerouslySetInnerHTML={{ __html: previewHtml }}
+                  />
+                )
+              : preview || 'אין תוכן לתצוגה מקדימה'}
       </div>
       {canOpen && (
         <div className="mt-2 flex items-center justify-start gap-2">
