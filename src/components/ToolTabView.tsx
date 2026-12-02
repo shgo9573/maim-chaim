@@ -14,7 +14,7 @@ import { filterAndSortPersonalNotes } from '../utils/personalNotes';
 export default function ToolTabView({ tab }: { tab: ToolTab }) {
   const { updateTab } = useApp();
   const consumeInitialQuery = useCallback(
-    () => updateTab(tab.id, { initialQuery: undefined }),
+    () => updateTab(tab.id, { initialQuery: undefined, initialQueryId: undefined }),
     [tab.id, updateTab],
   );
 
