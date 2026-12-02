@@ -45,6 +45,7 @@ test('valid Web backup preview counts every exported collection', () => {
     personalNotes: 1,
     customStudies: 1,
     calendarEvents: 0,
+    workspaces: 0,
     total: 6,
   });
   assert.deepEqual(result.summary.missingSections, []);
