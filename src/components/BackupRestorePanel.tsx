@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import type { Workspace } from '../types';
+import { snapshotWorkspaceList } from '../utils/workspaces';
 import { Check, Download, FileJson, Upload, X } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
@@ -35,6 +37,7 @@ const SECTION_LABELS: Record<keyof UserBackupSummary['counts'], string> = {
   personalNotes: 'חידושים אישיים',
   customStudies: 'סדרי לימוד אישיים',
   calendarEvents: 'אירועי לוח שנה',
+  workspaces: 'שולחנות עבודה',
   total: 'סך הכול',
 };
 
@@ -44,10 +47,11 @@ const MISSING_SECTION_LABELS: Record<string, string> = {
   searches: 'חיפושים',
   notes: 'הערות',
   settings: 'הגדרות',
+  workspaces: 'שולחנות עבודה',
 };
 
 export default function BackupRestorePanel() {
-  const { toast, setBookmarks, setHistory, refreshUser, replaceSettings } = useApp();
+  const { toast, setBookmarks, setHistory, refreshUser, replaceSettings, workspaces, activeWorkspaceId, tabs, activeTabId, importWorkspaces } = useApp();
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
   const [pending, setPending] = useState<PendingBackup | null>(null);
@@ -57,7 +61,20 @@ export default function BackupRestorePanel() {
   const download = async () => {
     setBusy(true);
     try {
-      const blob = await api.backup();
+      const serverBlob = await api.backup();
+      const serverData: unknown = JSON.parse(await serverBlob.text());
+      if (!serverData || typeof serverData !== 'object' || Array.isArray(serverData)) {
+        throw new Error('שרת הגיבוי החזיר מבנה נתונים לא תקין.');
+      }
+      const backupData = {
+        ...(serverData as Record<string, unknown>),
+        workspaces: snapshotWorkspaceList(workspaces, activeWorkspaceId, tabs, activeTabId),
+        currentWorkspace: activeWorkspaceId,
+      };
+      const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+      if (blob.size > MAX_USER_BACKUP_FILE_BYTES) {
+        throw new Error(`קובץ הגיבוי גדול מהמותר (${formatBytes(MAX_USER_BACKUP_FILE_BYTES)}).`);
+      }
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
@@ -120,9 +137,16 @@ export default function BackupRestorePanel() {
       setHistory(result.history || []);
       replaceSettings(result.settings || {});
       await refreshUser();
+      const backupData = pending.data as { workspaces?: Workspace[]; currentWorkspace?: string };
+      const restoredWorkspaces = Array.isArray(backupData.workspaces)
+        ? importWorkspaces(backupData.workspaces, mode, backupData.currentWorkspace ?? null)
+        : null;
       setPending(null);
       setConfirmReplace(false);
-      toast(mode === 'replace' ? 'הנתונים הוחלפו מהגיבוי בהצלחה.' : 'הנתונים מוזגו מהגיבוי בהצלחה.');
+      const workspaceSummary = restoredWorkspaces === null
+        ? ''
+        : ` ${mode === 'replace' ? 'שוחזרו' : 'נוספו'} ${restoredWorkspaces} שולחנות עבודה.`;
+      toast((mode === 'replace' ? 'הנתונים הוחלפו מהגיבוי בהצלחה.' : 'הנתונים מוזגו מהגיבוי בהצלחה.') + workspaceSummary);
     } catch (error) {
       toast((error as Error).message || 'שחזור הגיבוי נכשל. הנתונים הקיימים לא שונו.');
     } finally {
