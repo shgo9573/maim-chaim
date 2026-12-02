@@ -35,7 +35,7 @@ export default function CommentarySearchPane({
   const hasQuery = query.trim().length > 0;
   const hasMatches = matches.length > 0;
   const countLabel = hasMatches
-    ? \`\${activeIndex + 1} מתוך \${matches.length}\`
+    ? `${activeIndex + 1} מתוך ${matches.length}`
     : hasQuery
       ? 'לא נמצאו תוצאות בשורה זו'
       : 'הזן מילה או ביטוי לחיפוש';
@@ -103,22 +103,22 @@ export default function CommentarySearchPane({
 
       <div className="min-h-0 flex-1 overflow-y-auto p-1.5" role="list" aria-label="תוצאות חיפוש במפרשים">
         {matches.map((match, index) => (
-          <button
-            key={match.id}
-            ref={activeIndex === index ? activeResultRef : null}
-            type="button"
-            role="listitem"
-            aria-current={activeIndex === index ? 'true' : undefined}
-            onClick={() => onSelect(index)}
-            className={\`mb-1 block w-full rounded-lg border px-2.5 py-2 text-start transition-colors \${
-              activeIndex === index
-                ? 'border-primary/50 bg-sec-container text-on-sec-container'
-                : 'border-transparent text-on-surface hover:bg-surface-3'
-            }\`}
-          >
-            <span className="block truncate text-xs font-semibold">{match.sourceBook}</span>
-            <span className="mt-1 block text-xs leading-5">{match.snippet}</span>
-          </button>
+          <div key={match.id} role="listitem">
+            <button
+              ref={activeIndex === index ? activeResultRef : null}
+              type="button"
+              aria-current={activeIndex === index ? 'true' : undefined}
+              onClick={() => onSelect(index)}
+              className={`mb-1 block w-full rounded-lg border px-2.5 py-2 text-start transition-colors ${
+                activeIndex === index
+                  ? 'border-primary/50 bg-sec-container text-on-sec-container'
+                  : 'border-transparent text-on-surface hover:bg-surface-3'
+              }`}
+            >
+              <span className="block truncate text-xs font-semibold">{match.sourceBook}</span>
+              <span className="mt-1 block text-xs leading-5">{match.snippet}</span>
+            </button>
+          </div>
         ))}
         {!hasMatches && (
           <div className="p-4 text-center text-xs text-on-variant">

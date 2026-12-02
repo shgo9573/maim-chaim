@@ -16,7 +16,7 @@ export interface CommentarySearchOptions {
 }
 
 export function commentarySearchResultId(link: CommentaryLink, index: number): string {
-  return \`commentary-search-\${encodeURIComponent(link.sourceBook)}-\${index}\`;
+  return `commentary-search-${encodeURIComponent(link.sourceBook)}-${index}`;
 }
 
 /**
