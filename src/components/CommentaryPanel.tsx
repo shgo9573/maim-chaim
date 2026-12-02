@@ -637,7 +637,7 @@ export default function CommentaryPanel({
     }
     return Array.from(groups.entries());
   }, [links, effCat, hidden, allowedSet, allowedCategories, qn]);
-  const linkIndexes = useMemo(() => new Map(links.map((link, index) => [link, index])), [links]);
+  const linkIndexes = useMemo(() => new Map(links.map((link, index) => [link, index] as const)), [links]);
   const searchMatches = useMemo(
     () => buildCommentarySearchMatches(links, q, {
       allowedCommentators,
@@ -994,7 +994,6 @@ export default function CommentaryPanel({
                     key={i}
                     data-commentary-item="true"
                     data-commentary-search-id={commentarySearchResultId(l, linkIndexes.get(l) ?? i)}
-                    className={selectedSearchMatchId === commentarySearchResultId(l, linkIndexes.get(l) ?? i) ? 'rounded-lg bg-sec-container/30 outline outline-1 outline-primary/40' : ''}
                     role="group"
                     tabIndex={0}
                     aria-label={`אפשרויות לפירוש ${src}`}
@@ -1044,7 +1043,7 @@ export default function CommentaryPanel({
                       }
                       handleCommentaryLinkClickCapture(event);
                     }}
-                    className="book-text group relative mb-2 border-r-2 border-outline-variant py-0.5 pr-3 pl-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    className={`book-text group relative mb-2 border-r-2 border-outline-variant py-0.5 pr-3 pl-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${selectedSearchMatchId === commentarySearchResultId(l, linkIndexes.get(l) ?? i) ? 'rounded-lg bg-sec-container/30 outline outline-1 outline-primary/40' : ''}`}
                     style={{ fontFamily: fontStack(settings.commentaryFontFamily), fontSize: settings.commentaryFontSize, lineHeight: 1.55 }}
                   >
                     <button
