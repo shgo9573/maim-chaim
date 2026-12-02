@@ -4984,3 +4984,57 @@ Commits חדשים ב־main שנבדקו:
 - קוד מוצר ב-main: 83ef614b99f063d2d4a1558599b73c6f63abd9f6.
 - השלב האחרון: מערכת הטאבים ופיצול החלוניות; ה-CI והפריסה האוטומטית ל-Beta עברו.
 - המשך הבא: לבדוק התנהגות טאבים מפוצלים לאורך זמן (גרירה/סגירה/מעבר Workspace) ולסיים את תפריטי הטאבים מול tab_context_menu.dart. לאחר מכן לחזור לרכיבי הקריאה המשניים, מפרשים, חלוניות ותפריטי הקשר. אין להתחיל מחדש את הפתיחה/הספרייה/הקורא שכבר נבנו, אלא אם בדיקה חדשה מגלה רגרסיה.
+
+## משימת קישורים — עוגנים בתוך גופי הערות שוליים (2 בדצמבר 2026)
+
+### מקור Otzaria שנבדק — dev
+- HEAD שנבדק: `8e6761a571025f3c7ca2f71a22676422b3fbffef`.
+- `lib/widgets/commentary/panel_anchor_links.dart`: `_showBookNotePreview`, `_noteBodyWithAnchors`, `_decorateLineAnchors`, `_openNoteAnchor`. המקור מציג הערת שוליים ב-`InlineBookNotePreviewContent` ומאפשר לחיצה על עוגנים מתוכה.
+- `lib/book_common/utils/link_anchor_markers.dart`: `projectAnchorSpans(note: ...)` מקרין נקודות וטווחים מהשורה המלאה לגוף של הערת מסד מסוימת; טווח נחתך לגבולות הגוף.
+- `lib/widgets/misc/link_preview_overlay.dart`: `InlineBookNotePreviewContent` מעביר `onAnchorTap` ומציג את גוף ההערה כ-HTML/טקסט מעוצב.
+- `lib/text_book/utils/inline_notes_utils.dart`: אינדקסי כתובות `otzaria://book-note` כוללים תחילה הערות HTML inline ואחריהן הערות `line_note`; ה-decorator מקבל את אינדקס ההערה במסד.
+
+### זרימות שמומשו באתר
+1. **קורא הספר הראשי — סמן הערה → תצוגה מקדימה → עוגן → ספר היעד**
+   - `BookViewer.tsx` טוען את גוף ההערה, מפריד בין אינדקסי הערות HTML לבין אינדקסי `line_note`, ומביא את נתוני העוגנים של שורת המקור.
+   - גוף הערת מסד עובר sanitization ואז `decorateReaderLineWithAnchors(..., noteIndex)`; נקודות מוצגות רק אם הן בתוך ההערה, וטווחים נחתכים לגבולות ההערה.
+   - `ReaderInlineLinkPreview.tsx` מציג את גוף ההערה כ-HTML בטוח ומטפל בלחיצה על `otzaria://anchor`; היעד נפתח דרך `openReaderAnchor` באותו מנגנון של עוגן רגיל.
+   - כשל בטעינת נתוני העוגנים אינו מסתיר את גוף ההערה; התצוגה נשארת זמינה ללא סימוני עוגן.
+2. **חלונית מפרשים — סמן הערה → תצוגה מקדימה → עוגן → יעד מפרש**
+   - `CommentaryAnchorText.tsx` טוען כעת את שורת המקור והערותיה גם כאשר אין עוגני קישור; כך סמני הערות מסד לא תלויים בקיומו של עוגן אחר.
+   - סמני `otzaria://book-note` נוצרים ב-HTML של המפרש. ריחוף, מגע/לחיצה ומיקוד מקלדת פותחים תצוגת הערה.
+   - אם ההערה היא הערת מסד, העוגנים מוקרנים לגוף ההערה לפי אינדקס ההערה. לחיצה על עוגן בגוף מפעילה את `openAnchor` הקיים ומנווטת ליעד.
+   - לחיצה אמצעית על סמן הערה אינה מפעילה פרוטוקול חיצוני או ניווט דפדפן שגוי.
+
+### התאמות לוגיקה ובדיקות שנוספו
+- `readerAnchors.ts`: `projectReaderAnchorSpans` ו-`decorateReaderLineWithAnchors` תומכים כעת באינדקס הערת מסד, כולל הקרנת נקודות, חיתוך טווחים ודחיית אינדקס לא תקין.
+- נשמר מסלול ההקרנה הקודם עבור הערות שמיקומי `charPos` שלהן אינם ממוינים; נוסף test רגרסיה כדי לא לשנות את התנהגות השורה הרגילה.
+- `readerBookNotes.ts`: נוספה `resolveReaderBookNoteDatabaseIndex` שמחשבת את אינדקס הערת המסד לאחר ספירת הערות ה-HTML inline.
+- נוספו 8 בדיקות ב-`test/frontend/readerBookNoteAnchors.test.ts`: עוגן נקודה, טווח, אינדקס חסר, `charPos` לא תקין, יצירת href לעוגן, טווח עם href, אינדקס משולב inline/מסד, יצירת סמן הערה ופתרון גוף ההערה.
+- הקבצים ששונו: `src/components/BookViewer.tsx`, `src/components/CommentaryAnchorText.tsx`, `src/components/ReaderInlineLinkPreview.tsx`, `src/utils/readerAnchors.ts`, `src/utils/readerBookNotes.ts`, `test/frontend/readerBookNoteAnchors.test.ts`.
+
+### Commits ב-main
+- `38aeeb6b5794aedff0f5f74803ec3bd47e455926` — הרחבת הקרנת עוגנים לגופי הערות.
+- `12c80485302f78e3a62d95d5321ed4dea4cce6cb` — מיפוי אינדקס הערת מסד.
+- `1c7404775ff5de296143849cc1c929fe236d5f50` — שילוב בקורא הראשי.
+- `26cf7682bfd01d4d663f89839734e6a72a616185` — הצגת HTML ותפעול עוגנים בתצוגה מקדימה.
+- `6daa97d4d3593648815dc3099501c46be2917bb5` — בדיקות projection ראשוניות.
+- `dcb5561632be59067b57c9d2e1b14183f75bd0f0` ו-`7c2d71ea8be8a7fc29ecbea468fc39096258fc9c` — שימור הקרנה למיקומים לא ממוינים ובדיקת רגרסיה.
+- `a5c6b9b4c4aa0dc7d1b8a24d2fb85cc96ce3744a` ו-`14f6e2ef7538e53a9ba8a2b40b77ba30cbf089ff` — שימוש בהגדרות התצוגה הנוכחיות והשלמת fixtures לבדיקות.
+- `ce19d9c55386c2593b18668e8a205e59e13fe4a4` ו-`558bae3f4c340204f9fbf96bb7d6eadc2c8a24f5` — תמיכה באותה זרימה גם בחלונית המפרשים ואתחול מצב הערות.
+- `b34539a2abdfa1be7ab35a25069e3e37934fa52f` — בדיקת מעבר מסמן הערה לפתרון גוף הערה.
+- HEAD הקוד שנבדק לאחר השינויים: `b34539a2abdfa1be7ab35a25069e3e37934fa52f`; ההשוואה ל-checkpoint הקודם מראה 12 commits קדימה ו-6 קבצים ששונו.
+
+### בדיקות ופריסה — מגבלות אמתיות
+- הבדיקות נוספו לקובץ, אך לא הורצו בסביבת checkout מלאה: לא היה checkout מקומי זמין ולא ניתן היה להריץ כאן `npm run test:frontend`, `npm run typecheck:frontend`, lint או build.
+- בדיקת GitHub Combined Status ל-HEAD החזירה רשימת statuses ריקה; קריאת workflow runs הזמינה החזירה רשימה ריקה. לכן אין אישור שריצת Actions הופעלה, ואין אישור build או פריסת Beta אוטומטית. לא בוצעה פריסה ידנית.
+- `newbugs.md` נקרא: אין בו באג מוצר פתוח, אך נשארת בו רשומת `BUG-CI-2026-11-25-01` עם אימות CI מלא שטרם תועד; הרשומה לא שונתה בריצה זו.
+
+### גבולות
+- לא שונו API, Backend, מנוע חיפוש, שירות חיפוש, חוזה API, Rust/Tantivy, אינדקסים, דירוג או שאילתות.
+- לא נכתב ל-`Otzaria/otzaria`; לא בוצעה פריסה ידנית; לא נגעו בשרת/DNS; לא נוספה תמיכת PDF.
+
+### Checkpoint להמשך
+- הושלם בקוד: תצוגות מקדימות של הערות HTML/מסד בקורא ובחלונית המפרשים, והזרקת עוגני נקודה/טווח לתוך גופי הערות מסד.
+- עדיין לא מאומת בהרצה: בדיקות frontend, TypeScript, build, התנהגות בדפדפן וב-Android, וכן CI/פריסה אוטומטית.
+- הצעד הבא: להשיג ריצת בדיקות אמיתית ל-HEAD `b34539a2abdfa1be7ab35a25069e3e37934fa52f`, לתקן כל כשל, ואז לבדוק את אותה זרימה במפרשים עם טווחי שורות/חלוניות מרובות שורות ועם טאבים/Workspaces. לאחר מכן להמשיך לסוג הקישור הבא במטריצה. אין להכריז על כיסוי מלא של מערכת הקישורים.
