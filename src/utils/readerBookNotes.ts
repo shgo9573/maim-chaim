@@ -134,3 +134,21 @@ export function resolveReaderBookNotePreview(
   const body = allNotes[target.note];
   return typeof body === 'string' && stripTags(body).trim() ? body : null;
 }
+
+/**
+ * Resolves a book-note URL to its zero-based position in the line_note list.
+ * Inline HTML footnotes precede database-backed notes in Otzaria's URL index.
+ */
+export function resolveReaderBookNoteDatabaseIndex(
+  href: string,
+  lineIndex: number,
+  lineHtml: string,
+  notes: readonly ContentLineNote[] = [],
+): number | null {
+  const target = parseReaderBookNoteHref(href);
+  if (!target || target.line !== lineIndex) return null;
+  const databaseIndex = target.note - extractReaderInlineBookNotes(lineHtml).length;
+  return Number.isSafeInteger(databaseIndex) && databaseIndex >= 0 && databaseIndex < notes.length
+    ? databaseIndex
+    : null;
+}
