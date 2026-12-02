@@ -88,6 +88,7 @@ export default function CommentaryAnchorText({
     status: 'loading',
     anchors: [],
     notes: [],
+    bookNotes: [],
   });
 
   useEffect(() => {
