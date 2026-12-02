@@ -1,5 +1,5 @@
 // ── תצוגת לשונית כלי (ToolTab) — מרכזת את מסכי הכלים המובנים ──
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { PenLine, Search, Trash2 } from 'lucide-react';
 import { useApp } from '../store';
 import type { ToolTab } from '../types';
@@ -12,6 +12,12 @@ import LexiconSearchTool, { ARAMAIC_CONFIG, ACRONYMS_CONFIG, BIOGRAPHIES_CONFIG 
 import { filterAndSortPersonalNotes } from '../utils/personalNotes';
 
 export default function ToolTabView({ tab }: { tab: ToolTab }) {
+  const { updateTab } = useApp();
+  const consumeInitialQuery = useCallback(
+    () => updateTab(tab.id, { initialQuery: undefined }),
+    [tab.id, updateTab],
+  );
+
   switch (tab.toolId) {
     case 'builtin.calendar':
       return <CalendarZmanim />;
@@ -26,11 +32,29 @@ export default function ToolTabView({ tab }: { tab: ToolTab }) {
     case 'builtin.tikkun_korim':
       return <TikkunKorim />;
     case 'builtin.aramaic_dictionary':
-      return <LexiconSearchTool config={ARAMAIC_CONFIG} />;
+      return (
+        <LexiconSearchTool
+          config={ARAMAIC_CONFIG}
+          initialQuery={tab.initialQuery}
+          onInitialQueryConsumed={consumeInitialQuery}
+        />
+      );
     case 'builtin.acronyms_dictionary':
-      return <LexiconSearchTool config={ACRONYMS_CONFIG} />;
+      return (
+        <LexiconSearchTool
+          config={ACRONYMS_CONFIG}
+          initialQuery={tab.initialQuery}
+          onInitialQueryConsumed={consumeInitialQuery}
+        />
+      );
     case 'builtin.biographies':
-      return <LexiconSearchTool config={BIOGRAPHIES_CONFIG} />;
+      return (
+        <LexiconSearchTool
+          config={BIOGRAPHIES_CONFIG}
+          initialQuery={tab.initialQuery}
+          onInitialQueryConsumed={consumeInitialQuery}
+        />
+      );
     default:
       return (
         <div className="flex h-full items-center justify-center bg-panel text-on-variant">
