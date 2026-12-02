@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, ChevronsDownUp, Filter, List, MessageSquareText, PanelRightClose, PanelRightOpen, Search } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, ChevronsDownUp, Filter, List, MessageSquareText, PanelRightClose, PanelRightOpen, Search } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { CommentatorsTab, TocEntry } from '../types';
 import { type TextOpts } from '../utils/text';
-import CommentaryPanel from './CommentaryPanel';
+import CommentaryPanel, { catLabel } from './CommentaryPanel';
+import CommentarySearchPane from './CommentarySearchPane';
+import { buildCommentatorsTocRows, resolveCommentatorsNavigation } from '../utils/commentatorsNavigation';
+import type { CommentarySearchMatch } from '../utils/commentarySearch';
 import { Spinner } from './ui';
 
 type SideTab = 'navigation' | 'filter' | 'search';
@@ -22,6 +25,11 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
   const [selectedCommentators, setSelectedCommentators] = useState<string[] | null>(tab.selectedCommentators ?? null);
   const [searchQuery, setSearchQuery] = useState('');
   const [expandMode, setExpandMode] = useState<'all' | 'partial' | 'none'>('all');
+  const [collapsedToc, setCollapsedToc] = useState<Set<number>>(() => new Set());
+  const [availableCategories, setAvailableCategories] = useState<string[]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<string[] | null>(null);
+  const [searchMatches, setSearchMatches] = useState<CommentarySearchMatch[]>([]);
+  const [activeSearchIndex, setActiveSearchIndex] = useState(0);
 
   const opts: TextOpts = useMemo(() => {
     const nikud = settings.nikudPolicy === 'none' ? false : settings.showNikud;
@@ -50,25 +58,25 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
   useEffect(() => {
     setLine(tab.line);
     setSelectedCommentators(tab.selectedCommentators ?? null);
+    setSearchMatches([]);
+    setActiveSearchIndex(0);
+    setCollapsedToc(new Set());
+    setSelectedCategories(null);
   }, [tab.id]);
 
+  useEffect(() => {
+    setActiveSearchIndex((current) => searchMatches.length === 0 ? 0 : Math.min(current, searchMatches.length - 1));
+  }, [searchMatches.length]);
+
   const orderedToc = useMemo(() => [...(toc || [])].sort((a, b) => a.index - b.index), [toc]);
-  const currentToc = useMemo(
-    () => [...orderedToc].reverse().find((entry) => entry.index <= line),
-    [orderedToc, line],
+  const navigation = useMemo(() => resolveCommentatorsNavigation(orderedToc, line), [orderedToc, line]);
+  const currentToc = navigation.activeEntry;
+  const previousMajor = navigation.previousMajor;
+  const nextMajor = navigation.nextMajor;
+  const visibleToc = useMemo(
+    () => buildCommentatorsTocRows(orderedToc, navigationFilter, collapsedToc),
+    [orderedToc, navigationFilter, collapsedToc],
   );
-  const previousMajor = useMemo(
-    () => [...orderedToc].reverse().find((entry) => entry.index < line)?.index,
-    [orderedToc, line],
-  );
-  const nextMajor = useMemo(
-    () => orderedToc.find((entry) => entry.index > line)?.index,
-    [orderedToc, line],
-  );
-  const visibleToc = useMemo(() => {
-    const query = navigationFilter.trim().toLocaleLowerCase();
-    return orderedToc.filter((entry) => !query || entry.title.toLocaleLowerCase().includes(query));
-  }, [orderedToc, navigationFilter]);
   const visibleCommentators = useMemo(() => {
     const query = commentatorFilter.trim().toLocaleLowerCase();
     return commentators.filter((name) => !query || name.toLocaleLowerCase().includes(query));
@@ -77,8 +85,37 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
   const goToLine = (nextLine: number) => {
     const safeLine = Math.max(1, Math.floor(nextLine));
     setLine(safeLine);
+    setActiveSearchIndex(0);
     updateTab(tab.id, { line: safeLine });
   };
+  const toggleTocNode = (index: number) => {
+    setCollapsedToc((current) => {
+      const next = new Set(current);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  };
+  const toggleCategory = (category: string) => {
+    const current = new Set(selectedCategories ?? availableCategories);
+    if (current.has(category)) current.delete(category);
+    else current.add(category);
+    setSelectedCategories(
+      availableCategories.length > 0 && availableCategories.every((item) => current.has(item))
+        ? null
+        : Array.from(current),
+    );
+  };
+  const changeSearchQuery = (query: string) => {
+    setSearchQuery(query);
+    setActiveSearchIndex(0);
+  };
+  const selectSearchMatch = (index: number) => {
+    if (index < 0 || index >= searchMatches.length) return;
+    setActiveSearchIndex(index);
+  };
+  const previousSearchMatch = () => selectSearchMatch(activeSearchIndex - 1);
+  const nextSearchMatch = () => selectSearchMatch(activeSearchIndex + 1);
   const selectSideTab = (next: SideTab) => {
     setSideTab(next);
     setSidePaneOpen(true);
@@ -167,9 +204,28 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
                   {!toc && !tocError && <Spinner />}
                   {tocError && <div className="p-3 text-sm text-error">{tocError}</div>}
                   {toc && visibleToc.map((entry) => (
-                    <button key={entry.index} type="button" onClick={() => goToLine(entry.index)} aria-current={currentToc?.index === entry.index ? 'location' : undefined} className={`flex min-h-9 w-full items-center rounded-lg px-3 text-start text-sm hover:bg-surface-3 ${currentToc?.index === entry.index ? 'bg-sec-container text-on-sec-container' : 'text-on-surface'}`}>
-                      <span className="min-w-0 flex-1 truncate">{entry.title}</span>
-                    </button>
+                    <div key={entry.index} className="flex min-h-9 items-center gap-1 rounded-lg hover:bg-surface-3">
+                      {entry.hasChildren ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleTocNode(entry.index)}
+                          aria-label={entry.expanded ? `כווץ ${entry.title}` : `הרחב ${entry.title}`}
+                          aria-expanded={entry.expanded}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-on-variant hover:bg-surface-3"
+                        >
+                          <ChevronDown size={15} className={entry.expanded ? '' : '-rotate-90'} />
+                        </button>
+                      ) : <span className="h-8 w-8 shrink-0" />}
+                      <button
+                        type="button"
+                        onClick={() => goToLine(entry.index)}
+                        aria-current={currentToc?.index === entry.index ? 'location' : undefined}
+                        style={{ paddingInlineStart: `${entry.depth * 14}px` }}
+                        className={`min-w-0 flex-1 rounded-lg px-2 py-1.5 text-start text-sm ${currentToc?.index === entry.index ? 'bg-sec-container text-on-sec-container' : 'text-on-surface'}`}
+                      >
+                        <span className="block truncate">{entry.title}</span>
+                      </button>
+                    </div>
                   ))}
                   {toc && visibleToc.length === 0 && <div className="p-3 text-center text-xs text-on-variant">לא נמצאו פרקים</div>}
                 </div>
@@ -177,6 +233,30 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
             )}
             {sideTab === 'filter' && (
               <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                {availableCategories.length > 0 && (
+                  <section className="mb-3 border-b border-outline-variant pb-3">
+                    <div className="mb-2 flex items-center justify-between text-xs font-medium text-on-variant">
+                      <span>סוגי מפרשים</span>
+                      <button type="button" onClick={() => setSelectedCategories(null)} className="text-primary hover:underline">הצג את כל הסוגים</button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {availableCategories.map((category) => {
+                        const selected = selectedCategories === null || selectedCategories.includes(category);
+                        return (
+                          <button
+                            key={category}
+                            type="button"
+                            onClick={() => toggleCategory(category)}
+                            aria-pressed={selected}
+                            className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${selected ? 'border-transparent bg-sec-container text-on-sec-container' : 'border-outline-variant text-on-variant hover:bg-surface-3'}`}
+                          >
+                            {catLabel(category)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
                 <div className="mb-2 flex items-center justify-between gap-2 text-xs text-on-variant">
                   <span>מפרשים זמינים ({commentators.length})</span>
                   <span className="flex items-center gap-2">
@@ -195,14 +275,16 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
               </div>
             )}
             {sideTab === 'search' && (
-              <div className="p-2">
-                <label htmlFor={`commentators-search-${tab.id}`} className="mb-2 block text-xs font-medium text-on-variant">חיפוש במפרשים המוצגים</label>
-                <div className="relative">
-                  <Search size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-on-variant" />
-                  <input id={`commentators-search-${tab.id}`} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="מילה או ביטוי" className="h-9 w-full rounded-lg border border-outline-variant bg-surface pr-9 pl-3 text-sm outline-none focus:border-primary" />
-                </div>
-                <p className="mt-2 text-xs text-on-variant">החיפוש מסנן את פירושי השורה המוצגת</p>
-              </div>
+              <CommentarySearchPane
+                query={searchQuery}
+                matches={searchMatches}
+                activeIndex={activeSearchIndex}
+                onQueryChange={changeSearchQuery}
+                onPrevious={previousSearchMatch}
+                onNext={nextSearchMatch}
+                onSelect={selectSearchMatch}
+                autoFocus
+              />
             )}
           </aside>
         )}
@@ -214,6 +296,10 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
             heRef={currentToc?.title}
             opts={opts}
             allowedCommentators={selectedCommentators}
+            allowedCategories={selectedCategories}
+            onAvailableCategoriesChange={setAvailableCategories}
+            onSearchMatchesChange={setSearchMatches}
+            selectedSearchMatchId={searchMatches[activeSearchIndex]?.id ?? null}
             searchQuery={searchQuery}
             onSearchQueryChange={setSearchQuery}
             expandMode={expandMode}

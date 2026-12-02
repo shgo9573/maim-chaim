@@ -5,6 +5,7 @@ import { api, getUid } from '../api';
 import { useApp } from '../store';
 import type { ID, LinksResponse, CommentaryLink, BookItem } from '../types';
 import { highlight, normalizeHe, processHtml, snippetAround, stripTags, type TextOpts } from '../utils/text';
+import { buildCommentarySearchMatches, commentarySearchResultId, type CommentarySearchMatch } from '../utils/commentarySearch';
 import { Spinner } from './ui';
 import { BookOpen, Check, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, Filter, ListChecks, MoreVertical, PenLine, Scissors, Search, Trash2, X, AlignJustify } from 'lucide-react';
 import { findUniqueCommentaryBook, getCommentaryContextMenuActions, hasNikudOrTeamim, removeNikudAndTeamim, type CommentaryContextMenuActionId } from '../utils/commentaryContextMenu';
@@ -77,6 +78,10 @@ export default function CommentaryPanel({
   opts,
   context = 'text',
   allowedCommentators,
+  allowedCategories,
+  onAvailableCategoriesChange,
+  onSearchMatchesChange,
+  selectedSearchMatchId,
   searchQuery,
   onSearchQueryChange,
   expandMode,
@@ -91,6 +96,10 @@ export default function CommentaryPanel({
   opts: TextOpts;
   context?: 'text' | 'tzurat-hadaf';
   allowedCommentators?: string[] | null;
+  allowedCategories?: string[] | null;
+  onAvailableCategoriesChange?: (categories: string[]) => void;
+  onSearchMatchesChange?: (matches: CommentarySearchMatch[]) => void;
+  selectedSearchMatchId?: string | null;
   searchQuery?: string;
   onSearchQueryChange?: (query: string) => void;
   expandMode?: Expand;
@@ -594,6 +603,9 @@ export default function CommentaryPanel({
   );
   const categoryKeys = useMemo(() => Array.from(new Set(links.map((l) => l.category).filter(Boolean))), [links]);
   const categories = useMemo(() => ['הכל', ...categoryKeys], [categoryKeys]);
+  useEffect(() => {
+    onAvailableCategoriesChange?.(categoryKeys);
+  }, [categoryKeys, onAvailableCategoriesChange]);
   const effCat = cat === '*' ? 'הכל' : cat && categories.includes(cat) ? cat : categoryKeys.includes('COMMENTARY') ? 'COMMENTARY' : 'הכל';
 
   const allSources = useMemo(() => {
@@ -615,6 +627,7 @@ export default function CommentaryPanel({
     const filtered = links.filter(
       (l) => (effCat === 'הכל' || l.category === effCat) && !hidden.has(l.sourceBook) &&
         (!allowedSet || allowedSet.has(l.sourceBook)) &&
+        (!allowedCategories || allowedCategories.includes(l.category)) &&
         (!qn || normalizeHe(stripTags(l.text)).includes(qn) || normalizeHe(l.sourceBook).includes(qn)),
     );
     const groups = new Map<string, CommentaryLink[]>();
@@ -623,7 +636,33 @@ export default function CommentaryPanel({
       groups.get(l.sourceBook)!.push(l);
     }
     return Array.from(groups.entries());
-  }, [links, effCat, hidden, allowedSet, qn]);
+  }, [links, effCat, hidden, allowedSet, allowedCategories, qn]);
+  const linkIndexes = useMemo(() => new Map(links.map((link, index) => [link, index])), [links]);
+  const searchMatches = useMemo(
+    () => buildCommentarySearchMatches(links, q, {
+      allowedCommentators,
+      allowedCategories,
+      hiddenCommentators: hidden,
+      category: effCat,
+    }),
+    [links, q, allowedCommentators, allowedCategories, hidden, effCat],
+  );
+
+  useEffect(() => {
+    onSearchMatchesChange?.(searchMatches);
+  }, [searchMatches, onSearchMatchesChange]);
+
+  useEffect(() => {
+    if (!selectedSearchMatchId) return;
+    const frame = window.requestAnimationFrame(() => {
+      const rows = panelContentRef.current?.querySelectorAll<HTMLElement>('[data-commentary-search-id]');
+      const target = rows ? Array.from(rows).find((row) => row.getAttribute('data-commentary-search-id') === selectedSearchMatchId) : null;
+      if (!target) return;
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [selectedSearchMatchId, searchMatches, line]);
 
   const toggleSource = (s: string) => {
     const next = new Set(hidden);
@@ -954,6 +993,8 @@ export default function CommentaryPanel({
                   <div
                     key={i}
                     data-commentary-item="true"
+                    data-commentary-search-id={commentarySearchResultId(l, linkIndexes.get(l) ?? i)}
+                    className={selectedSearchMatchId === commentarySearchResultId(l, linkIndexes.get(l) ?? i) ? 'rounded-lg bg-sec-container/30 outline outline-1 outline-primary/40' : ''}
                     role="group"
                     tabIndex={0}
                     aria-label={`אפשרויות לפירוש ${src}`}
