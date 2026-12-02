@@ -36,6 +36,7 @@ export default function ToolTabView({ tab }: { tab: ToolTab }) {
         <LexiconSearchTool
           config={ARAMAIC_CONFIG}
           initialQuery={tab.initialQuery}
+          initialQueryId={tab.initialQueryId}
           onInitialQueryConsumed={consumeInitialQuery}
         />
       );
@@ -44,6 +45,7 @@ export default function ToolTabView({ tab }: { tab: ToolTab }) {
         <LexiconSearchTool
           config={ACRONYMS_CONFIG}
           initialQuery={tab.initialQuery}
+          initialQueryId={tab.initialQueryId}
           onInitialQueryConsumed={consumeInitialQuery}
         />
       );
@@ -52,6 +54,7 @@ export default function ToolTabView({ tab }: { tab: ToolTab }) {
         <LexiconSearchTool
           config={BIOGRAPHIES_CONFIG}
           initialQuery={tab.initialQuery}
+          initialQueryId={tab.initialQueryId}
           onInitialQueryConsumed={consumeInitialQuery}
         />
       );
