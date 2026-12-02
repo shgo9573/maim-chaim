@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, ChevronsDownUp, Filter, List, MessageSquareText, MoreVertical, PanelRightClose, PanelRightOpen, Printer, Search, ZoomIn, ZoomOut } from 'lucide-react';
+import { Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, ChevronsDownUp, Filter, List, MessageSquareText, MoreVertical, PanelRightClose, PanelRightOpen, Printer, Search, Type, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { CommentatorsTab, TocEntry } from '../types';
 import { stripTags, type TextOpts } from '../utils/text';
-import { adjustCommentaryFontSize } from '../utils/commentatorsTabActions';
+import { adjustCommentaryFontSize, toggleCommentaryNikud } from '../utils/commentatorsTabActions';
 import CommentaryPanel, { catLabel } from './CommentaryPanel';
 import CommentarySearchPane from './CommentarySearchPane';
 import { buildCommentatorsTocRows, resolveCommentatorsNavigation } from '../utils/commentatorsNavigation';
@@ -19,6 +19,8 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
   const [toc, setToc] = useState<TocEntry[] | null>(null);
   const [tocError, setTocError] = useState('');
   const [commentators, setCommentators] = useState<string[]>([]);
+  const [commentatorGroups, setCommentatorGroups] = useState<Array<{ category: string; names: string[] }>>([]);
+  const [collapsedCommentatorGroups, setCollapsedCommentatorGroups] = useState<Set<string>>(() => new Set());
   const [sidePaneOpen, setSidePaneOpen] = useState(() => window.innerWidth >= 900);
   const [sideTab, setSideTab] = useState<SideTab>('navigation');
   const [navigationFilter, setNavigationFilter] = useState('');
@@ -32,6 +34,7 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
   const [searchMatches, setSearchMatches] = useState<CommentarySearchMatch[]>([]);
   const [activeSearchIndex, setActiveSearchIndex] = useState(0);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [commentaryNikudOverride, setCommentaryNikudOverride] = useState<boolean | null>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
 
   const opts: TextOpts = useMemo(() => {
@@ -43,6 +46,12 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
       holyName: settings.holyNameReplacement,
     };
   }, [settings.nikudPolicy, settings.showNikud, settings.showTeamim, settings.showPunctuation, settings.holyNameReplacement]);
+  const commentaryNikud = commentaryNikudOverride ?? opts.nikud;
+  const commentaryOpts: TextOpts = useMemo(() => ({
+    ...opts,
+    nikud: commentaryNikud,
+    teamim: commentaryNikud && settings.showTeamim,
+  }), [opts, commentaryNikud, settings.showTeamim]);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,6 +74,8 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
     setActiveSearchIndex(0);
     setCollapsedToc(new Set());
     setSelectedCategories(null);
+    setCollapsedCommentatorGroups(new Set());
+    setCommentaryNikudOverride(null);
   }, [tab.id]);
 
   useEffect(() => {
@@ -100,12 +111,31 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
     const query = commentatorFilter.trim().toLocaleLowerCase();
     return commentators.filter((name) => !query || name.toLocaleLowerCase().includes(query));
   }, [commentators, commentatorFilter]);
+  const visibleCommentatorGroups = useMemo(() => {
+    const visible = new Set(visibleCommentators);
+    return commentatorGroups
+      .map((group) => ({ ...group, names: group.names.filter((name) => visible.has(name)) }))
+      .filter((group) => group.names.length > 0);
+  }, [commentatorGroups, visibleCommentators]);
+  const groupedCommentators = useMemo(
+    () => new Set(visibleCommentatorGroups.flatMap((group) => group.names)),
+    [visibleCommentatorGroups],
+  );
+  const ungroupedCommentators = visibleCommentators.filter((name) => !groupedCommentators.has(name));
 
   const goToLine = (nextLine: number) => {
     const safeLine = Math.max(1, Math.floor(nextLine));
     setLine(safeLine);
     setActiveSearchIndex(0);
     updateTab(tab.id, { line: safeLine });
+  };
+  const toggleCommentatorGroup = (category: string) => {
+    setCollapsedCommentatorGroups((current) => {
+      const next = new Set(current);
+      if (next.has(category)) next.delete(category);
+      else next.add(category);
+      return next;
+    });
   };
   const toggleTocNode = (index: number) => {
     setCollapsedToc((current) => {
@@ -238,6 +268,9 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
           </button>
           {actionsOpen && (
             <div role="menu" aria-label="פעולות כרטיסיית מפרשים" className="absolute left-0 top-full z-50 mt-1 w-48 rounded-xl border border-outline-variant bg-surface-1 p-1.5 shadow-xl">
+              <button type="button" role="menuitem" onClick={() => setCommentaryNikudOverride((current) => toggleCommentaryNikud(current, opts.nikud))} aria-pressed={commentaryNikud} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-start text-sm text-on-surface hover:bg-surface-3">
+                <Type size={16} className="text-on-variant" /> {commentaryNikud ? 'הסר ניקוד מהמפרשים' : 'הצג ניקוד במפרשים'}
+              </button>
               <button type="button" role="menuitem" onClick={saveCurrentBookmark} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-start text-sm text-on-surface hover:bg-surface-3">
                 <Bookmark size={16} className="text-on-variant" /> שמור סימנייה לקטע
               </button>
@@ -341,13 +374,39 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
                   </span>
                 </div>
                 <input value={commentatorFilter} onChange={(event) => setCommentatorFilter(event.target.value)} placeholder="חיפוש מפרש" aria-label="חיפוש מפרש" className="mb-2 h-9 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm outline-none focus:border-primary" />
-                {visibleCommentators.map((name) => (
-                  <label key={name} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm hover:bg-surface-3">
-                    <input type="checkbox" checked={selectedCommentators === null || selectedCommentators.includes(name)} onChange={() => toggleCommentator(name)} />
-                    <span className="min-w-0 flex-1 truncate">{name}</span>
-                  </label>
+                {visibleCommentatorGroups.map((group) => (
+                  <section key={group.category} className="mb-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleCommentatorGroup(group.category)}
+                      aria-expanded={!collapsedCommentatorGroups.has(group.category)}
+                      className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-start text-xs font-semibold text-on-variant hover:bg-surface-3"
+                    >
+                      <ChevronDown size={14} className={collapsedCommentatorGroups.has(group.category) ? '-rotate-90' : ''} />
+                      <span className="min-w-0 flex-1">{catLabel(group.category)}</span>
+                      <span className="tabular-nums">{group.names.length}</span>
+                    </button>
+                    {!collapsedCommentatorGroups.has(group.category) && group.names.map((name) => (
+                      <label key={name} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg py-1 pe-2 ps-6 text-sm hover:bg-surface-3">
+                        <input type="checkbox" checked={selectedCommentators === null || selectedCommentators.includes(name)} onChange={() => toggleCommentator(name)} />
+                        <span className="min-w-0 flex-1 truncate">{name}</span>
+                      </label>
+                    ))}
+                  </section>
                 ))}
+                {ungroupedCommentators.length > 0 && (
+                  <section className="mb-2">
+                    <div className="px-2 py-2 text-xs font-semibold text-on-variant">מפרשים נוספים</div>
+                    {ungroupedCommentators.map((name) => (
+                      <label key={name} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm hover:bg-surface-3">
+                        <input type="checkbox" checked={selectedCommentators === null || selectedCommentators.includes(name)} onChange={() => toggleCommentator(name)} />
+                        <span className="min-w-0 flex-1 truncate">{name}</span>
+                      </label>
+                    ))}
+                  </section>
+                )}
                 {commentators.length === 0 && <div className="p-3 text-center text-xs text-on-variant">לא נמצאו מפרשים לספר זה</div>}
+                {commentators.length > 0 && visibleCommentators.length === 0 && <div className="p-3 text-center text-xs text-on-variant">לא נמצאו תוצאות לסינון</div>}
               </div>
             )}
             {sideTab === 'search' && (
@@ -370,10 +429,11 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
             bookTitle={tab.bookTitle}
             line={line}
             heRef={currentToc?.title}
-            opts={opts}
+            opts={commentaryOpts}
             allowedCommentators={selectedCommentators}
             allowedCategories={selectedCategories}
             onAvailableCategoriesChange={setAvailableCategories}
+            onCommentatorCategoriesChange={setCommentatorGroups}
             onSearchMatchesChange={setSearchMatches}
             selectedSearchMatchId={searchMatches[activeSearchIndex]?.id ?? null}
             searchQuery={searchQuery}

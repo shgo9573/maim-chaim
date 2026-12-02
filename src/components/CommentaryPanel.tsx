@@ -80,6 +80,7 @@ export default function CommentaryPanel({
   allowedCommentators,
   allowedCategories,
   onAvailableCategoriesChange,
+  onCommentatorCategoriesChange,
   onSearchMatchesChange,
   selectedSearchMatchId,
   searchQuery,
@@ -98,6 +99,7 @@ export default function CommentaryPanel({
   allowedCommentators?: string[] | null;
   allowedCategories?: string[] | null;
   onAvailableCategoriesChange?: (categories: string[]) => void;
+  onCommentatorCategoriesChange?: (groups: Array<{ category: string; names: string[] }>) => void;
   onSearchMatchesChange?: (matches: CommentarySearchMatch[]) => void;
   selectedSearchMatchId?: string | null;
   searchQuery?: string;
@@ -606,6 +608,20 @@ export default function CommentaryPanel({
   useEffect(() => {
     onAvailableCategoriesChange?.(categoryKeys);
   }, [categoryKeys, onAvailableCategoriesChange]);
+  const commentatorCategories = useMemo(() => {
+    const groups = new Map<string, string[]>();
+    const seen = new Set<string>();
+    for (const link of links) {
+      if (seen.has(link.sourceBook)) continue;
+      seen.add(link.sourceBook);
+      if (!groups.has(link.category)) groups.set(link.category, []);
+      groups.get(link.category)!.push(link.sourceBook);
+    }
+    return Array.from(groups, ([category, names]) => ({ category, names }));
+  }, [links]);
+  useEffect(() => {
+    onCommentatorCategoriesChange?.(commentatorCategories);
+  }, [commentatorCategories, onCommentatorCategoriesChange]);
   const effCat = cat === '*' ? 'הכל' : cat && categories.includes(cat) ? cat : categoryKeys.includes('COMMENTARY') ? 'COMMENTARY' : 'הכל';
 
   const allSources = useMemo(() => {
