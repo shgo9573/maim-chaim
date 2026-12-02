@@ -1050,7 +1050,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         kind: 'tool',
         toolId,
         title: toolLabelById(toolId) || toolId,
-        ...(query ? { initialQuery: query } : {}),
+        ...(query ? { initialQuery: query, initialQueryId: queryId } : {}),
       };
       setTabs((ts) => insertTabAdjacent(ts, tab, activeTabId));
       setActiveTabId(tab.id);
