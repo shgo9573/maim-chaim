@@ -130,7 +130,7 @@ interface Ctx {
   toggleToolsLauncher: () => void;
   closeToolsLauncher: () => void;
   /** פתיחת כלי מובנה כלשונית בעיון (openToolTab) */
-  openToolTab: (toolId: string) => void;
+  openToolTab: (toolId: string, initialQuery?: string) => void;
 }
 
 const AppCtx = createContext<Ctx>(null as unknown as Ctx);
@@ -1033,21 +1033,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const closeToolsLauncher = useCallback(() => setToolsLauncherOpen(false), []);
 
   const openToolTab = useCallback(
-    (toolId: string) => {
+    (toolId: string, initialQuery?: string) => {
       setToolsLauncherOpen(false);
-      // כלי שכבר פתוח בלשונית — רק מפעילים אותה (openToolIds מסומן בכונן)
+      const query = initialQuery?.trim();
+      // כלי שכבר פתוח בלשונית — מעדכנים רק את שאילתת הפתיחה אם נמסרה.
       const existing = tabsRef.current.find((t) => t.kind === 'tool' && t.toolId === toolId) as ToolTab | undefined;
       if (existing) {
+        if (query) updateTab(existing.id, { initialQuery: query });
         setActiveTabId(existing.id);
         setScreen('reading');
         return;
       }
-      const tab: ToolTab = { id: newTabId(), kind: 'tool', toolId, title: toolLabelById(toolId) || toolId };
+      const tab: ToolTab = {
+        id: newTabId(),
+        kind: 'tool',
+        toolId,
+        title: toolLabelById(toolId) || toolId,
+        ...(query ? { initialQuery: query } : {}),
+      };
       setTabs((ts) => insertTabAdjacent(ts, tab, activeTabId));
       setActiveTabId(tab.id);
       setScreen('reading');
     },
-    [setScreen, activeTabId],
+    [setScreen, activeTabId, updateTab],
   );
 
   const recordSearch = useCallback((query: string) => {
