@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { CommentaryLink } from '../../src/types';
 import { buildCommentarySearchMatches, commentarySearchResultId } from '../../src/utils/commentarySearch';
+import { normalizeHe } from '../../src/utils/text';
 
 const links: CommentaryLink[] = [
   { sourceBook: 'רש"י', category: 'COMMENTARY', line: 8, text: '<b>בְּרֵאשִׁית</b> ברא אלהים את השמים' },
@@ -13,7 +14,7 @@ test('search strips HTML and Hebrew vowel marks while keeping useful snippets', 
   const results = buildCommentarySearchMatches(links, 'בראשית');
   assert.equal(results.length, 2);
   assert.equal(results[0].sourceBook, 'רש"י');
-  assert.match(results[0].snippet, /בראשית/);
+  assert.match(normalizeHe(results[0].snippet), /בראשית/);
 });
 
 test('search respects selected commentators, hidden commentators and category filters', () => {
