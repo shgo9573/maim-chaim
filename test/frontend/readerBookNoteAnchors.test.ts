@@ -110,3 +110,13 @@ test('database note indexes follow inline HTML footnotes in the URL contract', (
     null,
   );
 });
+test('keeps the existing source-line projection safe when note positions are unordered', () => {
+  const unorderedNotes: ReaderAnchorNote[] = [
+    { charPos: 8, body: 'אב' },
+    { charPos: 2, body: 'גדו' },
+  ];
+  assert.deepEqual(
+    projectReaderAnchorSpans([{ start: 11, label: 'א' }], unorderedNotes),
+    [{ start: 6, label: 'א' }],
+  );
+});
