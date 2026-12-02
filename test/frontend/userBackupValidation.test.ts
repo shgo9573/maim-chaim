@@ -20,7 +20,7 @@ function validBackup() {
     searches: [
       { id: 'search-1', query: 'שמע ישראל', searchedAt: '2026-11-22T10:00:00.000Z' },
     ],
-    workspaces: [],
+    workspaces: [{ id: 'workspace-1', name: 'שולחן עבודה 1', tabs: [], activeTabId: null }],
     notes: [
       { id: 'note-1', bookId: 1, bookTitle: 'בראשית', noteContent: 'חידוש', updatedAt: '2026-11-22T09:00:00.000Z' },
     ],
@@ -46,8 +46,8 @@ test('valid Web backup preview counts every exported collection', () => {
     personalNotes: 1,
     customStudies: 1,
     calendarEvents: 0,
-    workspaces: 0,
-    total: 6,
+    workspaces: 1,
+    total: 7,
   });
   assert.deepEqual(result.summary.missingSections, []);
   assert.equal(result.summary.exportedAt, '2026-11-22T12:00:00.000Z');
