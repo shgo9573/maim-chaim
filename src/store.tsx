@@ -1036,10 +1036,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (toolId: string, initialQuery?: string) => {
       setToolsLauncherOpen(false);
       const query = initialQuery?.trim();
+      const queryId = query ? newTabId() : undefined;
       // כלי שכבר פתוח בלשונית — מעדכנים רק את שאילתת הפתיחה אם נמסרה.
       const existing = tabsRef.current.find((t) => t.kind === 'tool' && t.toolId === toolId) as ToolTab | undefined;
       if (existing) {
-        if (query) updateTab(existing.id, { initialQuery: query });
+        if (query) updateTab(existing.id, { initialQuery: query, initialQueryId: queryId });
         setActiveTabId(existing.id);
         setScreen('reading');
         return;
