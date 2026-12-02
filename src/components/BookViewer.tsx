@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlignJustify, ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Hash, Info, Link2, MessageSquareText, MoreHorizontal, Navigation, PanelBottom, PanelRight, PanelRightClose, PanelRightOpen, Printer, RotateCcw, ScrollText, Search, TextSearch, TextQuote, X, Copy, ZoomIn, ZoomOut } from 'lucide-react';
+import { AlignJustify, ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Hash, Info, Languages, Link2, MessageSquareText, MoreHorizontal, Navigation, PanelBottom, PanelRight, PanelRightClose, PanelRightOpen, Printer, RotateCcw, ScrollText, Search, TextSearch, TextQuote, X, Copy, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import { useWindowLayout } from '../hooks/useWindowLayout';
@@ -21,6 +21,7 @@ import { decorateReaderLineWithAnchors, mergeReaderAnchorLinks, parseReaderAncho
 import { findUniqueReaderCommentaryBook, groupReaderCommentaryLinks } from '../utils/readerCommentaryContextMenu';
 import { groupReaderReferenceLinks } from '../utils/readerReferenceContextMenu';
 import { findAcronymMatches, getReaderWordAtPoint, isLikelyAcronym, summarizeAcronymMeaning } from '../utils/readerAcronymLookup';
+import { getReaderDictionaryLookupQuery } from '../utils/readerDictionaryContextMenu';
 import ReaderContextIconRow from './ReaderContextIconRow';
 import ReaderCopyAsMenu from './ReaderCopyAsMenu';
 import { getReaderDirectLinkMenuItems } from '../utils/readerDirectLinkMenu';
@@ -195,7 +196,7 @@ function getReaderSelectionForContextMenu(root: HTMLElement, lineNode: HTMLEleme
 }
 
 export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTab; onInitialContentReady?: () => void }) {
-  const { screen, activeTabId, settings, updateSettings, updateTab, addBookmark, saveNote, notes, openSearch, openBookByTitle, openBookInNewTab, openBookInBackground, saveHistory, library, libraryLoading, toast, openTzuratHaDaf } = useApp();
+  const { screen, activeTabId, settings, updateSettings, updateTab, addBookmark, saveNote, notes, openSearch, openBookByTitle, openBookInNewTab, openBookInBackground, saveHistory, library, libraryLoading, toast, openTzuratHaDaf, openToolTab } = useApp();
   const { isCompact, isMobile } = useWindowLayout();
   const [lines, setLines] = useState<ContentLine[]>([]);
   const [anchorLinks, setAnchorLinks] = useState<ReaderAnchorLink[]>([]);
@@ -1243,6 +1244,9 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const acronymEntries = contextMenu && isLikelyAcronym(acronymLookupText)
     ? findAcronymMatches(acronymLookupText)
     : [];
+  const dictionaryLookupQuery = contextMenu
+    ? getReaderDictionaryLookupQuery(contextMenu.text, contextMenu.word)
+    : '';
   const directLinkMenuItems = contextMenu
     ? getReaderDirectLinkMenuItems({
         line: contextMenu.line,
@@ -2859,6 +2863,23 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
               </div>
             )}
 
+            {dictionaryLookupQuery && (
+              <>
+                <div role="separator" className="my-1 border-t border-outline-variant" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right hover:bg-surface-3 focus:bg-surface-3 focus:outline-none"
+                  onClick={() => {
+                    const query = dictionaryLookupQuery;
+                    closeReaderContextMenu();
+                    openToolTab('builtin.aramaic_dictionary', query);
+                  }}
+                >
+                  <Languages size={18} /> חיפוש במילון ארמי-עברי
+                </button>
+              </>
+            )}
             {acronymEntries.length > 0 && (
               <>
                 <div role="separator" className="my-1 border-t border-outline-variant" />
