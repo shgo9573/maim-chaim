@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Filter, List, MessageSquareText, PanelRightClose, PanelRightOpen, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, ChevronsDownUp, Filter, List, MessageSquareText, PanelRightClose, PanelRightOpen, Search } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { CommentatorsTab, TocEntry } from '../types';
@@ -21,6 +21,7 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
   const [commentatorFilter, setCommentatorFilter] = useState('');
   const [selectedCommentators, setSelectedCommentators] = useState<string[] | null>(tab.selectedCommentators ?? null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [expandMode, setExpandMode] = useState<'all' | 'partial' | 'none'>('all');
 
   const opts: TextOpts = useMemo(() => {
     const nikud = settings.nikudPolicy === 'none' ? false : settings.showNikud;
@@ -140,6 +141,9 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
         <button type="button" onClick={() => selectSideTab('search')} title="חיפוש במפרשים" aria-label="חיפוש במפרשים" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3">
           <Search size={17} />
         </button>
+        <button type="button" onClick={() => setExpandMode((mode) => mode === 'all' ? 'none' : 'all')} title={expandMode === 'all' ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'} aria-label={expandMode === 'all' ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'} aria-pressed={expandMode === 'all'} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3">
+          {expandMode === 'all' ? <ChevronsDownUp size={17} /> : <ChevronsUpDown size={17} />}
+        </button>
         <button type="button" onClick={() => openCommentatorsInNewTab({ id: tab.bookId, title: tab.bookTitle, categoryPath: tab.category }, line, selectedCommentators)} title="פתח כרטיסיית מפרשים נוספת" aria-label="פתח כרטיסיית מפרשים נוספת" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3">
           <MessageSquareText size={17} />
         </button>
@@ -175,7 +179,10 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
               <div className="min-h-0 flex-1 overflow-y-auto p-2">
                 <div className="mb-2 flex items-center justify-between gap-2 text-xs text-on-variant">
                   <span>מפרשים זמינים ({commentators.length})</span>
-                  <button type="button" onClick={() => { setSelectedCommentators(null); updateTab(tab.id, { selectedCommentators: null }); }} className="text-primary hover:underline">הצג הכל</button>
+                  <span className="flex items-center gap-2">
+                    <button type="button" onClick={() => { setSelectedCommentators(null); updateTab(tab.id, { selectedCommentators: null }); }} className="text-primary hover:underline">הצג הכל</button>
+                    <button type="button" onClick={() => { setSelectedCommentators([]); updateTab(tab.id, { selectedCommentators: [] }); }} className="text-primary hover:underline">נקה</button>
+                  </span>
                 </div>
                 <input value={commentatorFilter} onChange={(event) => setCommentatorFilter(event.target.value)} placeholder="חיפוש מפרש" aria-label="חיפוש מפרש" className="mb-2 h-9 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm outline-none focus:border-primary" />
                 {visibleCommentators.map((name) => (
@@ -200,7 +207,19 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
           </aside>
         )}
         <main className="min-w-0 flex-1">
-          <CommentaryPanel bookId={tab.bookId} bookTitle={tab.bookTitle} line={line} heRef={currentToc?.title} opts={opts} />
+          <CommentaryPanel
+            bookId={tab.bookId}
+            bookTitle={tab.bookTitle}
+            line={line}
+            heRef={currentToc?.title}
+            opts={opts}
+            allowedCommentators={selectedCommentators}
+            searchQuery={searchQuery}
+            onSearchQueryChange={setSearchQuery}
+            expandMode={expandMode}
+            onExpandModeChange={setExpandMode}
+            showToolbar={false}
+          />
         </main>
       </div>
     </div>

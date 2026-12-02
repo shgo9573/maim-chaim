@@ -196,7 +196,7 @@ function getReaderSelectionForContextMenu(root: HTMLElement, lineNode: HTMLEleme
 }
 
 export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTab; onInitialContentReady?: () => void }) {
-  const { screen, activeTabId, settings, updateSettings, updateTab, addBookmark, saveNote, notes, openSearch, openBookByTitle, openBookInNewTab, openBookInBackground, saveHistory, library, libraryLoading, toast, openTzuratHaDaf, openToolTab } = useApp();
+  const { screen, activeTabId, settings, updateSettings, updateTab, addBookmark, saveNote, notes, openSearch, openBookByTitle, openBookInNewTab, openBookInBackground, openCommentatorsInNewTab, saveHistory, library, libraryLoading, toast, openTzuratHaDaf, openToolTab } = useApp();
   const { isCompact, isMobile } = useWindowLayout();
   const [lines, setLines] = useState<ContentLine[]>([]);
   const [anchorLinks, setAnchorLinks] = useState<ReaderAnchorLink[]>([]);
@@ -2366,7 +2366,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
               }
               style={viewMode === 'below' ? undefined : { ['--cw' as string]: `${commentWidth}%`, order: 3 }}
             >
-              <CommentaryPanel bookId={tab.bookId} bookTitle={title} line={commentLine} heRef={lines.find((l) => l.lineIndex === commentLine)?.heRef} opts={opts} />
+              <CommentaryPanel bookId={tab.bookId} bookTitle={title} line={commentLine} heRef={lines.find((l) => l.lineIndex === commentLine)?.heRef} opts={opts} onOpenInNewTab={() => openCommentatorsInNewTab({ id: tab.bookId, title, categoryPath: tab.category }, commentLine)} />
             </div>
             {/* מפריד MultiSplitView: אזור גרירה 8px, קו 1.5px במרכז (primary בגרירה) */}
             {viewMode === 'side' && (

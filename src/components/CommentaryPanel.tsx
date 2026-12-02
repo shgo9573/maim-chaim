@@ -6,7 +6,7 @@ import { useApp } from '../store';
 import type { ID, LinksResponse, CommentaryLink, BookItem } from '../types';
 import { highlight, normalizeHe, processHtml, snippetAround, stripTags, type TextOpts } from '../utils/text';
 import { Spinner } from './ui';
-import { BookOpen, Check, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Eraser, FilePlus2, FileText, Filter, ListChecks, MoreVertical, PenLine, Scissors, Search, Trash2, X, AlignJustify } from 'lucide-react';
+import { BookOpen, Check, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, Filter, ListChecks, MoreVertical, PenLine, Scissors, Search, Trash2, X, AlignJustify } from 'lucide-react';
 import { findUniqueCommentaryBook, getCommentaryContextMenuActions, hasNikudOrTeamim, removeNikudAndTeamim, type CommentaryContextMenuActionId } from '../utils/commentaryContextMenu';
 import { getPersonalNoteContextMenuActions, type PersonalNoteContextMenuActionId } from '../utils/personalNoteContextMenu';
 import { getPersonalNoteEditorContextMenuActions, type PersonalNoteEditorContextMenuActionId } from '../utils/personalNoteEditorContextMenu';
@@ -69,7 +69,35 @@ function isRashiOrTosafot(name: string): boolean {
   return compact.includes('רשי') || compact.includes('תוספ');
 }
 
-export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, context = 'text' }: { bookId: ID; bookTitle: string; line: number; heRef?: string; opts: TextOpts; context?: 'text' | 'tzurat-hadaf' }) {
+export default function CommentaryPanel({
+  bookId,
+  bookTitle,
+  line,
+  heRef,
+  opts,
+  context = 'text',
+  allowedCommentators,
+  searchQuery,
+  onSearchQueryChange,
+  expandMode,
+  onExpandModeChange,
+  showToolbar = true,
+  onOpenInNewTab,
+}: {
+  bookId: ID;
+  bookTitle: string;
+  line: number;
+  heRef?: string;
+  opts: TextOpts;
+  context?: 'text' | 'tzurat-hadaf';
+  allowedCommentators?: string[] | null;
+  searchQuery?: string;
+  onSearchQueryChange?: (query: string) => void;
+  expandMode?: Expand;
+  onExpandModeChange?: (mode: Expand) => void;
+  showToolbar?: boolean;
+  onOpenInNewTab?: () => void;
+}) {
   const isTzuratHaDaf = context === 'tzurat-hadaf';
   const { library, settings, updateSettings, openBookByTitle, openBookInBackground, openBookInNewTab, openSearch, notes, saveNote, deleteNote, toast } = useApp();
   const [data, setData] = useState<LinksResponse | null>(null);
@@ -79,8 +107,18 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
   const filterStorageKey = `otz_commentary_filters:${getUid()}`;
   const [filterPreferences, setFilterPreferences] = useState<FilterPreferences>(() => readFilterPreferences(filterStorageKey));
   const [showFilter, setShowFilter] = useState(false);
-  const [q, setQ] = useState('');
-  const [expand, setExpand] = useState<Expand>('all');
+  const [localQ, setLocalQ] = useState('');
+  const q = searchQuery ?? localQ;
+  const setQ = (value: string) => {
+    if (onSearchQueryChange) onSearchQueryChange(value);
+    else setLocalQ(value);
+  };
+  const [localExpand, setLocalExpand] = useState<Expand>('all');
+  const expand = expandMode ?? localExpand;
+  const setExpand = (mode: Expand) => {
+    if (onExpandModeChange) onExpandModeChange(mode);
+    else setLocalExpand(mode);
+  };
   const [openItems, setOpenItems] = useState<Set<string>>(new Set());
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
@@ -569,9 +607,15 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
   }, [bookCommentators, links, data?.availableCommentators, isTzuratHaDaf]);
 
   const qn = normalizeHe(q.trim());
+  const allowedSet = useMemo(
+    () => allowedCommentators == null ? null : new Set(allowedCommentators),
+    [allowedCommentators],
+  );
   const visible = useMemo(() => {
     const filtered = links.filter(
-      (l) => (effCat === 'הכל' || l.category === effCat) && !hidden.has(l.sourceBook) && (!qn || normalizeHe(stripTags(l.text)).includes(qn) || normalizeHe(l.sourceBook).includes(qn)),
+      (l) => (effCat === 'הכל' || l.category === effCat) && !hidden.has(l.sourceBook) &&
+        (!allowedSet || allowedSet.has(l.sourceBook)) &&
+        (!qn || normalizeHe(stripTags(l.text)).includes(qn) || normalizeHe(l.sourceBook).includes(qn)),
     );
     const groups = new Map<string, CommentaryLink[]>();
     for (const l of filtered) {
@@ -579,7 +623,7 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
       groups.get(l.sourceBook)!.push(l);
     }
     return Array.from(groups.entries());
-  }, [links, effCat, hidden, qn]);
+  }, [links, effCat, hidden, allowedSet, qn]);
 
   const toggleSource = (s: string) => {
     const next = new Set(hidden);
@@ -664,47 +708,56 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface">
-      <div className="flex items-center gap-1 border-b border-outline-variant px-2 py-1.5">
-        <div className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{data?.dafLabel || heRef || 'מפרשים'}</div>
-        <button onClick={() => setMode('all')} className={`rounded-lg p-1.5 ${expand === 'all' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`} title="פתח הכל">
-          <ChevronsUpDown size={16} />
-        </button>
-        <button onClick={() => setMode('partial')} className={`rounded-lg p-1.5 ${expand === 'partial' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`} title="פתוח חלקי">
-          <AlignJustify size={16} />
-        </button>
-        <button onClick={() => setMode('none')} className={`rounded-lg p-1.5 ${expand === 'none' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`} title="סגור הכל">
-          <ChevronsDownUp size={16} />
-        </button>
-        <button
-          onClick={() => setShowFilter((s) => !s)}
-          className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs ${showFilter || hidden.size ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
-          title="סינון מפרשים (לכל הספר)"
-        >
-          <Filter size={14} /> {hidden.size ? hidden.size : ''}
-        </button>
-      </div>
-
-      <div className="border-b border-outline-variant px-2 py-1.5">
-        <div className="relative">
-          <Search size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-on-variant" />
-          <input
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              if (e.target.value && expand === 'all') setExpand('partial');
-            }}
-            placeholder="חיפוש במפרשים המוצגים"
-            className="h-8 w-full rounded-lg border border-outline-variant bg-surface-1 pr-8 pl-7 text-xs outline-none focus:border-primary"
-          />
-          {q && (
-            <button onClick={() => setQ('')} className="absolute left-2 top-1/2 -translate-y-1/2 text-on-variant">
-              <X size={14} />
+      {showToolbar && (
+        <div className="flex items-center gap-1 border-b border-outline-variant px-2 py-1.5">
+          <div className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{data?.dafLabel || heRef || 'מפרשים'}</div>
+          <button onClick={() => setMode('all')} className={`rounded-lg p-1.5 ${expand === 'all' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`} title="פתח הכל">
+            <ChevronsUpDown size={16} />
+          </button>
+          <button onClick={() => setMode('partial')} className={`rounded-lg p-1.5 ${expand === 'partial' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`} title="פתוח חלקי">
+            <AlignJustify size={16} />
+          </button>
+          <button onClick={() => setMode('none')} className={`rounded-lg p-1.5 ${expand === 'none' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`} title="סגור הכל">
+            <ChevronsDownUp size={16} />
+          </button>
+          <button
+            onClick={() => setShowFilter((s) => !s)}
+            className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs ${showFilter || hidden.size ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
+            title="סינון מפרשים (לכל הספר)"
+          >
+            <Filter size={14} /> {hidden.size ? hidden.size : ''}
+          </button>
+          {onOpenInNewTab && (
+            <button type="button" onClick={onOpenInNewTab} title="פתח כרטיסיית מפרשים" aria-label="פתח כרטיסיית מפרשים" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <ExternalLink size={16} />
             </button>
           )}
         </div>
-      </div>
+      )}
 
-      {categories.length > 2 && (
+      {showToolbar && (
+        <div className="border-b border-outline-variant px-2 py-1.5">
+          <div className="relative">
+            <Search size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-on-variant" />
+            <input
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                if (e.target.value && expand === 'all') setExpand('partial');
+              }}
+              placeholder="חיפוש במפרשים המוצגים"
+              className="h-8 w-full rounded-lg border border-outline-variant bg-surface-1 pr-8 pl-7 text-xs outline-none focus:border-primary"
+            />
+            {q && (
+              <button onClick={() => setQ('')} className="absolute left-2 top-1/2 -translate-y-1/2 text-on-variant">
+                <X size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showToolbar && categories.length > 2 && (
         <div className="flex gap-1.5 overflow-x-auto border-b border-outline-variant px-3 py-2">
           {categories.map((c) => (
             <button
@@ -720,7 +773,7 @@ export default function CommentaryPanel({ bookId, bookTitle, line, heRef, opts, 
         </div>
       )}
 
-      {showFilter && (
+      {showToolbar && showFilter && (
         <div className="max-h-48 overflow-y-auto border-b border-outline-variant px-3 py-2">
           <div className="mb-1.5 flex items-center justify-between text-[11px] text-on-variant">
             <span>מפרשים בספר זה ({allSources.length}) – הסינון נשמר לספר</span>
