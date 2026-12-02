@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Filter, List, MessageSquareText, PanelRightClose, PanelRightOpen, Search } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Filter, List, MessageSquareText, PanelRightClose, PanelRightOpen, Search } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { CommentatorsTab, TocEntry } from '../types';
@@ -91,7 +91,7 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
     updateTab(tab.id, { selectedCommentators: selected });
   };
 
-  const tabButton = (key: SideTab, label: string, icon: React.ReactNode) => (
+  const tabButton = (key: SideTab, label: string, icon: ReactNode) => (
     <button
       key={key}
       type="button"
