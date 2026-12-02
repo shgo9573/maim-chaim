@@ -89,8 +89,8 @@ test('injects a range URL for a citation that crosses the note body', () => {
 test('database note indexes follow inline HTML footnotes in the URL contract', () => {
   const line = '<sup class="footnote-marker">1</sup><i class="footnote">הערה פנימית</i>';
   const databaseNotes = [
-    { charPos: 10, body: 'הערה ממסד 1' },
-    { charPos: 20, body: 'הערה ממסד 2' },
+    { noteIndex: 0, charPos: 10, hasMarker: true, body: 'הערה ממסד 1' },
+    { noteIndex: 1, charPos: 20, hasMarker: true, body: 'הערה ממסד 2' },
   ] as ContentLineNote[];
   assert.equal(extractReaderInlineBookNotes(line).length, 1);
   assert.equal(
