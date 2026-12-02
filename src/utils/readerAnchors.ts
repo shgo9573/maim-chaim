@@ -133,19 +133,43 @@ function visibleCharCount(html: string): number {
 export function projectReaderAnchorSpans(
   spans: readonly ReaderAnchorSpan[],
   notes: readonly ReaderAnchorNote[],
+  noteIndex?: number,
 ): ReaderAnchorSpan[] {
-  if (!notes.length) return [...spans];
+  if (!notes.length) return noteIndex === undefined ? [...spans] : [];
   if (notes.some((note) => !Number.isSafeInteger(note.charPos) || note.charPos < 0)) return [];
   const starts: number[] = [];
   const ends: number[] = [];
   const prefix: number[] = [0];
-  let ordered = true;
   for (let i = 0; i < notes.length; i++) {
-    if (i > 0 && notes[i].charPos < notes[i - 1].charPos) ordered = false;
     starts[i] = notes[i].charPos + prefix[i];
     prefix[i + 1] = prefix[i] + visibleCharCount(notes[i].body);
     ends[i] = notes[i].charPos + prefix[i + 1];
   }
+
+  // Native Otzaria also renders anchors inside a database footnote body.
+  // In that case offsets are projected into that one body, not back into
+  // the surrounding source line.
+  if (noteIndex !== undefined) {
+    if (!Number.isSafeInteger(noteIndex) || noteIndex < 0 || noteIndex >= notes.length) return [];
+    const bodyStart = starts[noteIndex];
+    const bodyEnd = ends[noteIndex];
+    const projected: ReaderAnchorSpan[] = [];
+    for (const span of spans) {
+      if (!Number.isSafeInteger(span.start) || span.start < 0) continue;
+      if (span.end == null) {
+        if (bodyStart < span.start && span.start < bodyEnd) {
+          projected.push({ ...span, start: span.start - bodyStart });
+        }
+        continue;
+      }
+      if (!Number.isSafeInteger(span.end) || span.end <= span.start) continue;
+      const start = Math.max(span.start, bodyStart);
+      const end = Math.min(span.end, bodyEnd);
+      if (end > start) projected.push({ ...span, start: start - bodyStart, end: end - bodyStart });
+    }
+    return projected;
+  }
+
   const before = (at: number) => {
     let low = 0, high = starts.length;
     while (low < high) {
@@ -157,19 +181,10 @@ export function projectReaderAnchorSpans(
   };
   const inside = (at: number, i: number) => starts[i] < at && at < ends[i];
   const inBody = (at: number) => {
-    if (!ordered) return starts.some((_, i) => inside(at, i));
     const count = before(at);
     return count > 0 && inside(at, count - 1);
   };
   const stored = (at: number) => {
-    if (!ordered) {
-      let shift = 0;
-      for (let i = 0; i < starts.length && starts[i] < at; i++) {
-        if (at < ends[i]) return starts[i] - shift;
-        shift += ends[i] - starts[i];
-      }
-      return at - shift;
-    }
     const count = before(at);
     if (count > 0 && at < ends[count - 1]) return starts[count - 1] - prefix[count - 1];
     return at - prefix[count];
@@ -188,7 +203,6 @@ export function projectReaderAnchorSpans(
   }
   return result;
 }
-
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/gu, (character) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -381,6 +395,7 @@ export function decorateReaderLineWithAnchors(
   zeroBasedLine: number,
   allAnchors: readonly ReaderAnchorLink[],
   notes: readonly ReaderAnchorNote[] = [],
+  noteIndex?: number,
 ): string {
   const lineNumber = zeroBasedLine + 1;
   const links = allAnchors.filter((link) => link.lineIndex === lineNumber);
@@ -394,7 +409,7 @@ export function decorateReaderLineWithAnchors(
     const sourceSpans = link.anchorSpans?.length
       ? link.anchorSpans
       : [{ start: link.anchorStart, end: link.anchorEnd, label: link.anchorLabel }];
-    const spans = projectReaderAnchorSpans(sourceSpans, notes);
+    const spans = projectReaderAnchorSpans(sourceSpans, notes, noteIndex);
     for (const span of spans) {
       if (!Number.isSafeInteger(span.start) || span.start < 0) continue;
       const hrefBase = `otzaria://anchor?ref=${zeroBasedLine}_${linkIndex}`;
