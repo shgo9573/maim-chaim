@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, ChevronsDownUp, Filter, List, MessageSquareText, PanelRightClose, PanelRightOpen, Search } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, ChevronsDownUp, Filter, List, MessageSquareText, MoreVertical, PanelRightClose, PanelRightOpen, Printer, Search, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { CommentatorsTab, TocEntry } from '../types';
-import { type TextOpts } from '../utils/text';
+import { stripTags, type TextOpts } from '../utils/text';
+import { adjustCommentaryFontSize } from '../utils/commentatorsTabActions';
 import CommentaryPanel, { catLabel } from './CommentaryPanel';
 import CommentarySearchPane from './CommentarySearchPane';
 import { buildCommentatorsTocRows, resolveCommentatorsNavigation } from '../utils/commentatorsNavigation';
@@ -13,7 +14,7 @@ import { Spinner } from './ui';
 type SideTab = 'navigation' | 'filter' | 'search';
 
 export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
-  const { settings, updateTab, openCommentatorsInNewTab } = useApp();
+  const { settings, updateSettings, updateTab, openCommentatorsInNewTab, addBookmark, toast } = useApp();
   const [line, setLine] = useState(tab.line);
   const [toc, setToc] = useState<TocEntry[] | null>(null);
   const [tocError, setTocError] = useState('');
@@ -30,6 +31,8 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
   const [selectedCategories, setSelectedCategories] = useState<string[] | null>(null);
   const [searchMatches, setSearchMatches] = useState<CommentarySearchMatch[]>([]);
   const [activeSearchIndex, setActiveSearchIndex] = useState(0);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
 
   const opts: TextOpts = useMemo(() => {
     const nikud = settings.nikudPolicy === 'none' ? false : settings.showNikud;
@@ -67,6 +70,22 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
   useEffect(() => {
     setActiveSearchIndex((current) => searchMatches.length === 0 ? 0 : Math.min(current, searchMatches.length - 1));
   }, [searchMatches.length]);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!actionsRef.current?.contains(event.target as Node)) setActionsOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setActionsOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [actionsOpen]);
 
   const orderedToc = useMemo(() => [...(toc || [])].sort((a, b) => a.index - b.index), [toc]);
   const navigation = useMemo(() => resolveCommentatorsNavigation(orderedToc, line), [orderedToc, line]);
@@ -116,6 +135,27 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
   };
   const previousSearchMatch = () => selectSearchMatch(activeSearchIndex - 1);
   const nextSearchMatch = () => selectSearchMatch(activeSearchIndex + 1);
+  const changeCommentaryFontSize = (delta: number) => {
+    updateSettings({ commentaryFontSize: adjustCommentaryFontSize(settings.commentaryFontSize, delta) });
+  };
+  const saveCurrentBookmark = async () => {
+    setActionsOpen(false);
+    try {
+      const response = await api.content(tab.bookId, line, line);
+      const currentLine = response.lines.find((item) => item.lineIndex === line) ?? response.lines[0];
+      await addBookmark({
+        bookId: tab.bookId,
+        bookTitle: tab.bookTitle,
+        lineIndex: line,
+        textSnippet: stripTags(currentLine?.content || '').slice(0, 120),
+        heRef: currentLine?.heRef || '',
+        category: tab.category || '',
+      });
+      toast('הסימנייה נשמרה');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'לא ניתן לשמור סימנייה');
+    }
+  };
   const selectSideTab = (next: SideTab) => {
     setSideTab(next);
     setSidePaneOpen(true);
@@ -184,6 +224,42 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
         <button type="button" onClick={() => openCommentatorsInNewTab({ id: tab.bookId, title: tab.bookTitle, categoryPath: tab.category }, line, selectedCommentators)} title="פתח כרטיסיית מפרשים נוספת" aria-label="פתח כרטיסיית מפרשים נוספת" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3">
           <MessageSquareText size={17} />
         </button>
+        <div className="relative shrink-0" ref={actionsRef}>
+          <button
+            type="button"
+            onClick={() => setActionsOpen((open) => !open)}
+            title="פעולות נוספות"
+            aria-label="פעולות נוספות"
+            aria-haspopup="menu"
+            aria-expanded={actionsOpen}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <MoreVertical size={17} />
+          </button>
+          {actionsOpen && (
+            <div role="menu" aria-label="פעולות כרטיסיית מפרשים" className="absolute left-0 top-full z-50 mt-1 w-48 rounded-xl border border-outline-variant bg-surface-1 p-1.5 shadow-xl">
+              <button type="button" role="menuitem" onClick={saveCurrentBookmark} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-start text-sm text-on-surface hover:bg-surface-3">
+                <Bookmark size={16} className="text-on-variant" /> שמור סימנייה לקטע
+              </button>
+              <button type="button" role="menuitem" onClick={() => { setActionsOpen(false); window.print(); }} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-start text-sm text-on-surface hover:bg-surface-3">
+                <Printer size={16} className="text-on-variant" /> הדפסה
+              </button>
+              <div className="my-1 border-t border-outline-variant" />
+              <div className="flex items-center justify-between gap-2 px-2.5 py-1 text-xs text-on-variant">
+                <span>גודל גופן מפרשים</span>
+                <span className="tabular-nums">{settings.commentaryFontSize || 18}px</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <button type="button" role="menuitem" disabled={(settings.commentaryFontSize || 18) <= 10} onClick={() => changeCommentaryFontSize(-1)} aria-label="הקטן גופן מפרשים" className="flex h-8 flex-1 items-center justify-center rounded-lg text-on-surface hover:bg-surface-3 disabled:opacity-35">
+                  <ZoomOut size={16} />
+                </button>
+                <button type="button" role="menuitem" disabled={(settings.commentaryFontSize || 18) >= 40} onClick={() => changeCommentaryFontSize(1)} aria-label="הגדל גופן מפרשים" className="flex h-8 flex-1 items-center justify-center rounded-lg text-on-surface hover:bg-surface-3 disabled:opacity-35">
+                  <ZoomIn size={16} />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </header>
 
       <div className="relative flex min-h-0 flex-1">
