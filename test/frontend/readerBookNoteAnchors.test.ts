@@ -6,8 +6,10 @@ import {
   projectReaderAnchorSpans,
 } from '../../src/utils/readerAnchors';
 import {
+  decorateReaderLineWithBookNoteLinks,
   extractReaderInlineBookNotes,
   resolveReaderBookNoteDatabaseIndex,
+  resolveReaderBookNotePreview,
 } from '../../src/utils/readerBookNotes';
 import type { ContentLineNote } from '../../src/types';
 
@@ -118,5 +120,17 @@ test('keeps the existing source-line projection safe when note positions are uno
   assert.deepEqual(
     projectReaderAnchorSpans([{ start: 11, label: 'א' }], unorderedNotes),
     [{ start: 6, label: 'א' }],
+  );
+});
+test('creates a native book-note marker and resolves its database body', () => {
+  const line = '<sup class="footnote-marker">א</sup> טקסט';
+  const databaseNotes = [
+    { noteIndex: 0, charPos: 0, hasMarker: true, body: 'גוף הערה עם ציטוט' },
+  ] as ContentLineNote[];
+  const linked = decorateReaderLineWithBookNoteLinks(line, 4, databaseNotes);
+  assert.match(linked, /href="otzaria:\/\/book-note\?line=4&note=0"/u);
+  assert.equal(
+    resolveReaderBookNotePreview('otzaria://book-note?line=4&note=0', 4, line, databaseNotes),
+    'גוף הערה עם ציטוט',
   );
 });
