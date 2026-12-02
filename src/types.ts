@@ -428,6 +428,8 @@ export interface ToolTab {
   title: string;
   /** One-shot query supplied by a reader context-menu action. */
   initialQuery?: string;
+  /** Unique token prevents duplicate auto-searches and allows repeating the same query. */
+  initialQueryId?: string;
 }
 
 export type Tab = BookTab | SearchTab | TzuratHaDafTab | ToolTab;
