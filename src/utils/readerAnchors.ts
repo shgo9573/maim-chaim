@@ -140,7 +140,9 @@ export function projectReaderAnchorSpans(
   const starts: number[] = [];
   const ends: number[] = [];
   const prefix: number[] = [0];
+  let ordered = true;
   for (let i = 0; i < notes.length; i++) {
+    if (i > 0 && notes[i].charPos < notes[i - 1].charPos) ordered = false;
     starts[i] = notes[i].charPos + prefix[i];
     prefix[i + 1] = prefix[i] + visibleCharCount(notes[i].body);
     ends[i] = notes[i].charPos + prefix[i + 1];
@@ -181,10 +183,19 @@ export function projectReaderAnchorSpans(
   };
   const inside = (at: number, i: number) => starts[i] < at && at < ends[i];
   const inBody = (at: number) => {
+    if (!ordered) return starts.some((_, i) => inside(at, i));
     const count = before(at);
     return count > 0 && inside(at, count - 1);
   };
   const stored = (at: number) => {
+    if (!ordered) {
+      let shift = 0;
+      for (let i = 0; i < starts.length && starts[i] < at; i++) {
+        if (at < ends[i]) return starts[i] - shift;
+        shift += ends[i] - starts[i];
+      }
+      return at - shift;
+    }
     const count = before(at);
     if (count > 0 && at < ends[count - 1]) return starts[count - 1] - prefix[count - 1];
     return at - prefix[count];
