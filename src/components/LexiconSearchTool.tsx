@@ -27,10 +27,12 @@ function matchesText(haystack: string | undefined, needles: string[]): boolean {
 export default function LexiconSearchTool({
   config,
   initialQuery,
+  initialQueryId,
   onInitialQueryConsumed,
 }: {
   config: LexiconToolConfig;
   initialQuery?: string;
+  initialQueryId?: string;
   onInitialQueryConsumed?: () => void;
 }) {
   const { library, libraryLoading, openBookInNewTab, settings } = useApp();
@@ -40,6 +42,7 @@ export default function LexiconSearchTool({
   const [error, setError] = useState('');
   const [searched, setSearched] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const consumedInitialQueryIdRef = useRef<string | null>(null);
 
   const lexiconBooks = useMemo(
     () => (library?.books ?? []).filter((b) => config.matchBook(b)),
@@ -87,11 +90,17 @@ export default function LexiconSearchTool({
 
   useEffect(() => {
     const query = initialQuery?.trim() ?? '';
-    if (!query || libraryLoading) return;
+    if (
+      !query ||
+      !initialQueryId ||
+      libraryLoading ||
+      consumedInitialQueryIdRef.current === initialQueryId
+    ) return;
+    consumedInitialQueryIdRef.current = initialQueryId;
     setQuery(query);
     onInitialQueryConsumed?.();
     void run(query);
-  }, [initialQuery, libraryLoading, onInitialQueryConsumed, run]);
+  }, [initialQuery, initialQueryId, libraryLoading, onInitialQueryConsumed, run]);
 
   const textOpts = { nikud: settings.showNikud, teamim: settings.showTeamim, punctuation: settings.showPunctuation, holyName: settings.holyNameReplacement };
 
