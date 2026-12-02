@@ -5,7 +5,9 @@ import {
   cloneWorkspaceTabs,
   moveTabsBetweenWorkspaces,
   normalizeWorkspaceList,
+  planWorkspaceImport,
   snapshotWorkspace,
+  snapshotWorkspaceList,
   uniqueWorkspaceName,
   validateWorkspaceName,
 } from '../../src/utils/workspaces';
@@ -13,6 +15,7 @@ import {
 const book: Tab = { id: 'book-1', kind: 'book', bookId: 7, title: 'בראשית', line: 12 };
 const search: Tab = { id: 'search-1', kind: 'search', title: 'חיפוש', query: 'שמע' };
 const daf: Tab = { id: 'daf-1', kind: 'tzurat-hadaf', title: 'צורת הדף', bookId: 9, tractate: 'ברכות', daf: 4, amud: 'b' };
+const tool: Tab = { id: 'tool-1', kind: 'tool', toolId: 'builtin.gematria', title: 'מחשבון גימטריה' };
 const first: Workspace = { id: 'first', name: 'שולחן עבודה 1', tabs: [book, search, daf], activeTabId: 'search-1', isPinned: false };
 const second: Workspace = { id: 'second', name: 'לימוד', tabs: [], activeTabId: null, isPinned: false };
 
@@ -73,4 +76,45 @@ test('moving to an unknown workspace or moving the active workspace to itself is
   assert.equal(moveTabsBetweenWorkspaces([first], 'first', [book], 'book-1', ['book-1'], 'missing'), null);
   assert.equal(moveTabsBetweenWorkspaces([first], 'first', [book], 'book-1', ['book-1'], 'first'), null);
   assert.equal(moveTabsBetweenWorkspaces([first, second], 'first', [book], 'book-1', ['missing'], 'second'), null);
+});
+
+
+test('workspace snapshots include the active live tabs and clone inactive snapshots', () => {
+  const snapshots = snapshotWorkspaceList([first, second], 'first', [tool], 'tool-1');
+  assert.deepEqual(snapshots[0].tabs, [tool]);
+  assert.equal(snapshots[0].activeTabId, 'tool-1');
+  assert.deepEqual(snapshots[1].tabs, []);
+  assert.notEqual(snapshots[1].tabs, second.tabs);
+});
+
+test('workspace normalization preserves built-in tool tabs', () => {
+  const normalized = normalizeWorkspaceList([
+    { ...second, tabs: [tool], activeTabId: 'tool-1' },
+  ]);
+  assert.deepEqual(normalized[0].tabs, [tool]);
+  assert.equal(normalized[0].activeTabId, 'tool-1');
+});
+
+test('workspace merge skips duplicate ids, renames name collisions and keeps the local active workspace', () => {
+  const incoming = [
+    { ...second, name: first.name, tabs: [tool], activeTabId: 'tool-1' },
+    { id: 'third', name: 'לימוד נוסף', tabs: [], activeTabId: null, isPinned: false },
+  ];
+  const plan = planWorkspaceImport([first], incoming, 'merge', 'first');
+  assert.equal(plan.added, 2);
+  assert.equal(plan.activeWorkspaceId, 'first');
+  assert.equal(plan.workspaces[1].name, 'שולחן עבודה 1 (ממכשיר אחר)');
+  assert.deepEqual(plan.workspaces[1].tabs, [tool]);
+
+  const repeated = planWorkspaceImport(plan.workspaces, incoming, 'merge', 'first');
+  assert.equal(repeated.added, 0);
+  assert.equal(repeated.workspaces.length, 3);
+});
+
+test('workspace replacement restores the selected workspace and its open tool tab', () => {
+  const incoming = [{ ...second, tabs: [tool], activeTabId: 'tool-1' }];
+  const plan = planWorkspaceImport([first], incoming, 'replace', 'second');
+  assert.equal(plan.added, 1);
+  assert.equal(plan.activeWorkspaceId, 'second');
+  assert.deepEqual(plan.workspaces, incoming);
 });
