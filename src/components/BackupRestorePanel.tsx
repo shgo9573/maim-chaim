@@ -164,7 +164,7 @@ export default function BackupRestorePanel() {
       <section className="rounded-lg border border-outline-variant bg-surface-1 p-5">
         <div className="mb-1 font-medium">יצירת גיבוי</div>
         <p className="mb-3 text-sm text-on-variant">
-          הורדת קובץ JSON הכולל סימניות, היסטוריה, חיפושים, הערות והגדרות אישיות.
+          הורדת קובץ JSON הכולל סימניות, היסטוריה, חיפושים, הערות, הגדרות אישיות, שולחנות עבודה והכרטיסיות הפתוחות בכל שולחן.
         </p>
         <Btn variant="filled" onClick={download} disabled={busy}>
           <Download size={16} /> {busy ? 'מכין…' : 'הורד גיבוי'}
