@@ -22,6 +22,7 @@ import {
   moveTabsBetweenWorkspaces,
   normalizeWorkspaceList,
   snapshotWorkspace,
+  planWorkspaceImport,
   uniqueWorkspaceName,
   validateWorkspaceName,
 } from './utils/workspaces';
@@ -69,6 +70,7 @@ interface Ctx {
   switchWorkspace: (id: string) => boolean;
   togglePinWorkspace: (id: string) => boolean;
   saveWorkspaceSnapshot: () => boolean;
+  importWorkspaces: (incoming: Workspace[], mode: 'merge' | 'replace', currentWorkspaceId?: string | null) => number;
   moveTabsToWorkspace: (tabIds: string[], targetWorkspaceId: string) => boolean;
   recentlyClosedTabs: Tab[];
   activeTabId: string | null;
@@ -350,6 +352,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
       : workspace));
     return true;
   }, [persistWorkspaceList]);
+
+  const importWorkspaces = useCallback((
+    incoming: Workspace[],
+    mode: 'merge' | 'replace',
+    requestedActiveWorkspaceId?: string | null,
+  ) => {
+    const currentSnapshot = workspacesRef.current.map((workspace) =>
+      workspace.id === activeWorkspaceRef.current
+        ? snapshotWorkspace(workspace, tabsRef.current, activeTabRef.current)
+        : snapshotWorkspace(workspace, workspace.tabs, workspace.activeTabId),
+    );
+    const selectedWorkspaceId = mode === 'replace'
+      ? requestedActiveWorkspaceId ?? null
+      : activeWorkspaceRef.current;
+    const plan = planWorkspaceImport(currentSnapshot, incoming, mode, selectedWorkspaceId);
+    if (plan.workspaces.length === 0 || !plan.activeWorkspaceId) return 0;
+
+    persistWorkspaceList(plan.workspaces);
+    if (mode === 'replace') {
+      const selected = plan.workspaces.find((workspace) => workspace.id === plan.activeWorkspaceId);
+      if (!selected) return 0;
+      const restoredTabs = cloneWorkspaceTabs(selected.tabs);
+      const restoredActiveTabId = selected.activeTabId && restoredTabs.some((tab) => tab.id === selected.activeTabId)
+        ? selected.activeTabId
+        : restoredTabs[0]?.id ?? null;
+      activeWorkspaceRef.current = selected.id;
+      setActiveWorkspaceId(selected.id);
+      try { sessionStorage.setItem('otz_active_workspace', selected.id); } catch { /* unavailable */ }
+      setTabs(restoredTabs);
+      setActiveTabId(restoredActiveTabId);
+      setScreen(restoredTabs.length > 0 ? 'reading' : 'library');
+    }
+    return plan.added;
+  }, [persistWorkspaceList, setScreen]);
 
   const moveTabsToWorkspace = useCallback((tabIds: string[], targetWorkspaceId: string) => {
     const result = moveTabsBetweenWorkspaces(
@@ -1229,7 +1265,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       screen, setScreen, library, libraryLoading, libraryError, reloadLibrary: loadLibrary,
       settings, updateSettings, replaceSettings, resetSettings,
-      tabs, workspaces, activeWorkspaceId, createWorkspace, renameWorkspace, deleteWorkspace, switchWorkspace, togglePinWorkspace, saveWorkspaceSnapshot, moveTabsToWorkspace,
+      tabs, workspaces, activeWorkspaceId, createWorkspace, renameWorkspace, deleteWorkspace, switchWorkspace, togglePinWorkspace, saveWorkspaceSnapshot, importWorkspaces, moveTabsToWorkspace,
       recentlyClosedTabs: listRecentlyClosedTabs(closedTabEntries), activeTabId, setActiveTab, reorderTab, togglePinTab, closeTab, closeTabs, duplicateTab, closeAllTabs, restoreClosedTab, clearRecentlyClosedTabs, updateTab, openTzuratHaDaf, openBook, openBookInNewTab, openBookInBackground, openBooksInReadingTabs, openBookInActiveTab, openBookByTitle, openSearch, searchWindowOpen, openSearchWindow, closeSearchWindow, runComposedSearch,
       recentSearches, recordSearch, removeRecentSearch, clearRecentSearches,
       bookmarks, history, refreshUser, addBookmark, removeBookmark, saveHistory, clearHistory,
@@ -1239,7 +1275,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast, toastMsg, dialog, setDialog,
       toolsLauncherOpen, toggleToolsLauncher, closeToolsLauncher, openToolTab,
     }),
-    [screen, setScreen, library, libraryLoading, libraryError, loadLibrary, settings, updateSettings, replaceSettings, resetSettings, tabs, workspaces, activeWorkspaceId, createWorkspace, renameWorkspace, deleteWorkspace, switchWorkspace, togglePinWorkspace, saveWorkspaceSnapshot, moveTabsToWorkspace, closedTabEntries, activeTabId, setActiveTab, reorderTab, togglePinTab, closeTab, closeTabs, duplicateTab, closeAllTabs, restoreClosedTab, clearRecentlyClosedTabs, updateTab, openTzuratHaDaf, openBook, openBookInNewTab, openBookInBackground, openBooksInReadingTabs, openBookInActiveTab, openBookByTitle, openSearch, searchWindowOpen, openSearchWindow, closeSearchWindow, runComposedSearch, recentSearches, recordSearch, removeRecentSearch, clearRecentSearches, bookmarks, history, refreshUser, addBookmark, removeBookmark, saveHistory, clearHistory, setVisibleBookmarks, setVisibleHistory, removeHistoryItem, notes, saveNote, deleteNote, account, signOut, toast, toastMsg, dialog, toolsLauncherOpen, toggleToolsLauncher, closeToolsLauncher, openToolTab],
+    [screen, setScreen, library, libraryLoading, libraryError, loadLibrary, settings, updateSettings, replaceSettings, resetSettings, tabs, workspaces, activeWorkspaceId, createWorkspace, renameWorkspace, deleteWorkspace, switchWorkspace, togglePinWorkspace, saveWorkspaceSnapshot, importWorkspaces, moveTabsToWorkspace, closedTabEntries, activeTabId, setActiveTab, reorderTab, togglePinTab, closeTab, closeTabs, duplicateTab, closeAllTabs, restoreClosedTab, clearRecentlyClosedTabs, updateTab, openTzuratHaDaf, openBook, openBookInNewTab, openBookInBackground, openBooksInReadingTabs, openBookInActiveTab, openBookByTitle, openSearch, searchWindowOpen, openSearchWindow, closeSearchWindow, runComposedSearch, recentSearches, recordSearch, removeRecentSearch, clearRecentSearches, bookmarks, history, refreshUser, addBookmark, removeBookmark, saveHistory, clearHistory, setVisibleBookmarks, setVisibleHistory, removeHistoryItem, notes, saveNote, deleteNote, account, signOut, toast, toastMsg, dialog, toolsLauncherOpen, toggleToolsLauncher, closeToolsLauncher, openToolTab],
   );
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
