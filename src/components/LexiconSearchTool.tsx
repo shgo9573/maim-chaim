@@ -9,6 +9,7 @@ import type { BookItem, SearchResultItem } from '../types';
 import { processHtml } from '../utils/text';
 import { fontStack } from './CommentaryPanel';
 import { Spinner } from './ui';
+import { buildLexiconSearchPlan } from '../utils/lexiconSearch';
 
 export interface LexiconToolConfig {
   placeholder: string;
@@ -23,8 +24,16 @@ function matchesText(haystack: string | undefined, needles: string[]): boolean {
   return needles.some((n) => s.includes(n));
 }
 
-export default function LexiconSearchTool({ config }: { config: LexiconToolConfig }) {
-  const { library, openBookInNewTab, settings } = useApp();
+export default function LexiconSearchTool({
+  config,
+  initialQuery,
+  onInitialQueryConsumed,
+}: {
+  config: LexiconToolConfig;
+  initialQuery?: string;
+  onInitialQueryConsumed?: () => void;
+}) {
+  const { library, libraryLoading, openBookInNewTab, settings } = useApp();
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<SearchResultItem[] | null>(null);
@@ -42,16 +51,24 @@ export default function LexiconSearchTool({ config }: { config: LexiconToolConfi
     async (text: string) => {
       const q = text.trim();
       if (!q) return;
+      const plan = buildLexiconSearchPlan(q, bookIds);
+      if (!plan) {
+        setLoading(false);
+        setError('');
+        setSearched(q);
+        setResults([]);
+        return;
+      }
       setLoading(true);
       setError('');
-      setSearched(q);
+      setSearched(plan.query);
       try {
         const r = await api.search({
-          query: q,
+          query: plan.query,
           limit: 60,
           offset: 0,
           sortBy: 'relevance',
-          ...(bookIds.length > 0 ? { book_ids: bookIds } : {}),
+          book_ids: plan.bookIds,
         });
         setResults(r.results);
       } catch (e) {
@@ -67,6 +84,14 @@ export default function LexiconSearchTool({ config }: { config: LexiconToolConfi
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  useEffect(() => {
+    const query = initialQuery?.trim() ?? '';
+    if (!query || libraryLoading) return;
+    setQuery(query);
+    onInitialQueryConsumed?.();
+    void run(query);
+  }, [initialQuery, libraryLoading, onInitialQueryConsumed, run]);
 
   const textOpts = { nikud: settings.showNikud, teamim: settings.showTeamim, punctuation: settings.showPunctuation, holyName: settings.holyNameReplacement };
 
@@ -90,7 +115,11 @@ export default function LexiconSearchTool({ config }: { config: LexiconToolConfi
               className="h-9 w-full rounded-lg border-none bg-[var(--c-hover)] ps-8 pe-3 text-[13px] text-on-surface outline-none placeholder:text-on-variant focus:bg-primary/10"
             />
           </div>
-          <button type="submit" className="h-9 rounded-lg bg-primary px-4 text-[13px] font-medium text-on-primary hover:brightness-95">
+          <button
+            type="submit"
+            disabled={!query.trim() || bookIds.length === 0}
+            className="h-9 rounded-lg bg-primary px-4 text-[13px] font-medium text-on-primary hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40"
+          >
             חיפוש
           </button>
         </form>
@@ -102,7 +131,9 @@ export default function LexiconSearchTool({ config }: { config: LexiconToolConfi
         {loading && <Spinner label="מחפש..." />}
         {error && !loading && <div className="m-4 rounded-lg bg-surface-2 p-4 text-sm text-error">{error}</div>}
         {!loading && !error && results && results.length === 0 && (
-          <div className="p-8 text-center text-sm text-on-variant">לא נמצאו תוצאות עבור "{searched}"</div>
+          <div className="p-8 text-center text-sm text-on-variant">
+            {bookIds.length === 0 ? config.emptyHint : `לא נמצאו תוצאות עבור "${searched}"`}
+          </div>
         )}
         {!loading && !error && results && results.length > 0 && (
           <div className="mx-auto flex max-w-[900px] flex-col gap-2">
