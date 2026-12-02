@@ -99,11 +99,17 @@ export default function CommentaryAnchorText({
     }
 
     setAnchorData({ status: 'loading', anchors: [], notes: [], bookNotes: [] });
-    void Promise.all([
-      api.anchors(sourceBook.id, link.line, link.line),
-      api.content(sourceBook.id, link.line, link.line),
-    ])
-      .then(([anchorResponse, content]) => {
+    void api.anchors(sourceBook.id, link.line, link.line)
+      .then(async (anchorResponse) => {
+        const anchors = anchorResponse.anchors ?? [];
+        // Most commentary lines have neither anchor metadata nor footnotes.
+        // Avoid an extra content request for those lines.
+        if (!anchors.length && !html.includes('footnote')) {
+          if (!cancelled) setAnchorData({ status: 'ready', anchors, notes: [], bookNotes: [] });
+          return;
+        }
+
+        const content = await api.content(sourceBook.id, link.line, link.line);
         const sourceLine = content.lines?.find((item) => item.lineIndex === link.line);
         if (!sourceLine) throw new Error('Commentary source line is unavailable');
         const notes: ReaderAnchorNote[] = (sourceLine.notes ?? []).map((note) => ({
@@ -113,7 +119,7 @@ export default function CommentaryAnchorText({
         if (!cancelled) {
           setAnchorData({
             status: 'ready',
-            anchors: anchorResponse.anchors ?? [],
+            anchors,
             notes,
             bookNotes: sourceLine.notes ?? [],
           });
@@ -124,7 +130,7 @@ export default function CommentaryAnchorText({
       });
 
     return () => { cancelled = true; };
-  }, [sourceBook?.id, link.line]);
+  }, [sourceBook?.id, link.line, html]);
 
   const renderedHtml = useMemo(() => {
     if (anchorData.status !== 'ready') return html;
