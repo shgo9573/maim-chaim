@@ -84,7 +84,7 @@ test('injects a range URL for a citation that crosses the note body', () => {
     [{ charPos: 2, body: 'אבג' }],
     0,
   );
-  assert.match(html, /href="otzaria:\/\/anchor\?ref=3_0&range=1"/u);
+  assert.match(html, /href="otzaria:\/\/anchor\?ref=3_0&amp;range=1"/u);
   assert.match(html, /<a[^>]*>YZ<\/a>/u);
 });
 
