@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { api } from '../api';
-import type { BookItem, CommentaryLink } from '../types';
+import type { BookItem, CommentaryLink, ContentLineNote } from '../types';
 import { EXCLUDED_BOOK_NOTICE } from '../utils/bookFilter';
 import {
   decorateReaderLineWithAnchors,
@@ -20,6 +20,13 @@ import {
   formatReaderInlineLinkPreviewText,
   isReaderInlinePreviewHoverPointer,
 } from '../utils/readerInlineLinkPreview';
+import {
+  decorateReaderLineWithBookNoteLinks,
+  resolveReaderBookNoteDatabaseIndex,
+  resolveReaderBookNotePreview,
+} from '../utils/readerBookNotes';
+import { parseReaderBookNoteHref } from '../utils/readerLinks';
+import { sanitize } from '../utils/text';
 import {
   resolveReaderCommentaryAnchorSourceBook,
   resolveReaderCommentaryAnchorTarget,
@@ -38,6 +45,7 @@ interface AnchorData {
   status: 'loading' | 'ready' | 'error';
   anchors: ReaderAnchorLink[];
   notes: ReaderAnchorNote[];
+  bookNotes: ContentLineNote[];
 }
 
 interface PreviewState {
@@ -49,6 +57,7 @@ interface PreviewState {
   reference: string;
   status: 'loading' | 'ready' | 'error';
   preview: string;
+  previewHtml?: string;
   canOpen: boolean;
   target?: { book: BookItem; line: number };
 }
@@ -84,41 +93,48 @@ export default function CommentaryAnchorText({
   useEffect(() => {
     let cancelled = false;
     if (!sourceBook || !Number.isSafeInteger(link.line) || link.line < 1) {
-      setAnchorData({ status: 'ready', anchors: [], notes: [] });
+      setAnchorData({ status: 'ready', anchors: [], notes: [], bookNotes: [] });
       return () => { cancelled = true; };
     }
 
-    setAnchorData({ status: 'loading', anchors: [], notes: [] });
-    void api.anchors(sourceBook.id, link.line, link.line)
-      .then(async (response) => {
-        const anchors = response.anchors ?? [];
-        if (!anchors.length) {
-          if (!cancelled) setAnchorData({ status: 'ready', anchors: [], notes: [] });
-          return;
-        }
-
-        // The native source waits for the commentary book's line notes before
-        // placing anchors; their bodies shift the stored visible-character offsets.
-        const content = await api.content(sourceBook.id, link.line, link.line);
+    setAnchorData({ status: 'loading', anchors: [], notes: [], bookNotes: [] });
+    void Promise.all([
+      api.anchors(sourceBook.id, link.line, link.line),
+      api.content(sourceBook.id, link.line, link.line),
+    ])
+      .then(([anchorResponse, content]) => {
         const sourceLine = content.lines?.find((item) => item.lineIndex === link.line);
         if (!sourceLine) throw new Error('Commentary source line is unavailable');
         const notes: ReaderAnchorNote[] = (sourceLine.notes ?? []).map((note) => ({
           charPos: note.charPos,
           body: note.body,
         }));
-        if (!cancelled) setAnchorData({ status: 'ready', anchors, notes });
+        if (!cancelled) {
+          setAnchorData({
+            status: 'ready',
+            anchors: anchorResponse.anchors ?? [],
+            notes,
+            bookNotes: sourceLine.notes ?? [],
+          });
+        }
       })
       .catch(() => {
-        if (!cancelled) setAnchorData({ status: 'error', anchors: [], notes: [] });
+        if (!cancelled) setAnchorData({ status: 'error', anchors: [], notes: [], bookNotes: [] });
       });
 
     return () => { cancelled = true; };
   }, [sourceBook?.id, link.line]);
 
   const renderedHtml = useMemo(() => {
-    if (anchorData.status !== 'ready' || !anchorData.anchors.length) return html;
-    return decorateReaderLineWithAnchors(
+    if (anchorData.status !== 'ready') return html;
+    const linkedNotesHtml = decorateReaderLineWithBookNoteLinks(
       html,
+      link.line - 1,
+      anchorData.bookNotes,
+    );
+    if (!anchorData.anchors.length) return linkedNotesHtml;
+    return decorateReaderLineWithAnchors(
+      linkedNotesHtml,
       link.line - 1,
       anchorData.anchors,
       anchorData.notes,
@@ -178,6 +194,76 @@ export default function CommentaryAnchorText({
     immediate = false,
   ) => {
     if (pinnedRef.current) return false;
+
+    const noteTarget = parseReaderBookNoteHref(href);
+    if (noteTarget) {
+      if (noteTarget.line !== link.line - 1) return false;
+      if (preview?.anchor === anchor && preview.href === href) {
+        keepPreviewOpen();
+        return true;
+      }
+
+      clearPreviewTimers();
+      const requestId = ++previewRequestRef.current;
+      const loadNote = () => {
+        showTimerRef.current = null;
+        if (requestId !== previewRequestRef.current || !anchor.isConnected) return;
+        const noteHtml = resolveReaderBookNotePreview(
+          href,
+          link.line - 1,
+          html,
+          anchorData.bookNotes,
+        );
+        if (!noteHtml) {
+          setPreview({
+            requestId,
+            anchor,
+            href,
+            title: 'הערת שוליים',
+            subtitle: link.sourceBook,
+            reference: '',
+            status: 'ready',
+            preview: 'ההערה המקושרת אינה זמינה',
+            canOpen: false,
+          });
+          return;
+        }
+
+        const databaseNoteIndex = resolveReaderBookNoteDatabaseIndex(
+          href,
+          link.line - 1,
+          html,
+          anchorData.bookNotes,
+        );
+        let previewHtml = sanitize(noteHtml);
+        if (databaseNoteIndex !== null && anchorData.anchors.length) {
+          previewHtml = decorateReaderLineWithAnchors(
+            previewHtml,
+            link.line - 1,
+            anchorData.anchors,
+            anchorData.notes,
+            databaseNoteIndex,
+          );
+        }
+        setPreview({
+          requestId,
+          anchor,
+          href,
+          title: 'הערת שוליים',
+          subtitle: link.sourceBook,
+          reference: '',
+          status: 'ready',
+          preview: formatReaderInlineLinkPreviewText(noteHtml),
+          previewHtml,
+          canOpen: false,
+        });
+      };
+
+      if (immediate) loadNote();
+      else showTimerRef.current = window.setTimeout(loadNote, 280);
+      return true;
+    }
+
     const target = resolveReaderCommentaryAnchorTarget(href, anchorData.anchors, books);
     if (target.status === 'invalid') return false;
 
@@ -251,7 +337,18 @@ export default function CommentaryAnchorText({
     if (immediate) load();
     else showTimerRef.current = window.setTimeout(load, 280);
     return true;
-  }, [anchorData.anchors, books, preview, keepPreviewOpen, clearPreviewTimers]);
+  }, [
+    anchorData.anchors,
+    anchorData.notes,
+    anchorData.bookNotes,
+    books,
+    preview,
+    keepPreviewOpen,
+    clearPreviewTimers,
+    html,
+    link.line,
+    link.sourceBook,
+  ]);
 
   const openAnchor = useCallback((href: string, inBackground: boolean) => {
     const target = resolveReaderCommentaryAnchorTarget(href, anchorData.anchors, books);
@@ -294,6 +391,12 @@ export default function CommentaryAnchorText({
     const anchor = target?.closest<HTMLAnchorElement>('a[href]');
     if (!anchor || !event.currentTarget.contains(anchor)) return;
     const href = anchor.getAttribute('href') || '';
+    if (parseReaderBookNoteHref(href)) {
+      event.preventDefault();
+      event.stopPropagation();
+      showPreview(anchor, href, true);
+      return;
+    }
     if (!parseReaderAnchorHref(href)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -306,6 +409,11 @@ export default function CommentaryAnchorText({
     const anchor = target?.closest<HTMLAnchorElement>('a[href]');
     if (!anchor || !event.currentTarget.contains(anchor)) return;
     const href = anchor.getAttribute('href') || '';
+    if (parseReaderBookNoteHref(href)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (!parseReaderAnchorHref(href)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -339,6 +447,8 @@ export default function CommentaryAnchorText({
           canOpen={preview.canOpen}
           status={preview.status}
           preview={preview.preview}
+          previewHtml={preview.previewHtml}
+          onPreviewAnchorClick={(href) => openAnchor(href, false)}
           onKeepOpen={keepPreviewOpen}
           onScheduleHide={schedulePreviewHide}
           onPinnedChange={(pinned) => { pinnedRef.current = pinned; }}
