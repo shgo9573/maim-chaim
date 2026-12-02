@@ -36,7 +36,7 @@ function isWorkspaceTab(value: unknown): value is Tab {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<Tab>;
   return typeof candidate.id === 'string' &&
-    (candidate.kind === 'book' || candidate.kind === 'search' || candidate.kind === 'tzurat-hadaf');
+    (candidate.kind === 'book' || candidate.kind === 'search' || candidate.kind === 'tzurat-hadaf' || candidate.kind === 'tool');
 }
 
 export function normalizeWorkspaceList(value: unknown): Workspace[] {
@@ -116,4 +116,78 @@ export function moveTabsBetweenWorkspaces(
   });
 
   return { workspaces: nextWorkspaces, remainingTabs: [...remainingTabs], nextActiveTabId, movedTabs: cloneWorkspaceTabs(movedTabs) };
+}
+
+
+/** Snapshot every workspace, substituting the live tab state for the active one. */
+export function snapshotWorkspaceList(
+  workspaces: readonly Workspace[],
+  activeWorkspaceId: string,
+  activeTabs: readonly Tab[],
+  activeTabId: string | null,
+): Workspace[] {
+  return workspaces.map((workspace) =>
+    workspace.id === activeWorkspaceId
+      ? snapshotWorkspace(workspace, activeTabs, activeTabId)
+      : snapshotWorkspace(workspace, workspace.tabs, workspace.activeTabId),
+  );
+}
+
+export interface WorkspaceImportPlan {
+  workspaces: Workspace[];
+  activeWorkspaceId: string | null;
+  added: number;
+}
+
+function importedWorkspaceName(name: string, taken: Set<string>): string {
+  if (!taken.has(normalizeName(name))) return name;
+  for (let suffixIndex = 1; ; suffixIndex += 1) {
+    const suffix = suffixIndex === 1
+      ? ' (ממכשיר אחר)'
+      : ` (ממכשיר אחר ${suffixIndex})`;
+    const base = name.slice(0, Math.max(1, 60 - suffix.length)).trimEnd();
+    const candidate = `${base}${suffix}`;
+    if (!taken.has(normalizeName(candidate))) return candidate;
+  }
+}
+
+/** Merge is idempotent by workspace id and never overwrites local workspaces. */
+export function planWorkspaceImport(
+  existing: readonly Workspace[],
+  incoming: readonly Workspace[],
+  mode: 'merge' | 'replace',
+  activeWorkspaceId?: string | null,
+): WorkspaceImportPlan {
+  const imported = normalizeWorkspaceList(incoming);
+
+  if (mode === 'replace') {
+    const selected = imported.find((workspace) => workspace.id === activeWorkspaceId) ?? imported[0];
+    return {
+      workspaces: imported,
+      activeWorkspaceId: selected?.id ?? null,
+      added: imported.length,
+    };
+  }
+
+  const next = existing.map((workspace) =>
+    snapshotWorkspace(workspace, workspace.tabs, workspace.activeTabId),
+  );
+  const ids = new Set(next.map((workspace) => workspace.id));
+  const names = new Set(next.map((workspace) => normalizeName(workspace.name)));
+  let added = 0;
+
+  for (const workspace of imported) {
+    if (ids.has(workspace.id)) continue;
+    ids.add(workspace.id);
+    const name = importedWorkspaceName(workspace.name, names);
+    names.add(normalizeName(name));
+    next.push({ ...workspace, name });
+    added += 1;
+  }
+
+  const selected = activeWorkspaceId && next.some((workspace) => workspace.id === activeWorkspaceId)
+    ? activeWorkspaceId
+    : next[0]?.id ?? null;
+
+  return { workspaces: next, activeWorkspaceId: selected, added };
 }
