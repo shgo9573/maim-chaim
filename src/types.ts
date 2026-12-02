@@ -432,7 +432,21 @@ export interface ToolTab {
   initialQueryId?: string;
 }
 
-export type Tab = BookTab | SearchTab | TzuratHaDafTab | ToolTab;
+/** לשונית מפרשים עצמאית, עם מיקום ובחירת מפרשים שאינם תלויים בלשונית הספר. */
+export interface CommentatorsTab {
+  id: string;
+  isPinned?: boolean;
+  kind: 'commentators';
+  title: string;
+  bookId: ID;
+  bookTitle: string;
+  category?: string;
+  line: number;
+  /** null/undefined = כל המפרשים; מערך = בחירה מפורשת, גם אם ריק. */
+  selectedCommentators?: string[] | null;
+}
+
+export type Tab = BookTab | SearchTab | TzuratHaDafTab | ToolTab | CommentatorsTab;
 
 export interface Workspace {
   id: string;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, FileText, Pin, Search, Wrench, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, FileText, MessageSquareText, Pin, Search, Wrench, X } from 'lucide-react';
 import type { Language } from '../i18n';
 import type { Tab } from '../types';
 import TabSearch from './TabSearch';
@@ -35,6 +35,7 @@ function tabIcon(tab: Tab) {
   if (tab.kind === 'search') return Search;
   if (tab.kind === 'tool') return Wrench;
   if (tab.kind === 'tzurat-hadaf') return FileText;
+  if (tab.kind === 'commentators') return MessageSquareText;
   return BookOpen;
 }
 

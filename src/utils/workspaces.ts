@@ -36,7 +36,7 @@ function isWorkspaceTab(value: unknown): value is Tab {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<Tab>;
   return typeof candidate.id === 'string' &&
-    (candidate.kind === 'book' || candidate.kind === 'search' || candidate.kind === 'tzurat-hadaf' || candidate.kind === 'tool');
+    (candidate.kind === 'book' || candidate.kind === 'search' || candidate.kind === 'tzurat-hadaf' || candidate.kind === 'tool' || candidate.kind === 'commentators');
 }
 
 export function normalizeWorkspaceList(value: unknown): Workspace[] {

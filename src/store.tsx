@@ -33,6 +33,7 @@ import {
   type BookItem,
   type BookmarkItem,
   type BookTab,
+  type CommentatorsTab,
   type ComposedSearchOptions,
   type Highlight,
   type ID,
@@ -83,7 +84,8 @@ interface Ctx {
   closeAllTabs: () => void;
   restoreClosedTab: (id: string) => void;
   clearRecentlyClosedTabs: () => void;
-  updateTab: (id: string, patch: Partial<BookTab> | Partial<SearchTab> | Partial<TzuratHaDafTab> | Partial<ToolTab>) => void;
+  updateTab: (id: string, patch: Partial<BookTab> | Partial<SearchTab> | Partial<TzuratHaDafTab> | Partial<ToolTab> | Partial<CommentatorsTab>) => void;
+  openCommentatorsInNewTab: (ref: BookRef, line?: number, selectedCommentators?: string[] | null) => void;
   openTzuratHaDaf: (ref: BookRef, daf?: number, amud?: 'a' | 'b', mode?: 'reuse' | 'new' | 'replace') => boolean;
   openBook: (ref: BookRef, line?: number, highlight?: Highlight) => void;
   openBookInNewTab: (ref: BookRef, line?: number, highlight?: Highlight, options?: { textOnly?: boolean; insertAdjacent?: boolean }) => void;
@@ -548,8 +550,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const book = library.byId.get(String(tab.bookId));
         const candidate = book || {
           id: tab.bookId,
-          title: tab.title,
-          categoryPath: tab.kind === 'book' ? tab.category || '' : '',
+          title: tab.kind === 'commentators' ? tab.bookTitle : tab.title,
+          categoryPath: tab.kind === 'book' || tab.kind === 'commentators' ? tab.category || '' : '',
         };
         return !isExcludedBook(candidate);
       });
@@ -559,19 +561,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let excludedActiveTab = false;
     const visibleTabs = currentTabs
       .filter((tab) => {
-        if (tab.kind !== 'book') return true;
+        if (tab.kind !== 'book' && tab.kind !== 'commentators') return true;
         const book = library.byId.get(String(tab.bookId));
-        const candidate = book || { id: tab.bookId, title: tab.title, categoryPath: tab.category || '' };
+        const candidate = book || {
+          id: tab.bookId,
+          title: tab.kind === 'commentators' ? tab.bookTitle : tab.title,
+          categoryPath: tab.category || '',
+        };
         const blocked = isExcludedBook(candidate);
         if (blocked && tab.id === activeTabId) excludedActiveTab = true;
         return !blocked;
       })
       .map((tab) => {
-        if (tab.kind !== 'book') return tab;
-        const book = library.byId.get(String(tab.bookId));
-        return book && (book.title !== tab.title || book.categoryPath !== tab.category)
-          ? { ...tab, title: book.title, category: book.categoryPath }
-          : tab;
+        if (tab.kind === 'book') {
+          const book = library.byId.get(String(tab.bookId));
+          return book && (book.title !== tab.title || book.categoryPath !== tab.category)
+            ? { ...tab, title: book.title, category: book.categoryPath }
+            : tab;
+        }
+        if (tab.kind === 'commentators') {
+          const book = library.byId.get(String(tab.bookId));
+          return book && (book.title !== tab.bookTitle || book.categoryPath !== tab.category)
+            ? { ...tab, bookTitle: book.title, title: `מפרשים | ${book.title}`, category: book.categoryPath }
+            : tab;
+        }
+        return tab;
       });
     const tabsChanged = visibleTabs.length !== currentTabs.length ||
       visibleTabs.some((tab, index) => tab !== currentTabs[index]);
@@ -695,8 +709,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const book = libRef.current?.byId.get(String(tab.bookId));
       const candidate = book || {
         id: tab.bookId,
-        title: tab.title,
-        categoryPath: tab.kind === 'book' ? tab.category || '' : '',
+        title: tab.kind === 'commentators' ? tab.bookTitle : tab.title,
+        categoryPath: tab.kind === 'book' || tab.kind === 'commentators' ? tab.category || '' : '',
       };
       if (isExcludedBook(candidate)) {
         setClosedTabEntries(taken.entries);
@@ -716,6 +730,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (tab.kind === 'tool') {
         return current.kind === 'tool' && current.toolId === tab.toolId;
       }
+      if (tab.kind === 'commentators') return false;
       return current.kind === 'tzurat-hadaf' &&
         String(current.bookId) === String(tab.bookId) &&
         current.daf === tab.daf && current.amud === tab.amud;
@@ -735,7 +750,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const clearRecentlyClosedTabs = useCallback(() => setClosedTabEntries([]), []);
 
-  const updateTab = useCallback((id: string, patch: Partial<BookTab> | Partial<SearchTab> | Partial<TzuratHaDafTab> | Partial<ToolTab>) => {
+  const updateTab = useCallback((id: string, patch: Partial<BookTab> | Partial<SearchTab> | Partial<TzuratHaDafTab> | Partial<ToolTab> | Partial<CommentatorsTab>) => {
     setTabs((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Tab) : t)));
   }, []);
 
@@ -842,6 +857,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setScreen('reading');
     },
     [setScreen, toast, settings.talmudBavliOpenFormat, openTzuratHaDaf, activeTabId],
+  );
+
+  const openCommentatorsInNewTab = useCallback(
+    (ref: BookRef, line?: number, selectedCommentators?: string[] | null) => {
+      const knownBook = libRef.current?.byId.get(String(ref.id));
+      if (isExcludedBook(knownBook || ref)) {
+        toast(EXCLUDED_BOOK_NOTICE);
+        return;
+      }
+      const tab: CommentatorsTab = {
+        id: newTabId(),
+        kind: 'commentators',
+        title: `מפרשים | ${ref.title}`,
+        bookId: ref.id,
+        bookTitle: ref.title,
+        category: ref.categoryPath,
+        line: Math.max(1, Math.floor(Number(line) || 1)),
+        selectedCommentators: selectedCommentators == null ? null : [...selectedCommentators],
+      };
+      setTabs((current) => insertTabAdjacent(current, tab, activeTabId));
+      setActiveTabId(tab.id);
+      setScreen('reading');
+    },
+    [setScreen, toast, activeTabId],
   );
 
   const openBookInBackground = useCallback(
@@ -1275,7 +1314,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       screen, setScreen, library, libraryLoading, libraryError, reloadLibrary: loadLibrary,
       settings, updateSettings, replaceSettings, resetSettings,
       tabs, workspaces, activeWorkspaceId, createWorkspace, renameWorkspace, deleteWorkspace, switchWorkspace, togglePinWorkspace, saveWorkspaceSnapshot, importWorkspaces, moveTabsToWorkspace,
-      recentlyClosedTabs: listRecentlyClosedTabs(closedTabEntries), activeTabId, setActiveTab, reorderTab, togglePinTab, closeTab, closeTabs, duplicateTab, closeAllTabs, restoreClosedTab, clearRecentlyClosedTabs, updateTab, openTzuratHaDaf, openBook, openBookInNewTab, openBookInBackground, openBooksInReadingTabs, openBookInActiveTab, openBookByTitle, openSearch, searchWindowOpen, openSearchWindow, closeSearchWindow, runComposedSearch,
+      recentlyClosedTabs: listRecentlyClosedTabs(closedTabEntries), activeTabId, setActiveTab, reorderTab, togglePinTab, closeTab, closeTabs, duplicateTab, closeAllTabs, restoreClosedTab, clearRecentlyClosedTabs, updateTab, openCommentatorsInNewTab, openTzuratHaDaf, openBook, openBookInNewTab, openBookInBackground, openBooksInReadingTabs, openBookInActiveTab, openBookByTitle, openSearch, searchWindowOpen, openSearchWindow, closeSearchWindow, runComposedSearch,
       recentSearches, recordSearch, removeRecentSearch, clearRecentSearches,
       bookmarks, history, refreshUser, addBookmark, removeBookmark, saveHistory, clearHistory,
       setBookmarks: setVisibleBookmarks, setHistory: setVisibleHistory,
@@ -1284,7 +1323,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast, toastMsg, dialog, setDialog,
       toolsLauncherOpen, toggleToolsLauncher, closeToolsLauncher, openToolTab,
     }),
-    [screen, setScreen, library, libraryLoading, libraryError, loadLibrary, settings, updateSettings, replaceSettings, resetSettings, tabs, workspaces, activeWorkspaceId, createWorkspace, renameWorkspace, deleteWorkspace, switchWorkspace, togglePinWorkspace, saveWorkspaceSnapshot, importWorkspaces, moveTabsToWorkspace, closedTabEntries, activeTabId, setActiveTab, reorderTab, togglePinTab, closeTab, closeTabs, duplicateTab, closeAllTabs, restoreClosedTab, clearRecentlyClosedTabs, updateTab, openTzuratHaDaf, openBook, openBookInNewTab, openBookInBackground, openBooksInReadingTabs, openBookInActiveTab, openBookByTitle, openSearch, searchWindowOpen, openSearchWindow, closeSearchWindow, runComposedSearch, recentSearches, recordSearch, removeRecentSearch, clearRecentSearches, bookmarks, history, refreshUser, addBookmark, removeBookmark, saveHistory, clearHistory, setVisibleBookmarks, setVisibleHistory, removeHistoryItem, notes, saveNote, deleteNote, account, signOut, toast, toastMsg, dialog, toolsLauncherOpen, toggleToolsLauncher, closeToolsLauncher, openToolTab],
+    [screen, setScreen, library, libraryLoading, libraryError, loadLibrary, settings, updateSettings, replaceSettings, resetSettings, tabs, workspaces, activeWorkspaceId, createWorkspace, renameWorkspace, deleteWorkspace, switchWorkspace, togglePinWorkspace, saveWorkspaceSnapshot, importWorkspaces, moveTabsToWorkspace, closedTabEntries, activeTabId, setActiveTab, reorderTab, togglePinTab, closeTab, closeTabs, duplicateTab, closeAllTabs, restoreClosedTab, clearRecentlyClosedTabs, updateTab, openCommentatorsInNewTab, openTzuratHaDaf, openBook, openBookInNewTab, openBookInBackground, openBooksInReadingTabs, openBookInActiveTab, openBookByTitle, openSearch, searchWindowOpen, openSearchWindow, closeSearchWindow, runComposedSearch, recentSearches, recordSearch, removeRecentSearch, clearRecentSearches, bookmarks, history, refreshUser, addBookmark, removeBookmark, saveHistory, clearHistory, setVisibleBookmarks, setVisibleHistory, removeHistoryItem, notes, saveNote, deleteNote, account, signOut, toast, toastMsg, dialog, toolsLauncherOpen, toggleToolsLauncher, closeToolsLauncher, openToolTab],
   );
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;

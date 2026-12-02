@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { BookOpen, ChevronDown, Copy, Folder, PanelLeft, Pin, Search as SearchIcon, X } from 'lucide-react';
+import { BookOpen, ChevronDown, Copy, Folder, MessageSquareText, PanelLeft, Pin, Search as SearchIcon, X } from 'lucide-react';
 import { getRecentReadingBooks } from '../utils/recentReadingBooks';
 import { useApp } from '../store';
 import BookViewer from './BookViewer';
@@ -9,6 +9,7 @@ import TabSearch from './TabSearch';
 import VerticalReadingTabs from './VerticalReadingTabs';
 import TzuratHaDafView from './TzuratHaDafView';
 import ToolTabView from './ToolTabView';
+import CommentatorsTabView from './CommentatorsTabView';
 import { toolMetaById } from '../utils/toolsCatalog';
 import { Btn, EmptyState } from './ui';
 import { t } from '../i18n';
@@ -900,6 +901,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                   {t.isPinned && <Pin size={14} strokeWidth={1.5} fill="currentColor" className="shrink-0 text-primary" aria-hidden="true" />}
                   {t.kind === 'search' && <SearchIcon size={14} className="shrink-0" />}
                   {t.kind === 'tool' && <ToolTabIcon toolId={t.toolId} size={14} className="shrink-0" />}
+                  {t.kind === 'commentators' && <MessageSquareText size={14} className="shrink-0" />}
                   <span className="min-w-0 truncate">{displayTitle}</span>
                 </button>
                 {dropTarget?.tabId === t.id && draggedTabId !== t.id && (
@@ -945,6 +947,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
     }
     if (tab.kind === 'search') return <SearchTabView tab={tab} />;
     if (tab.kind === 'tool') return <ToolTabView tab={tab} />;
+    if (tab.kind === 'commentators') return <CommentatorsTabView tab={tab} />;
     return (
       <TzuratHaDafView
         key={tab.id}
