@@ -408,7 +408,20 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
               sourceLine.content,
               sourceLine.notes ?? [],
             );
-            let previewHtml = processHtml(noteHtml, opts);
+            const noteCategory = library?.books.find((item) => String(item.id) === String(tab.bookId))?.categoryPath || tab.category || '';
+            const noteIsTanakh = noteCategory.startsWith('תנ"ך') || noteCategory.startsWith("תנ'ך");
+            const noteNikud = settings.nikudPolicy === 'none'
+              ? false
+              : settings.nikudPolicy === 'tanakh_only'
+                ? noteIsTanakh && settings.showNikud
+                : settings.showNikud;
+            const noteTextOptions: TextOpts = {
+              nikud: noteNikud,
+              teamim: settings.showTeamim && noteNikud,
+              punctuation: settings.showPunctuation,
+              holyName: settings.holyNameReplacement,
+            };
+            let previewHtml = processHtml(noteHtml, noteTextOptions);
             if (databaseNoteIndex !== null) {
               try {
                 const anchorResponse = await api.anchors(tab.bookId, sourceLineNumber, sourceLineNumber);
@@ -494,7 +507,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       inlinePreviewShowTimerRef.current = window.setTimeout(loadPreview, 320);
     }
     return true;
-  }, [library, anchorLinks, inlineLinkPreview, clearInlinePreviewTimers, keepInlineLinkPreviewOpen, tab.bookId, tab.title, tab.category]);
+  }, [library, settings, anchorLinks, inlineLinkPreview, clearInlinePreviewTimers, keepInlineLinkPreviewOpen, tab.bookId, tab.title, tab.category]);
   const [bookSearchQuery, setBookSearchQuery] = useState('');
   const [bookSearchAutoRun, setBookSearchAutoRun] = useState(false);
   const [topLine, setTopLine] = useState(tab.line);
