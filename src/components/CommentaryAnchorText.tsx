@@ -25,7 +25,8 @@ import {
   resolveReaderBookNoteDatabaseIndex,
   resolveReaderBookNotePreview,
 } from '../utils/readerBookNotes';
-import { parseReaderBookNoteHref } from '../utils/readerLinks';
+import { parseReaderBookNoteHref, parseReaderNoteMarkerHref } from '../utils/readerLinks';
+import { resolveReaderCommentaryNumberedNotePreviewTarget } from '../utils/readerInlineLinkPreview';
 import { sanitize } from '../utils/text';
 import {
   resolveReaderCommentaryAnchorSourceBook,
@@ -202,6 +203,54 @@ export default function CommentaryAnchorText({
   ) => {
     if (pinnedRef.current) return false;
 
+    const noteMarkerTarget = parseReaderNoteMarkerHref(href);
+    if (noteMarkerTarget) {
+      if (!sourceBook || noteMarkerTarget.line !== link.line - 1) return false;
+      if (preview?.anchor === anchor && preview.href === href) {
+        keepPreviewOpen();
+        return true;
+      }
+
+      clearPreviewTimers();
+      const requestId = ++previewRequestRef.current;
+      const loadNumberedNote = () => {
+        showTimerRef.current = null;
+        if (requestId !== previewRequestRef.current || !anchor.isConnected) return;
+        setPreview({
+          requestId, anchor, href, title: 'הערה מקושרת', subtitle: link.sourceBook,
+          reference: '', status: 'loading', preview: '', canOpen: false,
+        });
+        void api.links(sourceBook.id, link.line)
+          .then((response) => {
+            if (requestId !== previewRequestRef.current) return;
+            const target = resolveReaderCommentaryNumberedNotePreviewTarget(
+              href, link.line - 1, response.links ?? [], books,
+            );
+            if (!target) {
+              setPreview((current) => current?.requestId === requestId
+                ? { ...current, status: 'ready', preview: 'לא נמצאה הערה תואמת לסמן הזה', canOpen: false }
+                : current);
+              return;
+            }
+            setPreview((current) => current?.requestId === requestId
+              ? {
+                  ...current, title: target.book.title, subtitle: 'הערה מקושרת',
+                  reference: target.reference, status: 'ready', preview: target.preview,
+                  canOpen: true, target: { book: target.book, line: target.line },
+                }
+              : current);
+          })
+          .catch(() => {
+            setPreview((current) => current?.requestId === requestId
+              ? { ...current, status: 'error', canOpen: false }
+              : current);
+          });
+      };
+      if (immediate) loadNumberedNote();
+      else showTimerRef.current = window.setTimeout(loadNumberedNote, 280);
+      return true;
+    }
+
     const noteTarget = parseReaderBookNoteHref(href);
     if (noteTarget) {
       if (noteTarget.line !== link.line - 1) return false;
@@ -355,6 +404,7 @@ export default function CommentaryAnchorText({
     html,
     link.line,
     link.sourceBook,
+    sourceBook?.id,
   ]);
 
   const openAnchor = useCallback((href: string, inBackground: boolean) => {
@@ -398,7 +448,7 @@ export default function CommentaryAnchorText({
     const anchor = target?.closest<HTMLAnchorElement>('a[href]');
     if (!anchor || !event.currentTarget.contains(anchor)) return;
     const href = anchor.getAttribute('href') || '';
-    if (parseReaderBookNoteHref(href)) {
+    if (parseReaderBookNoteHref(href) || parseReaderNoteMarkerHref(href)) {
       event.preventDefault();
       event.stopPropagation();
       showPreview(anchor, href, true);
@@ -416,7 +466,7 @@ export default function CommentaryAnchorText({
     const anchor = target?.closest<HTMLAnchorElement>('a[href]');
     if (!anchor || !event.currentTarget.contains(anchor)) return;
     const href = anchor.getAttribute('href') || '';
-    if (parseReaderBookNoteHref(href)) {
+    if (parseReaderBookNoteHref(href) || parseReaderNoteMarkerHref(href)) {
       event.preventDefault();
       event.stopPropagation();
       return;
