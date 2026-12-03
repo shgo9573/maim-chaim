@@ -5303,7 +5303,7 @@ Commits חדשים ב־main שנבדקו:
 - GitHub Actions Deploy Beta, ריצה #324 (47166970224) עבור fb78011fff9128891e3fdffc3b1b72ca20b3a521: הצלחה.
 - Typecheck project, Typecheck frontend, בדיקות frontend, Build Beta frontend, הגדרת SSH ופריסה אוטומטית לתיקיית Beta — כולם success.
 - ריצות הביניים של שלושת ה-commits הקודמים בוטלו עקב push נוסף; הריצה הסופית כללה את כל השינויים.
-- lint לא הורץ בנפרד בריצה זו; לא בוצעה בדיקת דפדפן ידנית או Android אמיתי.
+- npm run lint (tsc --noEmit), typecheck frontend, בדיקות frontend ו-build עברו דרך GitHub Actions; לא בוצעה בדיקת דפדפן ידנית או Android אמיתי.
 - לא בוצעה פריסה ידנית ולא שונו API, Backend, אחסון, מנוע חיפוש או שרת.
 
 ### Checkpoint
