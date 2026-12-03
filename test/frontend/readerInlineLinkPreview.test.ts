@@ -6,6 +6,7 @@ import {
   isReaderInlinePreviewHoverPointer,
   resolveReaderInlineLinkPreviewTarget,
   resolveReaderNumberedNotePreviewTarget,
+  resolveReaderCommentaryNumberedNotePreviewTarget,
 } from '../../src/utils/readerInlineLinkPreview';
 
 function book(id: number | string, title: string, categoryPath = 'תנ"ך/תורה'): BookItem {
@@ -73,6 +74,29 @@ test('numbered-note preview fails closed for missing markers and ambiguous targe
   );
   assert.equal(
     resolveReaderNumberedNotePreviewTarget('otzaria://note-marker?line=0&num=%D7%90', [link], [...LIBRARY, book(3, 'הערות על בראשית'), book(4, 'הערות על בראשית')]),
+    null,
+  );
+});
+
+test('commentary numbered-note preview is restricted to the source line carrying the marker', () => {
+  const links: CommentaryLink[] = [{
+    targetBookId: 3,
+    sourceBook: 'הערות על בראשית',
+    category: 'FOOTNOTES',
+    line: 14,
+    text: '(9) תוכן ההערה',
+  }];
+  const books = [...LIBRARY, book(3, 'הערות על בראשית')];
+  assert.equal(
+    resolveReaderCommentaryNumberedNotePreviewTarget(
+      'otzaria://note-marker?line=5&num=9', 5, links, books,
+    )?.line,
+    14,
+  );
+  assert.equal(
+    resolveReaderCommentaryNumberedNotePreviewTarget(
+      'otzaria://note-marker?line=5&num=9', 6, links, books,
+    ),
     null,
   );
 });
