@@ -5229,7 +5229,7 @@ Commits חדשים ב־main שנבדקו:
 ### בדיקות ו-CI
 - נוספה בדיקת יחידה שמאמתת שסמן ממוספר נפתר כאשר שורת המקור תואמת, ונכשל סגור כאשר ה-href מפנה לשורה אחרת.
 - לא ניתן להריץ כאן checkout מקומי ולכן לא הורצו ישירות `npm run test:frontend`, `npm run typecheck:frontend`, lint או build.
-- GitHub Actions `Deploy Beta`, ריצה #317 (`47040548522`) הופעלה עבור commit `74713059d8522c13a562a523c951ed6e5349caec`. בעת כתיבת הרשומה היא עדיין `in_progress`; שלבי typecheck/tests/build/deploy טרם הסתיימו, ולכן אין לייחס להם הצלחה. יש לבדוק את תוצאת הריצה לפני הסתמכות על הפריסה האוטומטית.
+- GitHub Actions `Deploy Beta`, ריצה #317 (`47040548522`) עבור commit `74713059d8522c13a562a523c951ed6e5349caec`: הצלחה. `Typecheck project`, `Typecheck frontend`, `Run frontend tests` (530/530, 0 failures), `Build Beta frontend` ו-`Deploy only to the Beta directory` הסתיימו כולם ב-success. [ריצת CI ופריסה אוטומטית](https://github.com/shgo9573/maim-chaim/actions/runs/47040548522).
 - לא בוצעה פריסה ידנית ולא שונו שרת, DNS, Backend, API או מנוע החיפוש.
 
 ### מטריצת קישורים — עדכון נקודתי
