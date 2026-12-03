@@ -26,7 +26,7 @@ import {
   resolveReaderBookNotePreview,
 } from '../utils/readerBookNotes';
 import { parseReaderBookNoteHref, parseReaderNoteMarkerHref } from '../utils/readerLinks';
-import { groupReaderPersonalNotes, parseReaderPersonalNoteHref, selectReaderPersonalNotesForPreview } from '../utils/readerPersonalNotes';
+import { formatReaderPersonalNotesPreview, groupReaderPersonalNotes, parseReaderPersonalNoteHref, selectReaderPersonalNotesForPreview } from '../utils/readerPersonalNotes';
 import { useApp } from '../store';
 import { resolveReaderCommentaryNumberedNotePreviewTarget } from '../utils/readerInlineLinkPreview';
 import { sanitize } from '../utils/text';
@@ -218,7 +218,7 @@ export default function CommentaryAnchorText({
         const grouped = groupReaderPersonalNotes(personalNotes, sourceBook.id);
         const lineNotes = grouped.get(personalNoteTarget.line) ?? [];
         const selected = selectReaderPersonalNotesForPreview(lineNotes, personalNoteTarget);
-        setPreview({ requestId, anchor, href, title: 'הערות אישיות', subtitle: link.sourceBook, reference: '', status: 'ready', preview: selected.length ? selected.map((note) => note.text.trim()).filter(Boolean).join('\\n\\n') : 'ההערות האישיות המקושרות אינן זמינות', canOpen: false });
+        setPreview({ requestId, anchor, href, title: 'הערות אישיות', subtitle: link.sourceBook, reference: '', status: 'ready', preview: selected.length ? formatReaderPersonalNotesPreview(selected), canOpen: false });
       };
       if (immediate) loadPersonalNotes(); else showTimerRef.current = window.setTimeout(loadPersonalNotes, 280);
       return true;
@@ -427,6 +427,18 @@ export default function CommentaryAnchorText({
     sourceBook?.id,
     personalNotes,
   ]);
+
+  useEffect(() => {
+    if (!preview || !sourceBook) return;
+    const target = parseReaderPersonalNoteHref(preview.href);
+    if (!target || target.line !== link.line - 1) return;
+    const lineNotes = groupReaderPersonalNotes(personalNotes, sourceBook.id).get(target.line) ?? [];
+    const selected = selectReaderPersonalNotesForPreview(lineNotes, target);
+    const nextPreview = formatReaderPersonalNotesPreview(selected);
+    setPreview((current) => current?.requestId === preview.requestId && current.preview !== nextPreview
+      ? { ...current, status: 'ready', preview: nextPreview }
+      : current);
+  }, [personalNotes, preview?.requestId, preview?.href, sourceBook?.id, link.line]);
 
   const openAnchor = useCallback((href: string, inBackground: boolean) => {
     const target = resolveReaderCommentaryAnchorTarget(href, anchorData.anchors, books);
