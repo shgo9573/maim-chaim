@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   buildReaderPersonalNoteHref,
   decorateReaderLineWithPersonalNotes,
+  formatReaderPersonalNotesPreview,
   groupReaderPersonalNotes,
   parseReaderPersonalNoteHref,
   selectReaderPersonalNotesForPreview,
@@ -62,4 +63,17 @@ test('preserves HTML when no notes or no text outside existing links', () => {
   const html = '<p><a href="book://target">יעד</a></p>';
   assert.equal(decorateReaderLineWithPersonalNotes(html, 0, []), html);
   assert.equal(decorateReaderLineWithPersonalNotes(html, 0, [note('a', 7, 0)]), html);
+});
+
+
+test('formats personal note previews as separate readable paragraphs', () => {
+  assert.equal(
+    formatReaderPersonalNotesPreview([note('a', 7, 2, '  הערה ראשונה  '), note('b', 7, 2, 'הערה שנייה')]),
+    'הערה ראשונה\n\nהערה שנייה',
+  );
+});
+
+test('shows an empty state when linked personal notes are unavailable', () => {
+  assert.equal(formatReaderPersonalNotesPreview([], 'אין הערות'), 'אין הערות');
+  assert.equal(formatReaderPersonalNotesPreview([note('a', 7, 2, '   ')]), 'ההערות האישיות המקושרות אינן זמינות');
 });
