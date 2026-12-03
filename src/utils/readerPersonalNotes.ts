@@ -87,3 +87,13 @@ export function decorateReaderLineWithPersonalNotes(
   const openTag = `<a class="reader-personal-note-link" href="${safeHref}" title="הצג הערה אישית">`;
   return wrapTextOutsideAnchors(html, openTag, '</a>');
 }
+
+
+/** Formats selected personal notes as readable preview paragraphs. */
+export function formatReaderPersonalNotesPreview(
+  notes: readonly ReaderPersonalNote[],
+  emptyMessage = 'ההערות האישיות המקושרות אינן זמינות',
+): string {
+  const paragraphs = notes.map((note) => note.text.trim()).filter(Boolean);
+  return paragraphs.length ? paragraphs.join('\n\n') : emptyMessage;
+}
