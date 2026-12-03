@@ -487,7 +487,7 @@ export default function CommentaryAnchorText({
     const anchor = target?.closest<HTMLAnchorElement>('a[href]');
     if (!anchor || !event.currentTarget.contains(anchor)) return;
     const href = anchor.getAttribute('href') || '';
-    if (parseReaderBookNoteHref(href) || parseReaderNoteMarkerHref(href)) {
+    if (parseReaderPersonalNoteHref(href) || parseReaderBookNoteHref(href) || parseReaderNoteMarkerHref(href)) {
       event.preventDefault();
       event.stopPropagation();
       return;
