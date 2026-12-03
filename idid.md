@@ -5256,3 +5256,22 @@ Commits חדשים ב־main שנבדקו:
 - נבדקו כל 11 הענפים שמופיעים כרגע ב-GitHub מול `main`.
 - תשעה ענפי arena מאחור ללא commits ייחודיים קדימה; הענף `arena/fd98a458-maim-chaim` מפוצל עם commit יחיד קדימה, אך הקבצים ששונו בו הם `scripts/select_subset.py`, `SearchTabView.tsx`, `SearchWindow.tsx`, `store.tsx`, `types.ts` ו-`searchOptionKeys.ts` — תחום חיפוש שהוחרג במפורש. לא הועתק ממנו קוד ולא בוצע merge.
 - לא נמצא בענפים שנבדקו שינוי קישורים ייחודי שמצדיק שילוב.
+
+
+## 2026-12-03 — תצוגה מקדימה של הערות אישיות בחלוניות מפרשים
+
+### אימות מול המקור
+- במקור `Otzaria/otzaria:dev`, `lib/text_book/utils/note_inline_render.dart` יוצר קישורי `otzaria://note?line=...&id=...`; ה-line בכתובת הוא 0-based ויכולים להופיע כמה פרמטרי `id`. `lib/text_book/view/page_shape/simple_text_viewer.dart` מציג את ההערות המתאימות ב-overlay במקום לנווט ליעד ספר.
+- באתר כבר היו כלי עזר לבניית/פענוח כתובות הערות אישיות ולעיטור טקסט (`src/utils/readerPersonalNotes.ts`), אך `CommentaryAnchorText.tsx` לא צרך אותן ולא הציג preview בעת מעבר/לחיצה על קישור הערה.
+
+### מימוש
+- חובר `CommentaryAnchorText` לנתוני `notes` של `useApp()` ולכלי העזר הקיימים: פענוח כתובת, קיבוץ לפי ספר, בחירת שורה ומזהים.
+- הוספה תצוגה מקדימה של תוכן ההערות האישיות המשויכות לשורה/מקטע; מזהים חוזרים מכבדים בחירה של כמה הערות. כתובת לא תקינה, שורה שאינה תואמת או מקור ספר חסר אינם פותחים preview.
+- לחיצה ומיקוד על `otzaria://note?` נבלמים כניווט דפדפן ומפעילים את אותו preview. תלות ה-callback בנתוני ההערות עודכנה כדי שתוכן חדש יוצג לאחר שינוי במצב המשתמש.
+- נעשה שימוש במודל ההערות ובאחסון הקיימים בלבד; לא שונו Backend, API או מנגנון חיפוש.
+
+### קבצים ובדיקות
+- עודכן `src/components/CommentaryAnchorText.tsx`.
+- נעשה שימוש ב-`src/utils/readerPersonalNotes.ts` וב-`test/frontend/readerPersonalNotes.test.ts`, שכבר היו ב-main וכללו בדיקות לבניית URL, parsing, סינון לפי ספר/שורה/IDs ועיטור בלי קישורים מקוננים.
+- לא הורצו npm scripts בסביבת הריצה הזו; יש להסתמך על GitHub Actions לאימות lint, typecheck, בדיקות ו-build.
+- נותר לאמת ידנית תצוגה במפרש עם כמה הערות חופפות, וכן לוודא שמחיקה/עדכון הערה בזמן שהחלונית פתוחה מתעדכנים מיד.
