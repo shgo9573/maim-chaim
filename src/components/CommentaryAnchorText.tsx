@@ -26,6 +26,8 @@ import {
   resolveReaderBookNotePreview,
 } from '../utils/readerBookNotes';
 import { parseReaderBookNoteHref, parseReaderNoteMarkerHref } from '../utils/readerLinks';
+import { groupReaderPersonalNotes, parseReaderPersonalNoteHref, selectReaderPersonalNotesForPreview } from '../utils/readerPersonalNotes';
+import { useApp } from '../store';
 import { resolveReaderCommentaryNumberedNotePreviewTarget } from '../utils/readerInlineLinkPreview';
 import { sanitize } from '../utils/text';
 import {
@@ -81,6 +83,7 @@ export default function CommentaryAnchorText({
   onOpenTarget,
   onUnavailable,
 }: CommentaryAnchorTextProps) {
+  const { notes: personalNotes } = useApp();
   const sourceBook = useMemo(
     () => resolveReaderCommentaryAnchorSourceBook(link, books),
     [link.targetBookId, link.sourceBook, books],
@@ -203,6 +206,23 @@ export default function CommentaryAnchorText({
   ) => {
     if (pinnedRef.current) return false;
 
+    const personalNoteTarget = parseReaderPersonalNoteHref(href);
+    if (personalNoteTarget) {
+      if (personalNoteTarget.line !== link.line - 1 || !sourceBook) return false;
+      if (preview?.anchor === anchor && preview.href === href) { keepPreviewOpen(); return true; }
+      clearPreviewTimers();
+      const requestId = ++previewRequestRef.current;
+      const loadPersonalNotes = () => {
+        showTimerRef.current = null;
+        if (requestId !== previewRequestRef.current || !anchor.isConnected) return;
+        const grouped = groupReaderPersonalNotes(personalNotes, sourceBook.id);
+        const lineNotes = grouped.get(personalNoteTarget.line) ?? [];
+        const selected = selectReaderPersonalNotesForPreview(lineNotes, personalNoteTarget);
+        setPreview({ requestId, anchor, href, title: 'הערות אישיות', subtitle: link.sourceBook, reference: '', status: 'ready', preview: selected.length ? selected.map((note) => note.text.trim()).filter(Boolean).join('\\n\\n') : 'ההערות האישיות המקושרות אינן זמינות', canOpen: false });
+      };
+      if (immediate) loadPersonalNotes(); else showTimerRef.current = window.setTimeout(loadPersonalNotes, 280);
+      return true;
+    }
     const noteMarkerTarget = parseReaderNoteMarkerHref(href);
     if (noteMarkerTarget) {
       if (!sourceBook || noteMarkerTarget.line !== link.line - 1) return false;
@@ -448,7 +468,7 @@ export default function CommentaryAnchorText({
     const anchor = target?.closest<HTMLAnchorElement>('a[href]');
     if (!anchor || !event.currentTarget.contains(anchor)) return;
     const href = anchor.getAttribute('href') || '';
-    if (parseReaderBookNoteHref(href) || parseReaderNoteMarkerHref(href)) {
+    if (parseReaderPersonalNoteHref(href) || parseReaderBookNoteHref(href) || parseReaderNoteMarkerHref(href)) {
       event.preventDefault();
       event.stopPropagation();
       showPreview(anchor, href, true);
