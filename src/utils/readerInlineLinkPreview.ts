@@ -76,6 +76,18 @@ export function resolveReaderNumberedNotePreviewTarget(
   };
 }
 
+/** Resolves a numbered-note marker only when it belongs to the displayed commentary line. */
+export function resolveReaderCommentaryNumberedNotePreviewTarget(
+  href: string,
+  expectedLineIndex: number,
+  links: readonly CommentaryLink[],
+  books: readonly BookItem[] | null,
+): ReaderNumberedNotePreviewTarget | null {
+  const marker = parseReaderNoteMarkerHref(href);
+  if (!marker || marker.line !== expectedLineIndex) return null;
+  return resolveReaderNumberedNotePreviewTarget(href, links, books);
+}
+
 /** Converts one fetched HTML line to a bounded, plain-text preview. */
 export function formatReaderInlineLinkPreviewText(html: string, maxLength = 420): string {
   const plain = stripTags(html).replace(/\s+/gu, ' ').trim();
