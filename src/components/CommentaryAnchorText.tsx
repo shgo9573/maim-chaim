@@ -218,7 +218,7 @@ export default function CommentaryAnchorText({
         const grouped = groupReaderPersonalNotes(personalNotes, sourceBook.id);
         const lineNotes = grouped.get(personalNoteTarget.line) ?? [];
         const selected = selectReaderPersonalNotesForPreview(lineNotes, personalNoteTarget);
-        setPreview({ requestId, anchor, href, title: 'הערות אישיות', subtitle: link.sourceBook, reference: '', status: 'ready', preview: selected.length ? formatReaderPersonalNotesPreview(selected), canOpen: false });
+        setPreview({ requestId, anchor, href, title: 'הערות אישיות', subtitle: link.sourceBook, reference: '', status: 'ready', preview: formatReaderPersonalNotesPreview(selected), canOpen: false });
       };
       if (immediate) loadPersonalNotes(); else showTimerRef.current = window.setTimeout(loadPersonalNotes, 280);
       return true;
