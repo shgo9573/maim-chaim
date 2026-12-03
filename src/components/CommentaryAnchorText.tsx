@@ -425,6 +425,7 @@ export default function CommentaryAnchorText({
     link.line,
     link.sourceBook,
     sourceBook?.id,
+    personalNotes,
   ]);
 
   const openAnchor = useCallback((href: string, inBackground: boolean) => {
