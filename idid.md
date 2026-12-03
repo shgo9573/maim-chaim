@@ -5273,8 +5273,8 @@ Commits חדשים ב־main שנבדקו:
 ### קבצים ובדיקות
 - עודכן `src/components/CommentaryAnchorText.tsx`.
 - נעשה שימוש ב-`src/utils/readerPersonalNotes.ts` וב-`test/frontend/readerPersonalNotes.test.ts`, שכבר היו ב-main וכללו בדיקות לבניית URL, parsing, סינון לפי ספר/שורה/IDs ועיטור בלי קישורים מקוננים.
-- לא הורצו npm scripts בסביבת הריצה הזו; יש להסתמך על GitHub Actions לאימות lint, typecheck, בדיקות ו-build.
-- נותר לאמת ידנית תצוגה במפרש עם כמה הערות חופפות, וכן לוודא שמחיקה/עדכון הערה בזמן שהחלונית פתוחה מתעדכנים מיד.
+- GitHub Actions `Deploy Beta`, ריצה #320 (`47119227921`), הסתיימה בהצלחה לאחר שינוי הקוד: `npm run lint`, `npm run typecheck:frontend`, `npm run test:frontend` (530/530, 0 כישלונות), Build Beta (`vite build --base=/beta/`) ופריסה אוטומטית ל־`/var/www/beta/` — כולם success. [ריצת CI ופריסה](https://github.com/shgo9573/maim-chaim/actions/runs/47119227921).
+- לא בוצעה בדיקת דפדפן ידנית. נותר לאמת בממשק תצוגה של כמה הערות חופפות, וכן שמחיקה/עדכון הערה בזמן שהחלונית פתוחה מתעדכנים מיד.
 
 - תיקון אינטראקציה משלים: גם לחיצה אמצעית על קישור הערה אישית נבלמת כדי שלא תפתח פרוטוקול `otzaria:` בכרטיסיית דפדפן חדשה; preview נשאר דרך לחיצה/מיקוד/ריחוף.
 
