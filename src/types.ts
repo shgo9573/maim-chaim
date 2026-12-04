@@ -307,7 +307,6 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   commentaryFontFamily: 'Frank Ruhl Hofshi',
   commentaryFontSize: 17,
   theme: 'light',
-  seedColor: '#4CAF50',
   lineHeight: 1.7,
   textMaxWidth: '100%',
   continuousReadingMode: false,
