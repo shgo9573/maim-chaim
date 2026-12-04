@@ -81,91 +81,91 @@
 
 :root,
 [data-theme="light"] {
-  /* ערכת ברירת מחדל ירוקה — משטחים בהירים וניגודיות קריאה */
-  --c-surface: #F4FBF5;
-  --c-panel: #E8F3E9;
-  --c-surface-1: #F0F8F1;
-  --c-surface-2: #E6F1E7;
-  --c-surface-3: #DCEBDD;
-  --c-surface-4: #D1E4D3;
-  --c-topbar: #DCEBDD;
-  --c-card: #F4FBF5;
-  --c-row-divider: #E8F3E9;
-  --c-hover: rgba(24, 64, 32, 0.08);
-  --c-bar-selected: rgba(24, 64, 32, 0.12);
+  /* ערכת ברירת מחדל: זרע חום זהבהב (2C1B02) — ColorScheme.fromSeed tonalSpot, מדויק למקור */
+  --c-surface: #fff8f4;
+  --c-panel: #f6ede5;
+  --c-surface-1: #fff1e5;
+  --c-surface-2: #f9ecdf;
+  --c-surface-3: #f3e6da;
+  --c-surface-4: #ede0d4;
+  --c-topbar: #f3e6da;
+  --c-card: #fff8f4;
+  --c-row-divider: #f6ede5;
+  --c-hover: rgba(32, 27, 19, 0.08);
+  --c-bar-selected: rgba(32, 27, 19, 0.12);
   --c-scrim-dialog: rgba(0, 0, 0, 0.13);
-  --c-on-surface: #17251A;
-  --c-on-variant: #435347;
-  --c-primary: #2E7D32;
-  --c-on-primary: #FFFFFF;
-  --c-primary-container: #C8E6C9;
-  --c-on-primary-container: #1B5E20;
-  --c-sec-container: #DDEEDC;
-  --c-on-sec-container: #234B28;
-  --c-secondary: #456B49;
-  --c-on-secondary: #FFFFFF;
-  --c-outline: #687C69;
-  --c-outline-variant: #C3D5C4;
-  --c-error: #BA1A1A;
+  --c-on-surface: #201b13;
+  --c-on-variant: #4f4539;
+  --c-primary: #805610;
+  --c-on-primary: #ffffff;
+  --c-primary-container: #ffddb3;
+  --c-on-primary-container: #633f00;
+  --c-sec-container: #fbdebc;
+  --c-on-sec-container: #56442a;
+  --c-secondary: #6f5b40;
+  --c-on-secondary: #ffffff;
+  --c-outline: #817567;
+  --c-outline-variant: #d3c4b4;
+  --c-error: #ba1a1a;
   color-scheme: light;
 }
 
 [data-theme="sepia"] {
-  /* וריאנט ירוק רך עם רקע בהיר */
-  --c-surface: #F0F7F0;
-  --c-panel: #E4EFE4;
-  --c-surface-1: #F7FBF7;
-  --c-surface-2: #EAF3EA;
-  --c-surface-3: #DFECDF;
-  --c-surface-4: #D3E4D3;
-  --c-topbar: #DFECDF;
-  --c-card: #F0F7F0;
-  --c-row-divider: #E4EFE4;
-  --c-hover: rgba(24, 64, 32, 0.08);
-  --c-bar-selected: rgba(24, 64, 32, 0.12);
+  /* וריאנט פרגמנט (זרע D7CCC8) — משטחי _lightSurfaces.parchment */
+  --c-surface: #f5eddc;
+  --c-panel: #ece2cd;
+  --c-surface-1: #faf5ea;
+  --c-surface-2: #f2e8d5;
+  --c-surface-3: #eee3cd;
+  --c-surface-4: #e9ddc5;
+  --c-topbar: #eee3cd;
+  --c-card: #f5eddc;
+  --c-row-divider: #ece2cd;
+  --c-hover: rgba(34, 26, 22, 0.08);
+  --c-bar-selected: rgba(34, 26, 22, 0.12);
   --c-scrim-dialog: rgba(0, 0, 0, 0.13);
-  --c-on-surface: #17251A;
-  --c-on-variant: #435347;
-  --c-primary: #2E7D32;
-  --c-on-primary: #FFFFFF;
-  --c-primary-container: #C8E6C9;
-  --c-on-primary-container: #1B5E20;
-  --c-sec-container: #DDEEDC;
-  --c-on-sec-container: #234B28;
-  --c-secondary: #456B49;
-  --c-on-secondary: #FFFFFF;
-  --c-outline: #687C69;
-  --c-outline-variant: #C3D5C4;
-  --c-error: #BA1A1A;
+  --c-on-surface: #221a16;
+  --c-on-variant: #52443d;
+  --c-primary: #8d4e2c;
+  --c-on-primary: #ffffff;
+  --c-primary-container: #ffdbcc;
+  --c-on-primary-container: #703717;
+  --c-sec-container: #ffdbcc;
+  --c-on-sec-container: #5c4033;
+  --c-secondary: #765749;
+  --c-on-secondary: #ffffff;
+  --c-outline: #85736c;
+  --c-outline-variant: #d7c2b9;
+  --c-error: #ba1a1a;
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --c-surface: #101A12;
-  --c-panel: #19251B;
-  --c-surface-1: #172319;
-  --c-surface-2: #1D2B20;
-  --c-surface-3: #26382A;
-  --c-surface-4: #304633;
-  --c-topbar: #26382A;
-  --c-card: #1D2B20;
-  --c-row-divider: #19251B;
-  --c-hover: rgba(220, 237, 221, 0.08);
-  --c-bar-selected: rgba(220, 237, 221, 0.12);
-  --c-scrim-dialog: rgba(0, 0, 0, 0.35);
-  --c-on-surface: #E5F1E6;
-  --c-on-variant: #C0D2C2;
-  --c-primary: #81C784;
-  --c-on-primary: #103813;
-  --c-primary-container: #245B2B;
-  --c-on-primary-container: #C8E6C9;
-  --c-sec-container: #294B2E;
-  --c-on-sec-container: #DDEEDC;
-  --c-secondary: #A5C9A8;
-  --c-on-secondary: #18351D;
-  --c-outline: #91A993;
-  --c-outline-variant: #455D48;
-  --c-error: #F2B8B5;
+  --c-surface: #18120b;
+  --c-panel: #201b13;
+  --c-surface-1: #201b13;
+  --c-surface-2: #251f17;
+  --c-surface-3: #2f2921;
+  --c-surface-4: #3b342b;
+  --c-topbar: #2f2921;
+  --c-card: #251f17;
+  --c-row-divider: #201b13;
+  --c-hover: rgba(237, 224, 212, 0.08);
+  --c-bar-selected: rgba(237, 224, 212, 0.12);
+  --c-scrim-dialog: rgba(0, 0, 0, 0.13);
+  --c-on-surface: #ede0d4;
+  --c-on-variant: #d3c4b4;
+  --c-primary: #f4bd6f;
+  --c-on-primary: #452b00;
+  --c-primary-container: #633f00;
+  --c-on-primary-container: #ffddb3;
+  --c-sec-container: #56442a;
+  --c-on-sec-container: #fbdebc;
+  --c-secondary: #ddc2a1;
+  --c-on-secondary: #3e2d16;
+  --c-outline: #9c8f80;
+  --c-outline-variant: #4f4539;
+  --c-error: #f2b8b5;
   color-scheme: dark;
 }
 
