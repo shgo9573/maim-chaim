@@ -35,14 +35,31 @@ export function buildReaderPersonalNoteHref(line: number, ids: readonly string[]
 }
 
 export function parseReaderPersonalNoteHref(href: string): ReaderPersonalNoteTarget | null {
+  const value = href.trim();
+  if (!value || /[\\u0000-\\u001f\\u007f]/u.test(value)) return null;
   try {
-    const url = new URL(href);
-    if (url.protocol !== 'otzaria:' || url.hostname.toLowerCase() !== 'note') return null;
+    const url = new URL(value);
+    if (
+      url.protocol !== 'otzaria:' ||
+      url.hostname.toLowerCase() !== 'note' ||
+      url.username ||
+      url.password ||
+      url.port ||
+      url.hash ||
+      [...url.searchParams.keys()].some((key) => key !== 'line' && key !== 'id') ||
+      url.searchParams.getAll('line').length !== 1
+    ) return null;
+
     const rawLine = url.searchParams.get('line');
-    if (rawLine === null || !/^\d+$/.test(rawLine)) return null;
+    if (rawLine === null || !/^\\d+$/u.test(rawLine)) return null;
     const line = Number(rawLine);
     if (!Number.isSafeInteger(line)) return null;
-    const ids = [...new Set(url.searchParams.getAll('id').map((id) => id.trim()).filter(Boolean))];
+
+    const rawIds = url.searchParams.getAll('id');
+    const ids = [...new Set(rawIds.map((id) => id.trim()).filter(Boolean))];
+    // Legacy native links may omit IDs and then refer to all notes on the line.
+    // An explicitly supplied but empty ID is malformed, not a request for all notes.
+    if (rawIds.length > 0 && ids.length === 0) return null;
     return { line, ids };
   } catch {
     return null;
@@ -62,10 +79,10 @@ function wrapTextOutsideAnchors(html: string, openTag: string, closeTag: string)
   let changed = false;
   const output = parts.map((part) => {
     if (part.startsWith('<')) {
-      const closingAnchor = /^<\s*\/\s*a\b/i.test(part);
-      const openingAnchor = /^<\s*a\b/i.test(part);
+      const closingAnchor = /^<\\s*\\/\\s*a\\b/i.test(part);
+      const openingAnchor = /^<\\s*a\\b/i.test(part);
       if (closingAnchor) anchorDepth = Math.max(0, anchorDepth - 1);
-      else if (openingAnchor && !/\/\s*>$/.test(part)) anchorDepth += 1;
+      else if (openingAnchor && !/\\/\\s*>$/.test(part)) anchorDepth += 1;
       return part;
     }
     if (anchorDepth > 0 || !part.trim()) return part;
@@ -88,12 +105,11 @@ export function decorateReaderLineWithPersonalNotes(
   return wrapTextOutsideAnchors(html, openTag, '</a>');
 }
 
-
 /** Formats selected personal notes as readable preview paragraphs. */
 export function formatReaderPersonalNotesPreview(
   notes: readonly ReaderPersonalNote[],
   emptyMessage = 'ההערות האישיות המקושרות אינן זמינות',
 ): string {
   const paragraphs = notes.map((note) => note.text.trim()).filter(Boolean);
-  return paragraphs.length ? paragraphs.join('\n\n') : emptyMessage;
+  return paragraphs.length ? paragraphs.join('\\n\\n') : emptyMessage;
 }
