@@ -5343,3 +5343,8 @@ Commits חדשים ב־main שנבדקו:
 - בבדיקת התוכן שנשמר ב-GitHub זוהתה בעיית escaping שנוצרה בעת כתיבת קובץ המקור דרך ממשק GitHub: רצפי regex וירידות שורה הוכפלו. תיקנתי את רצפי ה-backslash בקובץ המקור לפני המשך העבודה.
 - commit תיקון: f801197d93e8bc6fc496537d31789f9fc15296f6.
 - עדיין אין סביבת checkout להרצת הבדיקות; יש להריץ את כל בדיקות frontend ו-build לפני שמסתמכים על המימוש. בדיקת Actions/status עדיין לא הציגה ריצה או status עבור סדרת commits זו.
+
+### עדכון CI — ריצה #327
+- לאחר תיקון escaping commit f801197d93e8bc6fc496537d31789f9fc15296f6 הפעיל את GitHub Actions Deploy Beta, ריצה 47273300639.
+- בבדיקה האחרונה: Checkout main ו-Set up Node.js הושלמו בהצלחה; Install dependencies עדיין רץ; typecheck, בדיקות, build ופריסה עדיין pending. אין עדיין תוצאת הצלחה או כישלון סופית.
+- קישור למעקב: https://github.com/shgo9573/maim-chaim/actions/runs/47273300639.
