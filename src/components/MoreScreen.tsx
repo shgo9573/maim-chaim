@@ -89,6 +89,18 @@ interface BookmarkContextMenuState {
 
 export function Bookmarks() {
   const { bookmarks, openBook, setBookmarks, toast } = useApp();
+  const [bookmarkQuery, setBookmarkQuery] = useState('');
+  const [bookmarkSort, setBookmarkSort] = useState<'category' | 'dateAdded'>(() => {
+    try { return localStorage.getItem('otz_bookmark_sort') === 'dateAdded' ? 'dateAdded' : 'category'; }
+    catch { return 'category'; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('otz_bookmark_sort', bookmarkSort); } catch { /* session-only preference */ }
+  }, [bookmarkSort]);
+  const visibleBookmarks = useMemo(
+    () => filterAndSortBookmarks(bookmarks, bookmarkQuery, bookmarkSort),
+    [bookmarks, bookmarkQuery, bookmarkSort],
+  );
   const [contextMenu, setContextMenu] = useState<BookmarkContextMenuState | null>(null);
   const [menuPosition, setMenuPosition] = useState<ReturnType<typeof placeReaderContextMenu> | null>(null);
   const [editingBookmark, setEditingBookmark] = useState<BookmarkItem | null>(null);
@@ -279,10 +291,30 @@ export function Bookmarks() {
   return (
     <div>
       <h2 className="mb-4 flex items-center gap-2 border-b border-outline-variant pb-3 text-lg font-semibold"><Bookmark size={20} className="text-primary" /><span>סימניות</span></h2>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <label className="min-w-[180px] flex-1">
+          <span className="sr-only">חיפוש בסימניות</span>
+          <input type="search" value={bookmarkQuery} onChange={(event) => setBookmarkQuery(event.target.value)}
+            placeholder="חפש בסימניות לפי ספר, מראה מקום או תיאור..." aria-label="חיפוש בסימניות"
+            className="h-9 w-full rounded-lg border border-outline-variant bg-surface-1 px-3 text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
+        </label>
+        <label className="flex h-9 items-center gap-2 rounded-lg border border-outline-variant bg-surface-1 px-3 text-xs text-on-variant">
+          <span>מיון</span>
+          <select value={bookmarkSort} onChange={(event) => setBookmarkSort(event.target.value as 'category' | 'dateAdded')}
+            aria-label="מיון סימניות" className="bg-transparent text-sm text-on-surface outline-none">
+            <option value="category">לפי קטגוריה ומיקום</option>
+            <option value="dateAdded">החדשות ביותר תחילה</option>
+          </select>
+        </label>
+        {(bookmarkQuery || bookmarkSort !== 'category') && (
+          <button type="button" onClick={() => { setBookmarkQuery(''); setBookmarkSort('category'); }} className="rounded-lg px-2 py-1.5 text-xs text-primary hover:bg-surface-3">איפוס</button>
+        )}
+      </div>
+      <div className="mb-2 text-xs text-on-variant">{visibleBookmarks.length} מתוך {bookmarks.length} סימניות</div>
       {bookmarks.length === 0 && (
         <EmptyState icon={<Bookmark size={52} />} title="אין סימניות" hint="לחצו על סמל הסימניה בסרגל הכלים של הספר כדי להוסיף סימניה" />
       )}
-      {bookmarks.map((b) => (
+      {visibleBookmarks.map((b) => (
         <div
           key={b.id}
           tabIndex={0}
