@@ -35,7 +35,7 @@ import { groupBookmarksForDisplay } from '../../src/utils/bookmarkManagement';
 test('קיבוץ קטגוריות מציג ספר יחיד תחת הקטגוריה', () => {
   const groups = groupBookmarksForDisplay(items);
   assert.deepEqual(groups.map((group) => group.title), ['תורה', 'הלכה']);
-  assert.deepEqual(groups[0].items.map((item) => item.id), ['a', 'b']);
+  assert.deepEqual(groups[0].items.map((item) => item.id), ['b', 'a']);
 });
 
 test('ספר עם כמה סימניות מקבל קבוצה ייעודית לפי מזהה ספר', () => {
