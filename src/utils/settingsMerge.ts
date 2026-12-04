@@ -1,9 +1,12 @@
 import type { ReaderSettings } from '../types';
 
+const LEGACY_FORCED_GREEN_SEED = '#4CAF50';
+
 /**
  * Merge settings returned by the server without rolling back a color explicitly
- * selected on this browser. The browser preference is marked as explicit when
- * the user picks a seed color, and remains the source of truth across reloads.
+ * selected on this browser. The previous release accidentally wrote its forced
+ * green default into user profiles; ignore that legacy value unless the user
+ * explicitly selected green in the current color-preference system.
  */
 export function mergeRemoteReaderSettings(
   current: ReaderSettings,
@@ -12,8 +15,18 @@ export function mergeRemoteReaderSettings(
 ): ReaderSettings {
   const merged = { ...current, ...remote } as ReaderSettings;
 
-  if (preserveLocalSeedColor && typeof current.seedColor === 'string') {
-    merged.seedColor = current.seedColor;
+  if (preserveLocalSeedColor) {
+    if (typeof current.seedColor === 'string') {
+      merged.seedColor = current.seedColor;
+    } else {
+      delete merged.seedColor;
+    }
+  } else if (
+    typeof remote.seedColor === 'string' &&
+    remote.seedColor.toUpperCase() === LEGACY_FORCED_GREEN_SEED &&
+    typeof current.seedColor !== 'string'
+  ) {
+    delete merged.seedColor;
   }
 
   return merged;
