@@ -324,6 +324,14 @@ export function Bookmarks() {
         )}
       </div>
       <div className="mb-2 text-xs text-on-variant">{visibleBookmarks.length} מתוך {bookmarks.length} סימניות</div>
+      {bookmarks.length > 0 && visibleBookmarks.length === 0 && (
+        <div className="rounded-lg border border-outline-variant bg-surface-1 px-4 py-8 text-center">
+          <Search size={28} className="mx-auto mb-2 text-on-variant" />
+          <div className="text-sm font-medium text-on-surface">לא נמצאו סימניות מתאימות</div>
+          <div className="mt-1 text-xs text-on-variant">נסה לשנות את מילות החיפוש או לאפס את הסינון.</div>
+          <button type="button" onClick={() => setBookmarkQuery('')} className="mt-3 rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">נקה חיפוש</button>
+        </div>
+      )}
       {bookmarks.length === 0 && (
         <EmptyState icon={<Bookmark size={52} />} title="אין סימניות" hint="לחצו על סמל הסימניה בסרגל הכלים של הספר כדי להוסיף סימניה" />
       )}
