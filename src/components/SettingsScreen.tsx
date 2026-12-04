@@ -8,7 +8,7 @@ import {
 import { useApp } from '../store';
 import type { ReaderSettings } from '../types';
 import { OTZARIA_FONTS } from '../utils/fontHelper';
-import { isValidHex, APP_SEED_COLORS, swatchOf, DEFAULT_SEED } from '../utils/theme';
+import { applyTheme, isValidHex, APP_SEED_COLORS, swatchOf, DEFAULT_SEED } from '../utils/theme';
 import ReaderPaneShortcutEditor from './ReaderPaneShortcutEditor';
 import {
   DEFAULT_READER_PANE_SHORTCUTS,
@@ -1107,7 +1107,14 @@ export default function SettingsScreen() {
   const contentRef = useRef<HTMLDivElement>(null);
   const lang = s.interfaceLanguage === 'en' ? 'en' : 'he';
 
-  const set = <K extends keyof ReaderSettings>(k: K, v: ReaderSettings[K]) => updateSettings({ [k]: v } as Partial<ReaderSettings>);
+  const set = <K extends keyof ReaderSettings>(k: K, v: ReaderSettings[K]) => {
+    // Apply a chosen color in the same user interaction, instead of waiting
+    // for the provider effect; this keeps the entire palette in sync with the picker.
+    if (k === 'seedColor' && typeof v === 'string') {
+      applyTheme(s.theme, v, Number(s.uiBrightness) || 0);
+    }
+    updateSettings({ [k]: v } as Partial<ReaderSettings>);
+  };
 
   const serverUrl = typeof window !== 'undefined' ? window.location.host : '';
   const bookCount = library ? library.books.length : null;
