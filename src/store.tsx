@@ -213,9 +213,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // until the catalogue has supplied source/category metadata for the requested ID.
   const [libraryLoading, setLibraryLoading] = useState(true);
   const [libraryError, setLibraryError] = useState('');
-  const [initialStoredSettings] = useState<Partial<ReaderSettings>>(() =>
-    load<Partial<ReaderSettings>>('otz_settings', {}),
-  );
+  const [initialStoredSettings] = useState<Partial<ReaderSettings>>(() => {
+    const stored = load<Partial<ReaderSettings>>('otz_settings', {});
+    let explicitlySelected = false;
+    try {
+      explicitlySelected = localStorage.getItem('otz_seed_color_explicit') === '1';
+    } catch {
+      /* localStorage may be unavailable */
+    }
+
+    // The previous release accidentally persisted green as the default color.
+    // Remove that value unless the user explicitly chose green after this fix.
+    if (
+      !explicitlySelected &&
+      typeof stored.seedColor === 'string' &&
+      stored.seedColor.toUpperCase() === '#4CAF50'
+    ) {
+      delete stored.seedColor;
+      save('otz_settings', stored);
+    }
+    return stored;
+  });
   const hasExplicitSeedColorRef = useRef<boolean | null>(null);
   if (hasExplicitSeedColorRef.current === null) {
     let explicitlySelected = false;
@@ -224,10 +242,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch {
       /* localStorage may be unavailable */
     }
-    const storedSeedColor = initialStoredSettings.seedColor;
-    const nonDefaultStoredSeed = typeof storedSeedColor === 'string' &&
-      storedSeedColor.toUpperCase() !== String(DEFAULT_SETTINGS.seedColor || '').toUpperCase();
-    hasExplicitSeedColorRef.current = explicitlySelected || nonDefaultStoredSeed;
+    hasExplicitSeedColorRef.current = explicitlySelected || typeof initialStoredSettings.seedColor === 'string';
   }
   const [settings, setSettings] = useState<ReaderSettings>(() => ({
     ...DEFAULT_SETTINGS,
