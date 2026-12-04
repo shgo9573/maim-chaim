@@ -36,7 +36,7 @@ export function buildReaderPersonalNoteHref(line: number, ids: readonly string[]
 
 export function parseReaderPersonalNoteHref(href: string): ReaderPersonalNoteTarget | null {
   const value = href.trim();
-  if (!value || /[\\u0000-\\u001f\\u007f]/u.test(value)) return null;
+  if (!value || /[\u0000-\u001f\u007f]/u.test(value)) return null;
   try {
     const url = new URL(value);
     if (
@@ -51,7 +51,7 @@ export function parseReaderPersonalNoteHref(href: string): ReaderPersonalNoteTar
     ) return null;
 
     const rawLine = url.searchParams.get('line');
-    if (rawLine === null || !/^\\d+$/u.test(rawLine)) return null;
+    if (rawLine === null || !/^\d+$/u.test(rawLine)) return null;
     const line = Number(rawLine);
     if (!Number.isSafeInteger(line)) return null;
 
@@ -79,10 +79,10 @@ function wrapTextOutsideAnchors(html: string, openTag: string, closeTag: string)
   let changed = false;
   const output = parts.map((part) => {
     if (part.startsWith('<')) {
-      const closingAnchor = /^<\\s*\\/\\s*a\\b/i.test(part);
-      const openingAnchor = /^<\\s*a\\b/i.test(part);
+      const closingAnchor = /^<\s*\/\s*a\b/i.test(part);
+      const openingAnchor = /^<\s*a\b/i.test(part);
       if (closingAnchor) anchorDepth = Math.max(0, anchorDepth - 1);
-      else if (openingAnchor && !/\\/\\s*>$/.test(part)) anchorDepth += 1;
+      else if (openingAnchor && !/\/\s*>$/.test(part)) anchorDepth += 1;
       return part;
     }
     if (anchorDepth > 0 || !part.trim()) return part;
@@ -111,5 +111,5 @@ export function formatReaderPersonalNotesPreview(
   emptyMessage = 'ההערות האישיות המקושרות אינן זמינות',
 ): string {
   const paragraphs = notes.map((note) => note.text.trim()).filter(Boolean);
-  return paragraphs.length ? paragraphs.join('\\n\\n') : emptyMessage;
+  return paragraphs.length ? paragraphs.join('\n\n') : emptyMessage;
 }
