@@ -19,12 +19,8 @@ const note = (id: string, bookId: string | number, line: number, text = 'הער�
 
 test('groups only notes for the selected book and zero-based line', () => {
   const grouped = groupReaderPersonalNotes([
-    note('a', 7, 0),
-    note('b', '7', 0),
-    note('c', 8, 0),
-    note('d', 7, -1),
-    note('', 7, 1),
-    note('e', 7, 1, ' '),
+    note('a', 7, 0), note('b', '7', 0), note('c', 8, 0),
+    note('d', 7, -1), note('', 7, 1), note('e', 7, 1, ' '),
   ], '7');
   assert.deepEqual(grouped.get(0)?.map((item) => item.id), ['a', 'b']);
   assert.equal(grouped.has(1), false);
@@ -42,6 +38,18 @@ test('rejects unsupported, malformed and negative note URLs', () => {
   assert.equal(parseReaderPersonalNoteHref('otzaria://note?line=-1'), null);
   assert.equal(parseReaderPersonalNoteHref('otzaria://note?line=1.5'), null);
   assert.equal(parseReaderPersonalNoteHref('otzaria://note?id=x'), null);
+});
+
+test('rejects ambiguous or unknown personal-note URL parameters', () => {
+  assert.equal(parseReaderPersonalNoteHref('otzaria://note?line=1&line=2&id=a'), null);
+  assert.equal(parseReaderPersonalNoteHref('otzaria://note?line=1&id='), null);
+  assert.equal(parseReaderPersonalNoteHref('otzaria://note?line=1&id=a&other=x'), null);
+  assert.equal(parseReaderPersonalNoteHref('otzaria://note?line=1#section'), null);
+});
+
+test('accepts legacy line-wide links and deduplicates repeated IDs', () => {
+  assert.deepEqual(parseReaderPersonalNoteHref('otzaria://note?line=3'), { line: 3, ids: [] });
+  assert.deepEqual(parseReaderPersonalNoteHref('otzaria://note?line=3&id=a&id=a&id=b'), { line: 3, ids: ['a', 'b'] });
 });
 
 test('selects only the notes referenced by the clicked line and IDs', () => {
@@ -64,7 +72,6 @@ test('preserves HTML when no notes or no text outside existing links', () => {
   assert.equal(decorateReaderLineWithPersonalNotes(html, 0, []), html);
   assert.equal(decorateReaderLineWithPersonalNotes(html, 0, [note('a', 7, 0)]), html);
 });
-
 
 test('formats personal note previews as separate readable paragraphs', () => {
   assert.equal(
