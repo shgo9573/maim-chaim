@@ -13,7 +13,7 @@ import { Btn, EmptyState, Select, Spinner } from './ui';
 import { gematria, timeAgo } from '../utils/text';
 import type { BookmarkItem, PersonalNote, ServerStatus } from '../types';
 import { filterAndSortPersonalNotes, type PersonalNotesSortOrder } from '../utils/personalNotes';
-import { filterAndSortBookmarks } from '../utils/bookmarkManagement';
+import { filterAndSortBookmarks, groupBookmarksForDisplay } from '../utils/bookmarkManagement';
 import { t as translate } from '../i18n';
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
 import { getBookmarkContextMenuActions, normalizeBookmarkDescription, type BookmarkContextMenuActionId } from '../utils/bookmarkContextMenu';
@@ -101,6 +101,19 @@ export function Bookmarks() {
     () => filterAndSortBookmarks(bookmarks, bookmarkQuery, bookmarkSort),
     [bookmarks, bookmarkQuery, bookmarkSort],
   );
+  const visibleBookmarkGroups = useMemo(
+    () => groupBookmarksForDisplay(visibleBookmarks, bookmarkSort),
+    [visibleBookmarks, bookmarkSort],
+  );
+  const [collapsedBookmarkGroups, setCollapsedBookmarkGroups] = useState<Set<string>>(() => new Set());
+  const toggleBookmarkGroup = (key: string) => {
+    setCollapsedBookmarkGroups((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
   const [contextMenu, setContextMenu] = useState<BookmarkContextMenuState | null>(null);
   const [menuPosition, setMenuPosition] = useState<ReturnType<typeof placeReaderContextMenu> | null>(null);
   const [editingBookmark, setEditingBookmark] = useState<BookmarkItem | null>(null);
@@ -314,7 +327,23 @@ export function Bookmarks() {
       {bookmarks.length === 0 && (
         <EmptyState icon={<Bookmark size={52} />} title="אין סימניות" hint="לחצו על סמל הסימניה בסרגל הכלים של הספר כדי להוסיף סימניה" />
       )}
-      {visibleBookmarks.map((b) => (
+      {visibleBookmarkGroups.map((group) => (
+        <section key={group.key} className="mb-3 overflow-hidden rounded-lg border border-outline-variant bg-surface-1">
+          <button
+            type="button"
+            className="flex min-h-10 w-full items-center justify-between gap-3 bg-surface-2 px-3 py-2 text-start text-sm font-semibold text-on-surface hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+            aria-expanded={!collapsedBookmarkGroups.has(group.key)}
+            onClick={() => toggleBookmarkGroup(group.key)}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate">{group.title}</span>
+              <span className="rounded-full bg-surface-3 px-2 py-0.5 text-xs text-on-variant">{group.items.length}</span>
+            </span>
+            <span aria-hidden="true" className="text-on-variant">{collapsedBookmarkGroups.has(group.key) ? '＋' : '−'}</span>
+          </button>
+          {!collapsedBookmarkGroups.has(group.key) && (
+            <div className="p-2">
+              {group.items.map((b) => (
         <div
           key={b.id}
           tabIndex={0}
@@ -383,6 +412,10 @@ export function Bookmarks() {
             <Trash2 size={20} />
           </button>
         </div>
+              ))}
+            </div>
+          )}
+        </section>
       ))}
       {contextMenu && menuBookmark && typeof document !== 'undefined' && createPortal(
         <div
