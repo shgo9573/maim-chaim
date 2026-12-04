@@ -3,6 +3,7 @@ import { api, getUid } from './api';
 import { buildLibrary, type Library } from './utils/library';
 import { parseDeepLink } from './utils/text';
 import { applyTheme } from './utils/theme';
+import { mergeRemoteReaderSettings } from './utils/settingsMerge';
 import { EXCLUDED_BOOK_NOTICE, isExcludedBook } from './utils/bookFilter';
 import { insertTabAdjacent } from './utils/tabPlacement';
 import { masechtaForName } from './utils/talmud';
@@ -212,7 +213,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // until the catalogue has supplied source/category metadata for the requested ID.
   const [libraryLoading, setLibraryLoading] = useState(true);
   const [libraryError, setLibraryError] = useState('');
-  const [settings, setSettings] = useState<ReaderSettings>(() => ({ ...DEFAULT_SETTINGS, ...load<Partial<ReaderSettings>>('otz_settings', {}) }));
+  const [initialStoredSettings] = useState<Partial<ReaderSettings>>(() =>
+    load<Partial<ReaderSettings>>('otz_settings', {}),
+  );
+  const hasExplicitSeedColorRef = useRef<boolean | null>(null);
+  if (hasExplicitSeedColorRef.current === null) {
+    let explicitlySelected = false;
+    try {
+      explicitlySelected = localStorage.getItem('otz_seed_color_explicit') === '1';
+    } catch {
+      /* localStorage may be unavailable */
+    }
+    const storedSeedColor = initialStoredSettings.seedColor;
+    const nonDefaultStoredSeed = typeof storedSeedColor === 'string' &&
+      storedSeedColor.toUpperCase() !== String(DEFAULT_SETTINGS.seedColor || '').toUpperCase();
+    hasExplicitSeedColorRef.current = explicitlySelected || nonDefaultStoredSeed;
+  }
+  const [settings, setSettings] = useState<ReaderSettings>(() => ({
+    ...DEFAULT_SETTINGS,
+    ...initialStoredSettings,
+  }));
   const [workspaceBootstrap] = useState(() => {
     const savedWorkspaces = normalizeWorkspaceList(load<unknown>('otz_workspaces', []));
     let requestedId: string | null = null;
@@ -517,10 +537,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     refreshUser();
     api
       .getSettings()
-      .then((s) => {
-        if (s && Object.keys(s).length) {
+      .then((remoteSettings) => {
+        if (remoteSettings && Object.keys(remoteSettings).length) {
           setSettings((prev) => {
-            const next = { ...prev, ...s } as ReaderSettings;
+            // A saved/local seed color must win over an older server snapshot.
+            // This also protects a color chosen while the initial request is in flight.
+            const next = mergeRemoteReaderSettings(
+              prev,
+              remoteSettings,
+              Boolean(hasExplicitSeedColorRef.current),
+            );
             save('otz_settings', next);
             return next;
           });
@@ -602,6 +628,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [library, activeTabId, setScreen, toast]);
 
   const updateSettings = useCallback((p: Partial<ReaderSettings>) => {
+    if (typeof p.seedColor === 'string') {
+      hasExplicitSeedColorRef.current = true;
+      try { localStorage.setItem('otz_seed_color_explicit', '1'); } catch { /* ignore */ }
+    }
     setSettings((prev) => {
       const next = { ...prev, ...p };
       save('otz_settings', next);
@@ -615,6 +645,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const replaceSettings = useCallback((p: Partial<ReaderSettings>) => {
     window.clearTimeout(saveTimer.current);
+    if (typeof p.seedColor === 'string') {
+      hasExplicitSeedColorRef.current = true;
+      try { localStorage.setItem('otz_seed_color_explicit', '1'); } catch { /* ignore */ }
+    }
     const next = { ...DEFAULT_SETTINGS, ...p } as ReaderSettings;
     setSettings(next);
     save('otz_settings', next);
@@ -622,6 +656,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const resetSettings = useCallback(async () => {
     window.clearTimeout(saveTimer.current);
+    hasExplicitSeedColorRef.current = true;
+    try { localStorage.setItem('otz_seed_color_explicit', '1'); } catch { /* ignore */ }
     setSettings({ ...DEFAULT_SETTINGS });
     save('otz_settings', DEFAULT_SETTINGS);
     try {
@@ -1239,10 +1275,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     refreshUser();
     api
       .getSettings()
-      .then((s) => {
-        if (s && Object.keys(s).length) {
+      .then((remoteSettings) => {
+        if (remoteSettings && Object.keys(remoteSettings).length) {
           setSettings((prev) => {
-            const next = { ...DEFAULT_SETTINGS, ...prev, ...s } as ReaderSettings;
+            const next = mergeRemoteReaderSettings(
+              { ...DEFAULT_SETTINGS, ...prev },
+              remoteSettings,
+              Boolean(hasExplicitSeedColorRef.current),
+            );
             save('otz_settings', next);
             return next;
           });
@@ -1256,6 +1296,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAccount(null);
     setBookmarks([]);
     setHistory([]);
+    hasExplicitSeedColorRef.current = false;
+    try { localStorage.removeItem('otz_seed_color_explicit'); } catch { /* ignore */ }
     setSettings({ ...DEFAULT_SETTINGS });
     save('otz_settings', DEFAULT_SETTINGS);
     toast('התנתקת מהחשבון');
