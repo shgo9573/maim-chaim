@@ -395,6 +395,11 @@ export interface PersonalNote {
   line: number;
   heRef?: string;
   text: string;
+  /** Zero-based inclusive word range within the source line, when created from a single-line selection. */
+  anchorFrom?: number;
+  anchorTo?: number;
+  /** Original selected phrase, retained for recovery if the line changes. */
+  anchorText?: string;
   updatedAt: string;
 }
 

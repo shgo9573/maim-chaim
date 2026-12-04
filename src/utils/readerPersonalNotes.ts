@@ -4,6 +4,9 @@ export interface ReaderPersonalNote {
   line: number;
   heRef?: string;
   text: string;
+  anchorFrom?: number;
+  anchorTo?: number;
+  anchorText?: string;
   updatedAt: string;
 }
 
@@ -79,10 +82,10 @@ function wrapTextOutsideAnchors(html: string, openTag: string, closeTag: string)
   let changed = false;
   const output = parts.map((part) => {
     if (part.startsWith('<')) {
-      const closingAnchor = /^<\s*\/\s*a\b/i.test(part);
-      const openingAnchor = /^<\s*a\b/i.test(part);
+      const closingAnchor = /^<\s*\/\s*a\b/iu.test(part);
+      const openingAnchor = /^<\s*a\b/iu.test(part);
       if (closingAnchor) anchorDepth = Math.max(0, anchorDepth - 1);
-      else if (openingAnchor && !/\/\s*>$/.test(part)) anchorDepth += 1;
+      else if (openingAnchor && !/\/\s*>$/u.test(part)) anchorDepth++;
       return part;
     }
     if (anchorDepth > 0 || !part.trim()) return part;
@@ -97,12 +100,85 @@ export function decorateReaderLineWithPersonalNotes(
   lineIndex0: number,
   notes: readonly ReaderPersonalNote[],
 ): string {
-  if (!html || html.includes('otzaria://note?')) return html;
-  const href = buildReaderPersonalNoteHref(lineIndex0, notes.map((note) => note.id));
-  if (!href) return html;
-  const safeHref = href.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-  const openTag = `<a class="reader-personal-note-link" href="${safeHref}" title="הצג הערה אישית">`;
-  return wrapTextOutsideAnchors(html, openTag, '</a>');
+  if (!html || !notes.length || html.includes('otzaria://note?')) return html;
+  const validNotes = notes.filter((note) => note.id.trim());
+  if (!validNotes.length) return html;
+
+  const isWordRange = (note: ReaderPersonalNote) =>
+    Number.isSafeInteger(note.anchorFrom) &&
+    Number.isSafeInteger(note.anchorTo) &&
+    note.anchorFrom! >= 0 &&
+    note.anchorTo! >= note.anchorFrom!;
+
+  if (validNotes.every((note) => !isWordRange(note))) {
+    const href = buildReaderPersonalNoteHref(lineIndex0, validNotes.map((note) => note.id));
+    if (!href) return html;
+    const safeHref = href.replace(/&/gu, '&amp;').replace(/"/gu, '&quot;');
+    return wrapTextOutsideAnchors(
+      html,
+      `<a class="reader-personal-note-link" href="${safeHref}" title="הצג הערה אישית">`,
+      '</a>',
+    );
+  }
+
+  const parts = html.split(/(<[^>]*>)/g);
+  let anchorDepth = 0;
+  let wordIndex = -1;
+  let inWord = false;
+  let changed = false;
+
+  const output = parts.map((part) => {
+    if (part.startsWith('<')) {
+      const closing = /^<\s*\/\s*a\b/iu.test(part);
+      const opening = /^<\s*a\b/iu.test(part);
+      if (closing) anchorDepth = Math.max(0, anchorDepth - 1);
+      else if (opening && !/\/\s*>$/u.test(part)) anchorDepth++;
+      if (/^<br\b/iu.test(part)) inWord = false;
+      return part;
+    }
+
+    let result = '';
+    let activeHref: string | null = null;
+    let buffer = '';
+    const flush = () => {
+      if (!buffer) return;
+      if (activeHref && anchorDepth === 0) {
+        result += `<a class="reader-personal-note-link" href="${activeHref}" title="הצג הערה אישית">${buffer}</a>`;
+        changed = true;
+      } else {
+        result += buffer;
+      }
+      buffer = '';
+    };
+
+    for (const character of part) {
+      if (/\s/u.test(character)) {
+        flush();
+        result += character;
+        inWord = false;
+        activeHref = null;
+        continue;
+      }
+      if (!inWord) {
+        wordIndex++;
+        inWord = true;
+      }
+      const ids = validNotes
+        .filter((note) => !isWordRange(note) || (wordIndex >= note.anchorFrom! && wordIndex <= note.anchorTo!))
+        .map((note) => note.id);
+      const href = ids.length ? buildReaderPersonalNoteHref(lineIndex0, ids) : null;
+      const safeHref = href ? href.replace(/&/gu, '&amp;').replace(/"/gu, '&quot;') : null;
+      if (safeHref !== activeHref) {
+        flush();
+        activeHref = safeHref;
+      }
+      buffer += character;
+    }
+    flush();
+    return result;
+  });
+
+  return changed ? output.join('') : html;
 }
 
 /** Formats selected personal notes as readable preview paragraphs. */

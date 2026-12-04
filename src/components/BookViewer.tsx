@@ -110,6 +110,7 @@ interface ReaderContextMenu {
   text: string;
   from: number;
   to: number;
+  selectionSingleLine: boolean;
   linkUrl?: string;
   word: string;
 }
@@ -118,6 +119,8 @@ interface ReaderNoteDraft {
   line: number;
   heRef: string;
   selectedText: string;
+  anchorFrom?: number;
+  anchorTo?: number;
 }
 
 interface ReaderNotePreviewState {
@@ -186,12 +189,17 @@ function getReaderSelectionForContextMenu(root: HTMLElement, lineNode: HTMLEleme
   const trimmedPrefix = prefix.trim();
   let from = trimmedPrefix ? trimmedPrefix.split(/\s+/).length : 0;
   if (trimmedPrefix && !/\s$/.test(prefix)) from -= 1;
+  const endElement = range.endContainer.nodeType === 1
+    ? (range.endContainer as Element)
+    : range.endContainer.parentElement;
+  const endLine = endElement?.closest<HTMLElement>('[data-line]');
   const selectedWords = text.split(/\s+/).filter(Boolean).length;
   return {
     text,
     line: Number(startLine.dataset.line) || Number(lineNode.dataset.line),
     from,
     to: from + Math.max(1, selectedWords) - 1,
+    sameLine: endLine === startLine,
   };
 }
 
@@ -1558,6 +1566,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       text: selection?.text ?? '',
       from: selection?.from ?? 0,
       to: selection?.to ?? 0,
+      selectionSingleLine: selection?.sameLine ?? false,
       ...(linkUrl ? { linkUrl } : {}),
       word: hasSelectionText ? '' : getReaderWordAtPoint(x, y),
     });
@@ -1796,6 +1805,9 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       line: noteDraft.line - 1,
       heRef: noteDraft.heRef,
       text,
+      ...(noteDraft.anchorFrom !== undefined && noteDraft.anchorTo !== undefined
+        ? { anchorFrom: noteDraft.anchorFrom, anchorTo: noteDraft.anchorTo, anchorText: noteDraft.selectedText }
+        : {}),
     });
     setNoteDraft(null);
     setNoteText('');
@@ -2508,11 +2520,15 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
               }}
               onCopySelection={() => void copy(contextMenu.text, 'הטקסט הועתק')}
               onAddNote={() => {
-                const line = lines.find((item) => item.lineIndex === contextMenu.line);
+                const noteLine = contextMenu.selectionLine;
+                const line = lines.find((item) => item.lineIndex === noteLine);
                 setNoteDraft({
-                  line: contextMenu.line,
+                  line: noteLine,
                   heRef: line?.heRef || '',
                   selectedText: contextMenu.text,
+                  ...(contextMenu.text.trim() && contextMenu.selectionSingleLine
+                    ? { anchorFrom: contextMenu.from, anchorTo: contextMenu.to }
+                    : {}),
                 });
                 setNoteText('');
                 setContextMenu(null);

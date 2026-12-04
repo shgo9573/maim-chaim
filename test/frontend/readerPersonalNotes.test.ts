@@ -84,3 +84,35 @@ test('shows an empty state when linked personal notes are unavailable', () => {
   assert.equal(formatReaderPersonalNotesPreview([], 'אין הערות'), 'אין הערות');
   assert.equal(formatReaderPersonalNotesPreview([note('a', 7, 2, '   ')]), 'ההערות האישיות המקושרות אינן זמינות');
 });
+
+test('anchors a saved personal note to the selected word range only', () => {
+  const result = decorateReaderLineWithPersonalNotes(
+    '<p>בראשית <b>ברא</b> אלהים את השמים</p>',
+    6,
+    [{ ...note('word-note', 7, 6), anchorFrom: 1, anchorTo: 1, anchorText: 'ברא' }],
+  );
+  assert.match(result, /בראשית <b><a class="reader-personal-note-link" href="otzaria:\/\/note\?line=6&amp;id=word-note"[^>]*>ברא<\/a><\/b> אלהים את השמים/);
+  assert.equal((result.match(/class="reader-personal-note-link"/g) || []).length, 1);
+});
+
+test('keeps line-wide notes compatible and combines overlapping word-note IDs', () => {
+  const result = decorateReaderLineWithPersonalNotes(
+    '<p>אחד שני שלישי</p>',
+    2,
+    [
+      { ...note('line', 7, 2) },
+      { ...note('range-a', 7, 2), anchorFrom: 1, anchorTo: 2 },
+      { ...note('range-b', 7, 2), anchorFrom: 2, anchorTo: 2 },
+    ],
+  );
+  assert.match(result, /href="otzaria:\/\/note\?line=2&amp;id=line&amp;id=range-a&amp;id=range-b"/);
+  assert.equal((result.match(/class="reader-personal-note-link"/g) || []).length, 3);
+});
+
+test('does not decorate selected words inside an existing anchor', () => {
+  const html = '<p>לפני <a href="book://target">מילה נבחרת</a> אחרי</p>';
+  const result = decorateReaderLineWithPersonalNotes(html, 0, [
+    { ...note('range', 7, 0), anchorFrom: 1, anchorTo: 2 },
+  ]);
+  assert.equal(result, html);
+});
