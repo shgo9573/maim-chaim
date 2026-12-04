@@ -161,7 +161,7 @@ export function paletteFor(seed: string, theme: ThemeName, brightness = 0): Reco
   return p;
 }
 
-const DEFAULT_SEEDS: Record<ThemeName, string> = { light: '#4CAF50', sepia: '#4CAF50', dark: '#4CAF50' };
+const DEFAULT_SEEDS: Record<ThemeName, string> = { light: '#2C1B02', sepia: '#D7CCC8', dark: '#2C1B02' };
 
 const ALL_KEYS = ['--c-surface', '--c-surface-1', '--c-surface-2', '--c-surface-3', '--c-surface-4', '--c-panel', '--c-reader-bg', '--c-topbar', '--c-card', '--c-row-divider', '--c-bar-selected', '--c-hover', '--c-focused', '--c-scrim-dialog', '--c-on-surface', '--c-on-variant', '--c-primary', '--c-on-primary', '--c-primary-container', '--c-on-primary-container', '--c-sec-container', '--c-on-sec-container', '--c-secondary', '--c-on-secondary', '--c-outline', '--c-outline-variant', '--c-error', '--c-region-border'];
 
@@ -210,7 +210,7 @@ export function swatchOf(seed: string): string {
   return entry?.swatch ?? n;
 }
 
-export const DEFAULT_SEED = '#4CAF50';
+export const DEFAULT_SEED = '#2C1B02';
 
 /** תאימות לאחור: הצבעים המוכנים הרשמיים (AppSeedColors.options) */
 export const PRESET_COLORS = APP_SEED_COLORS.map(({ hex, name }) => ({ hex, name }));
