@@ -247,7 +247,7 @@ export function parseDeepLinkFromHref(href: string): DeepLink | null {
   } catch {
     return null;
   }
-  const clean = (value: string) => value.replace(/^#\\/?/, '').replace(/^\\?/, '').replace(/^\\//, '');
+  const clean = (value: string) => value.replace(/^#\/?/, '').replace(/^\?/, '').replace(/^\//, '');
   const hashRaw = clean(url.hash);
   // Also accept "#/?book=..." and "#something?book=...", plus legacy query links.
   const hashParams = new URLSearchParams(hashRaw.includes('?') ? hashRaw.slice(hashRaw.indexOf('?') + 1) : hashRaw);
@@ -256,12 +256,12 @@ export function parseDeepLinkFromHref(href: string): DeepLink | null {
   if (!params) return null;
 
   const book = (params.get('book') ?? '').trim();
-  if (!book || /[\\u0000-\\u001f\\u007f]/u.test(book)) return null;
+  if (!book || /[\u0000-\u001f\u007f]/u.test(book)) return null;
 
   const rawLine = params.get('line');
   let line = 1;
   if (rawLine !== null) {
-    if (!/^\\d+$/u.test(rawLine)) return null;
+    if (!/^\d+$/u.test(rawLine)) return null;
     line = Number(rawLine);
     if (!Number.isSafeInteger(line) || line < 1) return null;
   }
@@ -270,7 +270,7 @@ export function parseDeepLinkFromHref(href: string): DeepLink | null {
   let to: number | undefined;
   const rawRange = params.get('w');
   if (rawRange !== null) {
-    const match = /^(\\d+)-(\\d+)$/u.exec(rawRange);
+    const match = /^(\d+)-(\d+)$/u.exec(rawRange);
     if (match) {
       const start = Number(match[1]);
       const end = Number(match[2]);
