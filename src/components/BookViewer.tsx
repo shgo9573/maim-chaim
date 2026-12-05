@@ -1201,7 +1201,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   };
 
   const copyTextAsLink = async (selection: Pick<SelMenu, 'text' | 'line' | 'from' | 'to'>) => {
-    const href = buildDeepLink({ book: String(tab.bookId), title, line: selection.line, from: selection.from, to: selection.to });
+    const href = buildDeepLink({ book: String(tab.bookId), title, line: selection.line, from: selection.from, to: selection.to, text: selection.text });
     const html = `<a href="${escapeHtml(href)}" style="color:#1769e0;text-decoration:underline">${escapeHtml(selection.text)}</a>`;
     const plain = `${selection.text}\n${href}`;
     try {
