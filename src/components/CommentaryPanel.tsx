@@ -13,7 +13,7 @@ import { getPersonalNoteContextMenuActions, type PersonalNoteContextMenuActionId
 import { getPersonalNoteEditorContextMenuActions, type PersonalNoteEditorContextMenuActionId } from '../utils/personalNoteEditorContextMenu';
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
 import { planReaderLinkOpen } from '../utils/readerLinkOpen';
-import { readerAnchorMatches, readerLinkCanOpenInBackground } from '../utils/readerLinks';
+import { findReaderLinkTocLine, readerAnchorMatches, readerLinkCanOpenInBackground } from '../utils/readerLinks';
 import { parseReaderAnchorHref } from '../utils/readerAnchors';
 import ReaderCopyAsMenu from './ReaderCopyAsMenu';
 import ReaderActionIcon from './ReaderActionIcon';
@@ -296,7 +296,7 @@ export default function CommentaryPanel({
 
   // Opens a link found inside commentary text (references to other books, external
   // links or in-content anchors) using the same planning rules as the book reader.
-  const openCommentaryLink = (href: string, inBackground: boolean) => {
+  const openCommentaryLink = async (href: string, inBackground: boolean) => {
     const plan = planReaderLinkOpen(href, library ? library.books : null);
 
     if (plan.status === 'unsupported' || plan.status === 'ambiguous' || plan.status === 'missing' || plan.status === 'excluded') {
@@ -336,20 +336,35 @@ export default function CommentaryPanel({
       return;
     }
 
+    let targetLine = plan.line;
+    if (plan.target.kind === 'book' && plan.target.headings.length > 0) {
+      try {
+        const targetToc = await api.toc(plan.book.id);
+        const headingLine = findReaderLinkTocLine(targetToc, plan.target.headings);
+        if (headingLine === undefined) {
+          toast('לא נמצאה הכותרת המבוקשת; הספר ייפתח בתחילתו');
+        } else {
+          targetLine = headingLine;
+        }
+      } catch {
+        toast('לא ניתן לטעון את תוכן העניינים; הספר ייפתח בתחילתו');
+      }
+    }
+
     const bookRef = { id: plan.book.id, title: plan.book.title, categoryPath: plan.book.categoryPath };
     const linkHighlight = plan.target.kind === 'book-id' &&
       (plan.target.highlightText || plan.target.wholeLine || plan.target.selectLine)
       ? {
-          line: plan.line,
+          line: targetLine,
           ...(plan.target.highlightText ? { text: plan.target.highlightText } : {}),
           ...(plan.target.wholeLine ? { wholeLine: true } : {}),
           ...(plan.target.selectLine ? { selectLine: true } : {}),
         }
       : undefined;
     if (inBackground && readerLinkCanOpenInBackground(plan.target)) {
-      openBookInBackground(bookRef, plan.line, linkHighlight, { insertAdjacent: true });
+      openBookInBackground(bookRef, targetLine, linkHighlight, { insertAdjacent: true });
     } else {
-      openBookInNewTab(bookRef, plan.line, linkHighlight, { textOnly: true, insertAdjacent: true });
+      openBookInNewTab(bookRef, targetLine, linkHighlight, { textOnly: true, insertAdjacent: true });
     }
   };
 
