@@ -22,9 +22,9 @@ test('coalesces repeated opens for the same link while async resolution is pendi
   };
 
   const first = runSingleFlight(pending, 'foreground:book://בראשית#פרק א', operation);
+  assert.equal(calls, 1, 'the first operation starts in the initiating event turn');
   const second = runSingleFlight(pending, 'foreground:book://בראשית#פרק א', operation);
   assert.strictEqual(second, first);
-  assert.equal(calls, 0);
   gate.resolve('opened');
   assert.equal(await first, 'opened');
   assert.equal(calls, 1);
@@ -60,4 +60,24 @@ test('releases a failed request so the user can retry', async () => {
   });
   assert.equal(await retry, 'retry succeeded');
   assert.equal(calls, 2);
+});
+
+test('runs a synchronous side effect before returning to preserve browser user activation', async () => {
+  const pending = new Map<string, Promise<boolean>>();
+  let popupAttempted = false;
+  const result = runSingleFlight(pending, 'external:https://example.com', async () => {
+    popupAttempted = true;
+    return true;
+  });
+  assert.equal(popupAttempted, true);
+  assert.equal(await result, true);
+});
+
+test('converts a synchronous exception into a rejected promise and releases the key', async () => {
+  const pending = new Map<string, Promise<string>>();
+  const result = runSingleFlight(pending, 'sync-error', () => {
+    throw new Error('synchronous failure');
+  });
+  await assert.rejects(result, /synchronous failure/);
+  assert.equal(pending.size, 0);
 });
