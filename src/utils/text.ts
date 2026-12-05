@@ -202,16 +202,31 @@ export interface DeepLink {
  * The fragment never reaches the server, so SPA fallbacks / redirects / CDNs
  * that drop or rewrite the query string cannot lose it.
  */
-export function buildDeepLink(d: DeepLink): string {
-  const url = new URL(window.location.href);
+export function buildDeepLinkFromHref(d: DeepLink, currentHref: string): string {
+  if (!d.book.trim() || !Number.isSafeInteger(d.line) || d.line < 1) {
+    throw new TypeError('A deep link requires a book and a positive line number');
+  }
+  const url = new URL(currentHref);
   url.search = '';
   const p = new URLSearchParams();
   p.set('book', d.book);
   if (d.title) p.set('title', d.title);
   p.set('line', String(d.line));
-  if (d.from !== undefined && d.to !== undefined) p.set('w', `${d.from}-${d.to}`);
+  if (
+    Number.isSafeInteger(d.from) &&
+    Number.isSafeInteger(d.to) &&
+    d.from! >= 0 &&
+    d.to! >= d.from!
+  ) {
+    p.set('w', `${d.from}-${d.to}`);
+  }
+  if (d.text?.trim()) p.set('text', d.text.trim());
   url.hash = p.toString();
   return url.toString();
+}
+
+export function buildDeepLink(d: DeepLink): string {
+  return buildDeepLinkFromHref(d, window.location.href);
 }
 
 function locationsToCheck(): Location[] {
@@ -225,33 +240,63 @@ function locationsToCheck(): Location[] {
   return out;
 }
 
-export function parseDeepLink(): DeepLink | null {
-  const clean = (s: string) => s.replace(/^#\/?/, '').replace(/^\?/, '').replace(/^\//, '');
-  let p: URLSearchParams | null = null;
-  for (const loc of locationsToCheck()) {
-    const hashRaw = clean(loc.hash);
-    // also accept "#/?book=..." and "#something?book=..."
-    const hashParams = new URLSearchParams(hashRaw.includes('?') ? hashRaw.slice(hashRaw.indexOf('?') + 1) : hashRaw);
-    const queryParams = new URLSearchParams(clean(loc.search));
-    if (hashParams.has('book')) p = hashParams;
-    else if (queryParams.has('book')) p = queryParams;
-    if (p) break;
+export function parseDeepLinkFromHref(href: string): DeepLink | null {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
   }
-  if (!p) return null;
-  const book = p.get('book');
-  if (!book) return null;
-  const line = Math.max(1, Number(p.get('line')) || 1);
-  const w = p.get('w');
+  const clean = (value: string) => value.replace(/^#\\/?/, '').replace(/^\\?/, '').replace(/^\\//, '');
+  const hashRaw = clean(url.hash);
+  // Also accept "#/?book=..." and "#something?book=...", plus legacy query links.
+  const hashParams = new URLSearchParams(hashRaw.includes('?') ? hashRaw.slice(hashRaw.indexOf('?') + 1) : hashRaw);
+  const queryParams = new URLSearchParams(clean(url.search));
+  const params = hashParams.has('book') ? hashParams : queryParams.has('book') ? queryParams : null;
+  if (!params) return null;
+
+  const book = (params.get('book') ?? '').trim();
+  if (!book || /[\\u0000-\\u001f\\u007f]/u.test(book)) return null;
+
+  const rawLine = params.get('line');
+  let line = 1;
+  if (rawLine !== null) {
+    if (!/^\\d+$/u.test(rawLine)) return null;
+    line = Number(rawLine);
+    if (!Number.isSafeInteger(line) || line < 1) return null;
+  }
+
   let from: number | undefined;
   let to: number | undefined;
-  if (w) {
-    const [a, b] = w.split('-').map(Number);
-    if (Number.isFinite(a)) {
-      from = a;
-      to = Number.isFinite(b) ? b : a;
+  const rawRange = params.get('w');
+  if (rawRange !== null) {
+    const match = /^(\\d+)-(\\d+)$/u.exec(rawRange);
+    if (match) {
+      const start = Number(match[1]);
+      const end = Number(match[2]);
+      if (Number.isSafeInteger(start) && Number.isSafeInteger(end) && end >= start) {
+        from = start;
+        to = end;
+      }
     }
   }
-  return { book, title: p.get('title') || undefined, line, from, to, text: p.get('text') || undefined };
+
+  const text = (params.get('text') ?? '').trim();
+  return {
+    book,
+    title: params.get('title') || undefined,
+    line,
+    ...(from === undefined || to === undefined ? {} : { from, to }),
+    ...(text ? { text } : {}),
+  };
+}
+
+export function parseDeepLink(): DeepLink | null {
+  for (const loc of locationsToCheck()) {
+    const parsed = parseDeepLinkFromHref(loc.href);
+    if (parsed) return parsed;
+  }
+  return null;
 }
 
 // Gematria
