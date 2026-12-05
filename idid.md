@@ -5587,3 +5587,18 @@ Commits חדשים ב־main שנבדקו:
 - ראש תיעוד main: commit זה של idid.md.
 - קבצי קוד: src/utils/text.ts, src/components/BookViewer.tsx, src/components/CommentaryPanel.tsx; בדיקה חדשה: test/frontend/deepLink.test.ts.
 - להתחיל בריצה הבאה מבדיקת Actions #356 (47485753963), ואז להמשיך מיידית לבדיקת קישורי עוגן היררכיים בתוך CommentaryPanel, קישורים בחלוניות/תוצאות חיפוש, ומניעת פתיחות כפולות בזמן פתרון async. אין להכריז על כיסוי מלא.
+
+### תוצאת CI סופית — 5 בדצמבר 2026
+- GitHub Actions Deploy Beta ריצה #356 (47485753963), עבור ראש הקוד 323e780cdc62f178ccf776429e1d1f813e9d9ed8, הסתיימה ב-success.
+- Typecheck project: success; Typecheck frontend: success; בדיקות frontend: 563 עברו, 0 נכשלו; Build Beta: success; Configure SSH: success; פריסה אוטומטית ל-/var/www/beta/: success.
+- ריצה #355 (47485692917) עברה בדיקות/build אך בוטלה במהלך הפריסה בגלל concurrency cancel-in-progress כאשר commit חדש הפעיל ריצה נוספת. ריצה #356 היא האימות המלא והסופי לראש הקוד הנוכחי.
+- קישור לריצה: https://github.com/shgo9573/maim-chaim/actions/runs/47485753963.
+- הפריסה בוצעה רק דרך ה-workflow האוטומטי הקיים ל-Beta; לא בוצעה פריסה ידנית ולא בוצע שינוי בשרת. אין בכך אימות של האתר בשורש או של /new/.
+
+### Checkpoint סופי לריצה זו
+- ראש קוד main: 323e780cdc62f178ccf776429e1d1f813e9d9ed8.
+- מימושים שאומתו: round-trip של deep link עם נתיב deployment, book/title/line/word range וטקסט נבחר; דחיית מזהה/שורה לא תקינים; פתיחת book:// עם נתיב כותרות מדויק גם מתוך CommentaryPanel.
+- קבצי קוד: src/utils/text.ts, src/components/BookViewer.tsx, src/components/CommentaryPanel.tsx. בדיקה חדשה: test/frontend/deepLink.test.ts. תיעוד: idid.md בלבד.
+- CI: #356 success, 563/563 בדיקות, שני typechecks, build ופריסת Beta עברו.
+- לא הושלם כיסוי כלל הקישורים. נותרו: עוגני כותרות/TOC בתוך CommentaryPanel; מסלולי קישורים מכל חלוניות ותוצאות החיפוש; עוגני הערות אישיות מרובי שורות והתאוששות משינוי נוסח; בדיקות אינטגרציה ל-history/workspaces/tabs; בדיקות RTL/מקלדת/מגע/Android; בדיקת דפדפן ידנית.
+- הצעד הראשון בריצה הבאה: להמשיך מסריקת CommentaryPanel ולפתור עוגן היררכי באותו טקסט מפרש; אחר כך לאמת קישורים בחלוניות/תוצאות ולבדוק מניעת פתיחה כפולה בזמן טעינת יעד. אין לחזור על deep-link round-trip שכבר עבר CI.
