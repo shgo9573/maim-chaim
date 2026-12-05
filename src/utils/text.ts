@@ -284,7 +284,7 @@ export function parseDeepLinkFromHref(href: string): DeepLink | null {
   const text = (params.get('text') ?? '').trim();
   return {
     book,
-    title: params.get('title') || undefined,
+    ...(params.get('title') ? { title: params.get('title')! } : {}),
     line,
     ...(from === undefined || to === undefined ? {} : { from, to }),
     ...(text ? { text } : {}),
