@@ -13,6 +13,7 @@ import { getPersonalNoteContextMenuActions, type PersonalNoteContextMenuActionId
 import { getPersonalNoteEditorContextMenuActions, type PersonalNoteEditorContextMenuActionId } from '../utils/personalNoteEditorContextMenu';
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
 import { planReaderLinkOpen } from '../utils/readerLinkOpen';
+import { runSingleFlight } from '../utils/readerLinkRequest';
 import { findReaderLinkTocLine, readerAnchorMatches, readerLinkCanOpenInBackground } from '../utils/readerLinks';
 import { parseReaderAnchorHref } from '../utils/readerAnchors';
 import ReaderCopyAsMenu from './ReaderCopyAsMenu';
@@ -138,6 +139,7 @@ export default function CommentaryPanel({
   const [contextMenuPosition, setContextMenuPosition] = useState<{ left: number; top: number; maxWidth: number; maxHeight: number } | null>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
   const panelContentRef = useRef<HTMLDivElement>(null);
+  const pendingCommentaryLinkOpensRef = useRef(new Map<string, Promise<void>>());
   const menuReturnFocusRef = useRef<HTMLElement | null>(null);
   const touchTimerRef = useRef<number | null>(null);
   const touchMoveHandlerRef = useRef<((event: PointerEvent) => void) | null>(null);
@@ -296,7 +298,9 @@ export default function CommentaryPanel({
 
   // Opens a link found inside commentary text (references to other books, external
   // links or in-content anchors) using the same planning rules as the book reader.
-  const openCommentaryLink = async (href: string, inBackground: boolean) => {
+  const openCommentaryLink = (href: string, inBackground: boolean) => {
+    const requestKey = `${inBackground ? 'background' : 'foreground'}\u0000${href}`;
+    return runSingleFlight(pendingCommentaryLinkOpensRef.current, requestKey, async () => {
     const plan = planReaderLinkOpen(href, library ? library.books : null);
 
     if (plan.status === 'unsupported' || plan.status === 'ambiguous' || plan.status === 'missing' || plan.status === 'excluded') {
@@ -366,8 +370,8 @@ export default function CommentaryPanel({
     } else {
       openBookInNewTab(bookRef, targetLine, linkHighlight, { textOnly: true, insertAdjacent: true });
     }
+    });
   };
-
   const openCommentaryAnchorTarget = (book: BookItem, targetLine: number, inBackground: boolean) => {
     const bookRef = { id: book.id, title: book.title, categoryPath: book.categoryPath };
     const highlight = { line: targetLine, selectLine: true };
