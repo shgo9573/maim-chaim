@@ -5572,3 +5572,18 @@ Commits חדשים ב־main שנבדקו:
 - קובץ בדיקה חדש: test/frontend/deepLink.test.ts.
 - קובץ מעקב: idid.md בלבד.
 - להתחיל בריצה הבאה מבדיקת Actions #354 (47485557711) ולהמשיך מיד לסריקת CommentaryPanel והפעלת קישורים מחלוניות/תוצאות; לא לחזור על קיבוץ סימניות ולא לשנות מנוע חיפוש, שירות/API, PDF, שרת או מקור.
+
+### עדכון נוסף — בדיקת CI ותיקון קישורי מפרשים, 5 בדצמבר 2026
+- ריצה #354 (47485557711) נכשלה בשתי בדיקות חדשות בלבד: הפונקציה החזירה title: undefined כ-property מפורש, בעוד החוזה/ציפיית round-trip דורשים השמטת השדה כשאין כותרת. Typecheck project ו-frontend עברו; בדיקות נכשלו ולכן build ופריסה דולגו.
+- תוקן ב-src/utils/text.ts: title מתווסף לתוצאת parseDeepLinkFromHref רק כשקיים ערך אמיתי. commit: 3950b9ca16f77059bbe89dff71027dccb38382ed.
+- ריצה #355 (47485692917) על התיקון עברה Typecheck project, Typecheck frontend, וכל 563 בדיקות frontend (0 נכשלו), וגם Build Beta עבר. הפריסה בוטלה באמצע rsync כאשר push נוסף הפעיל את concurrency cancel-in-progress; אין לראות בריצה זו פריסה מוצלחת.
+- בסריקה של CommentaryPanel.tsx נמצא פער אמיתי: קישור book://ספר#כותרת מתוך טקסט מפרש פתר את הספר, אבל התעלם ממקטעי הכותרת ופתח תמיד בשורה הראשונה. תוקן: openCommentaryLink טוען כעת api.toc, פותר את נתיב הכותרות דרך findReaderLinkTocLine, ומשתמש בשורת היעד גם בפתיחה ברקע/בחזית; בכשל טעינת TOC מוצגת הודעה והפתיחה נופלת לתחילת הספר, כמו בקורא הראשי.
+- קובץ נוסף ששונה: src/components/CommentaryPanel.tsx. commit: 323e780cdc62f178ccf776429e1d1f813e9d9ed8.
+- ריצה #356, מזהה 47485753963, נוצרה עבור תיקון המפרשים. בבדיקה האחרונה Checkout ו-Install עברו ו-Typecheck project היה in_progress; יתר השלבים עדיין pending. נדרשת בדיקה חוזרת של כל השלבים, ובמיוחד בדיקות, Build ופריסה.
+- אין בדיקת מכשיר/דפדפן אמיתי. אין אישור פריסה של ה-commit האחרון.
+
+### Checkpoint מעודכן
+- ראש קוד main: 323e780cdc62f178ccf776429e1d1f813e9d9ed8.
+- ראש תיעוד main: commit זה של idid.md.
+- קבצי קוד: src/utils/text.ts, src/components/BookViewer.tsx, src/components/CommentaryPanel.tsx; בדיקה חדשה: test/frontend/deepLink.test.ts.
+- להתחיל בריצה הבאה מבדיקת Actions #356 (47485753963), ואז להמשיך מיידית לבדיקת קישורי עוגן היררכיים בתוך CommentaryPanel, קישורים בחלוניות/תוצאות חיפוש, ומניעת פתיחות כפולות בזמן פתרון async. אין להכריז על כיסוי מלא.
