@@ -5698,3 +5698,11 @@ Commits חדשים ב־main שנבדקו:
 - קובץ קוד ששונה: src/components/CommentaryPanel.tsx.
 - תחילה לבדוק את Actions #362 ולתקן לפי הלוג אם נכשל. לאחר מכן להוסיף בדיקת auxclick ברמת רכיב/DOM בסביבת בדיקה מתאימה, ולהמשיך לעוגנים היררכיים במפרש, previews ותוצאות, הערות אישיות רב-שורתיות, history, טאבים ו-Workspaces.
 - אין להכריז על כיסוי מלא: נותרו מסלולי קישורים מקוריים שלא הוכחו באתר ובבדיקות אינטגרציה.
+
+
+### תוצאת CI סופית — Actions #362
+- ריצה #362 (47615223126) עבור commit הקוד bb13403279a544af37d09536e854e6d1bb6041f1 הסתיימה success.
+- Typecheck project: success; Typecheck frontend: success; בדיקות frontend: 568 עברו, 0 נכשלו; Build Beta: success; Configure SSH: success; פריסה אוטומטית ל-/var/www/beta/: success.
+- לוג הבדיקות מציג #tests 568, #pass 568, #fail 0. לא נוספה בדיקת DOM ייעודית לאירוע auxclick; תוצאת CI מאמתת קומפילציה ואת חבילת הבדיקות הקיימת, לא את המחווה בדפדפן אמיתי.
+- ריצה: https://github.com/shgo9573/maim-chaim/actions/runs/47615223126. הפריסה בוצעה רק באמצעות workflow קיים; לא בוצעה פריסה ידנית או פעולה בשרת.
+- ראש קוד נשאר bb13403279a544af37d09536e854e6d1bb6041f1; תיעוד זה עודכן לאחר מכן בלבד.
