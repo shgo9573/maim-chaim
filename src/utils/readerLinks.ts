@@ -214,6 +214,14 @@ export function readerLinkCanOpenInBackground(target: ReaderLinkTarget | null): 
   return target?.kind === 'book' || target?.kind === 'inline-book';
 }
 
+/** Ctrl/Cmd-click on a native reader link means open the destination in a background tab. */
+export function readerLinkUsesBackgroundTabGesture(event: {
+  ctrlKey: boolean;
+  metaKey: boolean;
+}): boolean {
+  return event.ctrlKey || event.metaKey;
+}
+
 /** Keeps fragment IDs limited to plain, inert identifiers used by book markup. */
 export function isSafeReaderAnchorId(value: string): boolean {
   return /^[\p{L}\p{N}_.:-]{1,120}$/u.test(value);
