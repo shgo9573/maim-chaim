@@ -14,7 +14,7 @@ import { getPersonalNoteEditorContextMenuActions, type PersonalNoteEditorContext
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
 import { planReaderLinkOpen } from '../utils/readerLinkOpen';
 import { runSingleFlight } from '../utils/readerLinkRequest';
-import { findReaderLinkTocLine, readerAnchorMatches, readerLinkCanOpenInBackground } from '../utils/readerLinks';
+import { findReaderLinkTocLine, readerAnchorMatches, readerLinkCanOpenInBackground, readerLinkUsesBackgroundTabGesture } from '../utils/readerLinks';
 import { parseReaderAnchorHref } from '../utils/readerAnchors';
 import ReaderCopyAsMenu from './ReaderCopyAsMenu';
 import ReaderActionIcon from './ReaderActionIcon';
@@ -389,8 +389,10 @@ export default function CommentaryPanel({
     const href = anchor.getAttribute('href') || '';
     // עוגני מפרשים מטופלים ברכיב הטקסט המקומי, עם רשימת העוגנים של אותו ספר ושורה.
     if (parseReaderAnchorHref(href)) return;
+    // Preserve the browser's conventional Ctrl/Cmd-click gesture as an adjacent background tab.
+    if (event.shiftKey || event.altKey) return;
     event.preventDefault();
-    openCommentaryLink(href, false);
+    openCommentaryLink(href, readerLinkUsesBackgroundTabGesture(event));
   };
 
   // Native commentary links use custom otzaria:// and book:// schemes. Intercept
