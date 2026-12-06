@@ -9,6 +9,7 @@ import {
   parseReaderBookNoteHref,
   readerAnchorMatches,
   readerLinkCanOpenInBackground,
+  readerLinkUsesBackgroundTabGesture,
   sanitizeReaderHref,
 } from '../../src/utils/readerLinks';
 
@@ -211,4 +212,11 @@ test('preserves non-official source markers so the resolver can fail closed', ()
     parseReaderLinkTarget('otzaria://open/book/8154?source=official'),
     { kind: 'book-id', id: '8154' },
   );
+});
+
+
+test('maps Ctrl/Cmd-click gestures to background-tab navigation', () => {
+  assert.equal(readerLinkUsesBackgroundTabGesture({ ctrlKey: true, metaKey: false }), true);
+  assert.equal(readerLinkUsesBackgroundTabGesture({ ctrlKey: false, metaKey: true }), true);
+  assert.equal(readerLinkUsesBackgroundTabGesture({ ctrlKey: false, metaKey: false }), false);
 });
