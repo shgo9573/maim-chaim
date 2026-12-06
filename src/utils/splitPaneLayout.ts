@@ -55,3 +55,15 @@ export function getSplitDropOrderAt(
     ? { firstId: sourceId, secondId: targetId }
     : { firstId: targetId, secondId: sourceId };
 }
+
+/** Swaps the two visible panes while preserving each pane's allocated space. */
+export function swapSplitPaneOrder<T extends { firstId: string; secondId: string; ratio: number }>(
+  split: T,
+): T {
+  return {
+    ...split,
+    firstId: split.secondId,
+    secondId: split.firstId,
+    ratio: clampSplitRatio(1 - split.ratio),
+  };
+}
