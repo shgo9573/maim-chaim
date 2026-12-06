@@ -393,6 +393,21 @@ export default function CommentaryPanel({
     openCommentaryLink(href, false);
   };
 
+  // Native commentary links use custom otzaria:// and book:// schemes. Intercept
+  // middle-click as well as left-click so the browser never tries to open those
+  // schemes itself; preserve the user's new-background-tab gesture.
+  const handleCommentaryLinkAuxClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (event.button !== 1) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const anchor = target?.closest<HTMLAnchorElement>('a[href]');
+    if (!anchor || !event.currentTarget.contains(anchor)) return;
+    const href = anchor.getAttribute('href') || '';
+    // CommentaryAnchorText owns native anchor markers and their background action.
+    if (parseReaderAnchorHref(href)) return;
+    event.preventDefault();
+    openCommentaryLink(href, true);
+  };
+
   const runContextMenuAction = async (
     action: CommentaryContextMenuActionId | PersonalNoteContextMenuActionId | PersonalNoteEditorContextMenuActionId,
   ) => {
@@ -1078,6 +1093,7 @@ export default function CommentaryPanel({
                       }
                       handleCommentaryLinkClickCapture(event);
                     }}
+                    onAuxClickCapture={handleCommentaryLinkAuxClickCapture}
                     className={`book-text group relative mb-2 border-r-2 border-outline-variant py-0.5 pr-3 pl-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${selectedSearchMatchId === commentarySearchResultId(l, linkIndexes.get(l) ?? i) ? 'rounded-lg bg-sec-container/30 outline outline-1 outline-primary/40' : ''}`}
                     style={{ fontFamily: fontStack(settings.commentaryFontFamily), fontSize: settings.commentaryFontSize, lineHeight: 1.55 }}
                   >
