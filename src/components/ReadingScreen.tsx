@@ -18,7 +18,7 @@ import { useWindowLayout } from '../hooks/useWindowLayout';
 import { resolveTabStripPlacement } from '../utils/titleBarLayout';
 import { getNextReadingTabId } from '../utils/readerTabNavigation';
 import { computeReadingTabWidths } from '../utils/readerTabWidths';
-import { getSplitDropOrderAt, getSplitRatioAfterDrag } from '../utils/splitPaneLayout';
+import { getSplitDropOrderAt, getSplitRatioAfterDrag, swapSplitPaneOrder } from '../utils/splitPaneLayout';
 import type { Tab } from '../types';
 import {
   getTabAutoScrollDelta,
@@ -1030,15 +1030,43 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
             </div>
           )}
           {splitState && (splitState.firstId === tabMenu.tabId || splitState.secondId === tabMenu.tabId) && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => { setSplitState(null); dismissTabContextMenu(false); }}
-              className="mt-1 flex w-full items-center gap-2 border-t border-outline-variant px-3 py-2 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <X size={15} />
-              {lang === 'en' ? 'Return to normal view' : 'חזרה לתצוגה רגילה'}
-            </button>
+            <div className="mt-1 border-t border-outline-variant pt-1">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setSplitState((current) => current ? swapSplitPaneOrder(current) : current);
+                  dismissTabContextMenu(false);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <PanelLeft size={15} />
+                {lang === 'en' ? 'Swap sides' : 'החלף צדדים'}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const remainingId = splitState.firstId === tabMenu.tabId ? splitState.secondId : splitState.firstId;
+                  setSplitState(null);
+                  setActiveTab(remainingId);
+                  dismissTabContextMenu(false);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <X size={15} />
+                {lang === 'en' ? 'Close this pane' : 'סגור חלונית זו'}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => { setSplitState(null); dismissTabContextMenu(false); }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <X size={15} />
+                {lang === 'en' ? 'Return to normal view' : 'חזרה לתצוגה רגילה'}
+              </button>
+            </div>
           )}
           {openTabsExpanded && (
             <div role="group" aria-label={lang === 'en' ? 'Open tabs' : 'כרטיסיות פתוחות'} className="mt-1 max-h-56 overflow-y-auto border-t border-outline-variant pt-1">
