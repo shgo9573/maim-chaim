@@ -5725,7 +5725,7 @@ Commits חדשים ב־main שנבדקו:
 - מימוש: `572f8f444530d4442f3d9d91a726aa605291b93e` — זיהוי מחוות Ctrl/Cmd.
 - בדיקות: `82a63ba2acc4de3d3bb2fd89c2d285f53cafbb31` — בדיקות מחוות פתיחה ברקע.
 - חיבור לרכיב: `c2c23f8c2d2c81b5a94b2abb0b1bccb0f9b3a4cd` — שמירת מחוות במפרשים.
-- בדיקות מקומיות לא הורצו: סביבת GitHub Contents API אינה מספקת checkout להרצת npm. נדרשת תוצאת Actions של commit הקוד האחרון לפני הכרזה על הצלחה; לא בוצעה בדיקת דפדפן ידנית.
+- בדיקות מקומיות לא הורצו: סביבת GitHub Contents API אינה מספקת checkout להרצת npm. GitHub Actions Deploy Beta #365 (47657079735) עבור commit הקוד c2c23f8c2d2c81b5a94b2abb0b1bccb0f9b3a4cd הסתיימה success: Typecheck project, Typecheck frontend, בדיקות frontend, Build Beta, Configure SSH ופריסה אוטומטית ל-/var/www/beta/ — כולם success. לא בוצעה בדיקת דפדפן ידנית.
 
 ### המשך
 - לבדוק את תוצאת CI/פריסת Beta של commit `c2c23f8c2d2c81b5a94b2abb0b1bccb0f9b3a4cd`.
