@@ -95,3 +95,16 @@ test('invalid drop geometry is rejected without changing pane order', () => {
   assert.equal(getSplitDropOrderAt('dragged', 'target', Number.NaN, 0, 100, 'ltr'), null);
   assert.equal(getSplitDropOrderAt('dragged', 'target', 50, 0, 0, 'ltr'), null);
 });
+
+
+test('swapping split panes reverses order and mirrors the ratio', () => {
+  assert.deepEqual(swapSplitPaneOrder({ firstId: 'right', secondId: 'left', ratio: 0.65 }), {
+    firstId: 'left', secondId: 'right', ratio: 0.35,
+  });
+});
+
+test('swapping split panes keeps the ratio inside supported bounds', () => {
+  assert.deepEqual(swapSplitPaneOrder({ firstId: 'a', secondId: 'b', ratio: 0.2 }), {
+    firstId: 'b', secondId: 'a', ratio: 0.8,
+  });
+});
