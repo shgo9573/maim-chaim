@@ -5734,3 +5734,33 @@ Commits חדשים ב־main שנבדקו:
 ### סריקת ענפים בריצה זו
 - נסרקו 11 ענפים (כולל main). תשעה ענפי arena נמצאו מאחורי main ללא commits ייחודיים קדימה. `arena/fd98a458-maim-chaim` מפוצל עם commit ייחודי אחד, אך הוא משנה את `SearchWindow.tsx`, `SearchTabView.tsx`, `store.tsx`, `types.ts`, `searchOptionKeys.ts` וסקריפט בחירת תת-קבוצה; מדובר בשינויי חיפוש מחוץ לתחום ולכן לא הועתק ולא מוזג.
 - ה-commit האחרון של main בריצה זו הוא תיעוד `0b528168129dc8cc2dde631a4e2a3f2be7d0c068`; שינויי הקוד נמצאים ב-main בלבד.
+
+
+## 6 בדצמבר 2026 — פעולות חלונית מפוצלת בתפריט הטאב
+
+### מקור והתנהגות
+- נבדק Otzaria/otzaria:dev, קובץ lib/navigation/view/tab_context_menu.dart, לקריאה בלבד.
+- בתפריט המקורי של טאב מפוצל קיימות פעולות מפורשות: סגירת חלונית נבחרת, החלפת צדדים וחזרה לתצוגה רגילה.
+- באתר כבר הייתה אפשרות לחזרה לתצוגה רגילה, אך לא היו פעולות ייעודיות לסגירת אחת החלוניות או להחלפת הצדדים מתוך תפריט הטאב.
+
+### מימוש
+- src/utils/splitPaneLayout.ts: נוספה swapSplitPaneOrder, שמחליפה את מזהי החלוניות ומשקפת את יחס החלוקה תוך שמירה על הגבולות הנתמכים.
+- src/components/ReadingScreen.tsx: בתפריט של טאב המשתתף בפיצול נוספו החלף צדדים, סגור חלונית זו, ונשמרה חזרה לתצוגה רגילה כפעולה נפרדת.
+- test/frontend/splitPaneLayout.test.ts: נוספו שני מקרי בדיקה להחלפת צדדים ולגבולות יחס החלוקה.
+- לא שונו API, Backend, אחסון, מנוע חיפוש, Rust/Tantivy, PDF או שרת. מאגר המקור לא שונה.
+
+### Commits
+- bc8b449b07eb18f2c8ec6c5647a92d43fd68fffe — פעולת החלפת חלוניות.
+- ba5998b7bfb84d8761753ed00f6bb2dce3f1be3b — בדיקות יחידה.
+- ce03c75e98e56f087db12c68c4a58f2293857381 — פעולות תפריט הפיצול.
+
+### אימות ומגבלות
+- קריאות GitHub Contents API הצליחו והחזירו את ה-commits לעיל.
+- בדיקת CI לא זמינה עדיין: עבור commit הקוד ce03c75e98e56f087db12c68c4a58f2293857381 חיפוש workflow runs באירוע push החזיר רשימה ריקה, ובדיקת commit status החזירה רשימת statuses ריקה.
+- לא הורצו npm tests, lint, typecheck או build מקומית; סביבת GitHub Contents API אינה checkout להרצת פקודות.
+- לא בוצעה בדיקת דפדפן או Android. לכן אין לטעון שההתנהגות אומתה בריצה בפועל.
+
+### Checkpoint
+- commit קוד אחרון: ce03c75e98e56f087db12c68c4a58f2293857381.
+- הקבצים להמשך: src/components/ReadingScreen.tsx, src/utils/splitPaneLayout.ts, test/frontend/splitPaneLayout.test.ts.
+- הצעד הבא: לבדוק את פעולות סגירת/החלפת החלונית מול ריצת CI ובדפדפן; לאחר מכן להשלים את שאר פעולות תפריט הטאב של Otzaria, במיוחד התנהגות בחירה מרובה והיסטוריה בעת סגירה.
