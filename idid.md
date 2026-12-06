@@ -5653,3 +5653,48 @@ Commits חדשים ב־main שנבדקו:
 - ראש קוד לאחר המימוש: 6b4d8c3161e54c7ac6fb5c83aabb09aecb0793fe.
 - התחום הבא: לבדוק את מסלולי הקישור הנותרים ב-CommentaryPanel, חלוניות ותוצאות חיפוש, ולוודא שמחוות המשתמש נשמרות גם בפתיחת קישורים שאינם book://.
 - אין לטעון הצלחת CI/פריסה לפני קבלת תוצאת Actions. אין בדיקת דפדפן/Android ידנית.
+
+
+## 6 בדצמבר 2026 — טיפול בלחיצה אמצעית על קישורים בתוך מפרשים
+
+### אימות מצב פתיחה
+- ראש main בתחילת הריצה: f65f3ec33b6b32ee089068084238dab5d452de6c. נקודת ההמשך הקודמת נקראה: single-flight ומחוות משתמש.
+- newbugs.md נקרא: אין כרגע באג מוצר פתוח; קיימת רשומת CI היסטורית בלבד.
+- GitHub Actions #361 (47546756727), commit 6b4d8c3161e54c7ac6fb5c83aabb09aecb0793fe: success. #357, #358 ו-#360 בוטלו עקב concurrency; #359 ו-#361 עברו.
+- ראש Otzaria/otzaria:dev: fe27a17502e6479de91e10894dd300e8be7ee8fc, לקריאה בלבד. נסרקו שמות קובצי המקור הקשורים לקישורים, עוגנים, הערות ומפרשים. זוהו גם מסלולים של עוגני מפרש-על, קישורי תוצאות, קישורים ישירים, הערות אישיות, ספריות מצורפות ותוספים.
+- קובצי מקור שנבדקו: lib/utils/text/html_link_handler.dart, lib/widgets/misc/link_context_menu_entry.dart, lib/widgets/misc/direct_link_menu_entries.dart, lib/widgets/commentary/panel_anchor_links.dart, lib/text_book/utils/link_processing.dart, lib/text_book/view/page_shape/utils/commentary_anchor_links.dart, lib/text_book/view/page_shape/utils/super_commentary_links.dart, lib/personal_notes/utils/note_anchor_utils.dart.
+- ביעד נבדקו: src/components/CommentaryPanel.tsx, src/components/CommentaryAnchorText.tsx, src/utils/readerAnchors.ts, src/utils/readerCommentaryAnchors.ts, src/utils/readerLinks.ts, src/utils/readerLinkOpen.ts, src/utils/readerLinkRequest.ts, src/components/CommentarySearchPane.tsx.
+
+### מטריצת קישורים — עדכון
+| סוג | מקור Otzaria/dev | מימוש באתר | מצב |
+|---|---|---|---|
+| HTTP/HTTPS/MAILTO | html_link_handler.dart | readerLinks.ts, readerLinkOpen.ts, CommentaryPanel.tsx | פענוח ופתיחה קיימים; popup ומובייל דורשים בדיקה ידנית |
+| book:// עם כותרות | html_link_handler.dart | readerLinks.ts, CommentaryPanel.tsx | פתיחת כותרת מתוך מפרש תוקנה; נותרו מקרי קצה |
+| otzaria://inline-link | html_link_handler.dart | readerLinks.ts, readerLinkOpen.ts | פענוח ופתיחה קיימים; נדרשת בדיקת אינטגרציה |
+| otzaria://open/book וקישורי עומק | docs/deep_links.md | text.ts, BookViewer.tsx | round-trip, שורה, טווח מילים וטקסט נבחר עברו CI קודם |
+| #anchor מקומי | html_link_handler.dart | readerLinks.ts, CommentaryPanel.tsx | עוגן פשוט; היררכיה במפרש עדיין פתוחה |
+| otzaria://anchor | panel_anchor_links.dart, link_anchor_markers.dart | readerAnchors.ts, CommentaryAnchorText.tsx | פתרון לפי מזהה/שורה, preview ופתיחה; בדיקות יחידה קיימות |
+| עוגני מפרש-על | super_commentary_links.dart, commentary_anchor_links.dart | מסלולי commentary anchors | זוהו במקור; שרשרת מפרש→מפרש-על לא הוכחה במלואה באתר |
+| הערות שוליים/סמנים | panel_anchor_links.dart | readerLinks.ts, CommentaryAnchorText.tsx | preview מקומי קיים; נדרשת בדיקת כל ההקשרים |
+| הערות אישיות | note_anchor_utils.dart, note_link_detection.dart | readerPersonalNotes.ts, CommentaryAnchorText.tsx | preview קיים; רב-שורות ושינוי נוסח פתוחים |
+| קישור ישיר/העתקת קישור | direct_link_menu_entries.dart | BookViewer.tsx ותפריטי הקישור | העתקת טקסט כקישור נשמרה; נדרשת השוואת כל תתי-הסוגים |
+| חלוניות ותוצאות | panel_anchor_links.dart ותוצאות חיפוש מקור | CommentaryPanel.tsx, CommentarySearchPane.tsx | ניווט בין התאמות קיים; קישורי HTML בתוך כל preview דורשים בדיקה |
+| קטלוג מצורף/תוספים | attached_libraries/**, plugin_deep_link_policy.dart | לא הוכח כיסוי מלא | פער פתוח למיפוי/מימוש Web |
+
+### מימוש בפועל
+- נמצא פער: CommentaryPanel יירט לחיצת שמאל על קישורי HTML אך לא auxclick. בלחיצה אמצעית על book:// או otzaria:// הדפדפן עלול לנסות לפתוח סכימה מותאמת במקום להפעיל פתיחה בטאב רקע של האתר.
+- src/components/CommentaryPanel.tsx: נוסף handleCommentaryLinkAuxClickCapture. הוא מטפל רק בכפתור אמצעי, מונע ברירת מחדל ומפעיל openCommentaryLink(href, true). עוגני otzaria://anchor נשארים בטיפול CommentaryAnchorText, שכבר תומך בפתיחה ברקע.
+- החיבור נעשה באמצעות onAuxClickCapture על פריט המפרש; בקשות פתיחה ממשיכות לעבור דרך runSingleFlight למניעת פתיחה כפולה.
+- אין שינוי במנוע חיפוש, API, Rust/Tantivy, PDF, מאגר המקור או שרת.
+
+### Commit ובדיקות
+- Commit קוד: bb13403279a544af37d09536e854e6d1bb6041f1 — טיפול בלחיצה אמצעית על קישורי מפרשים.
+- Actions Deploy Beta #362, מזהה 47615223126: https://github.com/shgo9573/maim-chaim/actions/runs/47615223126.
+- בעת תיעוד זה Checkout ו-Install עברו; Typecheck project היה in_progress; Typecheck frontend, בדיקות, Build ופריסה היו pending. אין תוצאה סופית.
+- לא הורצו בדיקות מקומיות (אין checkout בסביבת GitHub Contents API); לא בוצעה בדיקת דפדפן/Android/מקלדת/RTL ידנית.
+
+### Checkpoint
+- ראש קוד: bb13403279a544af37d09536e854e6d1bb6041f1.
+- קובץ קוד ששונה: src/components/CommentaryPanel.tsx.
+- תחילה לבדוק את Actions #362 ולתקן לפי הלוג אם נכשל. לאחר מכן להוסיף בדיקת auxclick ברמת רכיב/DOM בסביבת בדיקה מתאימה, ולהמשיך לעוגנים היררכיים במפרש, previews ותוצאות, הערות אישיות רב-שורתיות, history, טאבים ו-Workspaces.
+- אין להכריז על כיסוי מלא: נותרו מסלולי קישורים מקוריים שלא הוכחו באתר ובבדיקות אינטגרציה.
