@@ -5794,3 +5794,24 @@ Commits חדשים ב־main שנבדקו:
 - קבצי קוד/בדיקה ששונו: src/utils/readerLinks.ts; test/frontend/readerLinks.test.ts.
 - מטריצת הקישורים הקיימת למעלה נשארת פתוחה; אין להכריז על כיסוי מלא.
 - הצעד הבא: לאמת Actions עבור e2fb78308a26011f6cc1f996d632f7cd7fd657ca; אם אין workflow, לבדוק את הגדרת workflow והאם push אמור להפעיל אותו. לאחר מכן להוסיף בדיקת רכיב/DOM למחוות Ctrl/Cmd/auxclick במפרשים, ולהמשיך למסלולי previews ותוצאות, עוגני מפרש-על והערות אישיות רב-שורתיות.
+## 7 בדצמבר 2026 — תיקון כיסוי בדיקות החלפת חלוניות ופענוח כשל CI
+
+### אימות מקור ויעד
+- ראש main לפני השינוי: 4f0adb560f6eee519d971be53055939308e97950.
+- מקור Otzaria/otzaria:dev נבדק לקריאה בלבד. lib/navigation/view/tab_context_menu.dart (blob 1f08d05039c7614bcef0ca573233f07264c0569d) מאמת את ניהול הכרטיסיות והחלוניות, לרבות סגירת חלונית מתוך טאב משולב ורישום סגירה בהיסטוריה.
+- באתר, src/components/ReadingScreen.tsx כבר מחבר את פעולת החלפת החלוניות ל-swapSplitPaneOrder; הפונקציה קיימת ומיוצאת ב-src/utils/splitPaneLayout.ts. הפער היה בבדיקות: test/frontend/splitPaneLayout.test.ts השתמש בפונקציה בלי לייבא אותה.
+
+### תיקון ובדיקות
+- תוקן הייבוא של swapSplitPaneOrder, כך ששתי בדיקות ההחלפה שנכשלו יפעילו בפועל את המימוש.
+- נוספו בדיקות שהחלפה כפולה משחזרת את הפריסה והמטא-נתונים המקוריים, ושיחס לא תקין מתנרמל ליחס ברירת המחדל תוך שמירת שדות נוספים.
+- GitHub Actions קודם, ריצה #370 (47759909432), נכשל רק בשתי בדיקות אלה: swapSplitPaneOrder is not defined; Typecheck project ו-Typecheck frontend עברו. Build ופריסה דולגו בעקבות כשל הבדיקות.
+- לא ניתן להריץ npm מקומית מתוך סביבת GitHub Contents API. לאחר commit התיקון לא הופיעה עדיין ריצת Actions חדשה עבור ה-SHA החדש, ולכן אין לטעון שהבדיקות או הפריסה עברו.
+
+### Commit והיקף
+- fdefd94189d0917850915fe73666c8730a927793 — תיקון הייבוא והרחבת בדיקות החלפת חלוניות.
+- קובץ ששונה: test/frontend/splitPaneLayout.test.ts.
+- לא שונו קוד חיפוש, API/payload, Backend, Rust/Tantivy, PDF, שרת או DNS. מקור Otzaria נשאר לקריאה בלבד.
+
+### Checkpoint
+- ראש main: fdefd94189d0917850915fe73666c8730a927793.
+- יש לוודא שריצת Deploy Beta תופעל ותסתיים בהצלחה; רק לאחר מכן ניתן לסמן את תיקון ה-CI כמאומת. לא בוצעה בדיקת דפדפן/Android ידנית.
