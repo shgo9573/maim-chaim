@@ -5764,3 +5764,33 @@ Commits חדשים ב־main שנבדקו:
 - commit קוד אחרון: ce03c75e98e56f087db12c68c4a58f2293857381.
 - הקבצים להמשך: src/components/ReadingScreen.tsx, src/utils/splitPaneLayout.ts, test/frontend/splitPaneLayout.test.ts.
 - הצעד הבא: לבדוק את פעולות סגירת/החלפת החלונית מול ריצת CI ובדפדפן; לאחר מכן להשלים את שאר פעולות תפריט הטאב של Otzaria, במיוחד התנהגות בחירה מרובה והיסטוריה בעת סגירה.
+
+
+## 7 בדצמבר 2026 — תיקון פתיחה ברקע לקישורי ספר ישירים מתוך מפרשים
+
+### אימות מצב פתיחה
+- נקודת הקוד בתחילת הריצה: main התקדם מעבר ל-checkpoint הקודם; ה-commits האחרונים כללו את שמירת Ctrl/Cmd-click במפרשים ואת עבודת תפריט החלוניות המפוצלות. newbugs.md נקרא: אין דיווחי מוצר פתוחים; קיימת רק רשומת CI היסטורית.
+- נבדקו הקבצים src/components/CommentaryPanel.tsx, src/utils/readerLinks.ts, src/utils/readerLinkOpen.ts, src/components/CommentaryAnchorText.tsx והבדיקות test/frontend/readerLinks.test.ts, test/frontend/readerCommentaryAnchors.test.ts ו-test/frontend/readerAnchors.test.ts.
+- מקור Otzaria/otzaria:dev נבדק לקריאה בלבד: lib/utils/text/html_link_handler.dart (פתיחת קישורים פנימיים ברקע), lib/widgets/commentary/panel_anchor_links.dart ו-lib/widgets/commentary/commentary_content.dart. קובצי המקור מראים שפתיחת קישור ספר ברקע היא פעולה נפרדת מהקשה רגילה, ושעוגני מפרשים פנימיים נפתרים מול רשימת קישורים של השורה.
+
+### פער שאומת ותיקון
+- readerLinkCanOpenInBackground ב-src/utils/readerLinks.ts החזיר true רק עבור book:// ו-otzaria://inline-link, אך false עבור otzaria://open/book/<id>.
+- זה יצר חוסר עקביות: Ctrl/Cmd-click ולחיצה אמצעית בקישורים הישירים מסוג book-id עוברים דרך planReaderLinkOpen ומנגנון פתיחה ברקע, אך בדיקת הסוגים מנעה את מסלול הטאב ברקע. הספר נפתח בחזית למרות שהקישור מפנה לספר אחר.
+- תוקן: book-id נכלל כעת בסוגי היעדים שמותרים לפתיחה ברקע. לא שונתה התנהגות של עוגנים מקומיים או קישורים חיצוניים.
+- נוספו/עודכנו בדיקות ב-test/frontend/readerLinks.test.ts: קישור book-id ישיר וקישור book-id עם index/select חייבים לתמוך בפתיחה ברקע; קישורי עוגן, חיצוניים ויעדים לא מזוהים נשארים מחוץ למסלול.
+
+### Commits
+- קוד: 1c6454966b3be5ffe5745b12e0a9b89f7f0fdb17 — הכללת קישורי ספר ישירים בפתיחה ברקע.
+- בדיקה: e2fb78308a26011f6cc1f996d632f7cd7fd657ca — כיסוי book-id במחוות פתיחה ברקע.
+
+### אימות ומגבלות
+- לא ניתן להריץ npm מתוך GitHub Contents API; לא בוצעו npm test, lint, typecheck או build מקומיים.
+- בדיקת workflow runs עבור commit e2fb78308a26011f6cc1f996d632f7cd7fd657ca החזירה רשימה ריקה גם עם event=push וגם ללא event. לכן אין עדיין תוצאת CI מאומתת ואין לטעון שהבדיקות עברו או שהתרחשה פריסה.
+- לא בוצעה בדיקת דפדפן/Android, RTL או מקלדת בפועל.
+- אין שינוי במנוע/שירות/חוזה API של חיפוש, PDF, שרת, DNS או מאגר המקור.
+
+### Checkpoint להמשך
+- ראש הקוד main: e2fb78308a26011f6cc1f996d632f7cd7fd657ca.
+- קבצי קוד/בדיקה ששונו: src/utils/readerLinks.ts; test/frontend/readerLinks.test.ts.
+- מטריצת הקישורים הקיימת למעלה נשארת פתוחה; אין להכריז על כיסוי מלא.
+- הצעד הבא: לאמת Actions עבור e2fb78308a26011f6cc1f996d632f7cd7fd657ca; אם אין workflow, לבדוק את הגדרת workflow והאם push אמור להפעיל אותו. לאחר מכן להוסיף בדיקת רכיב/DOM למחוות Ctrl/Cmd/auxclick במפרשים, ולהמשיך למסלולי previews ותוצאות, עוגני מפרש-על והערות אישיות רב-שורתיות.
