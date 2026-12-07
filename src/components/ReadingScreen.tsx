@@ -1049,6 +1049,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                 onClick={() => {
                   const remainingId = splitState.firstId === tabMenu.tabId ? splitState.secondId : splitState.firstId;
                   setSplitState(null);
+                  closeTab(tabMenu.tabId);
                   setActiveTab(remainingId);
                   dismissTabContextMenu(false);
                 }}
@@ -1159,9 +1160,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                 </span>
                 <button
                   type="button"
-                  onClick={() => setSplitState((current) => current
-                    ? { firstId: current.secondId, secondId: current.firstId, ratio: 1 - current.ratio }
-                    : current)}
+                  onClick={() => setSplitState((current) => current ? swapSplitPaneOrder(current) : current)}
                   className="shrink-0 rounded-md px-2 py-1 text-on-variant hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   title={lang === 'en' ? 'Swap pane sides' : 'החלף צדדים'}
                 >
