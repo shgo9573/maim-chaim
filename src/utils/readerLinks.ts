@@ -211,7 +211,9 @@ export function isReaderExternalWebHref(value: string): boolean {
 }
 
 export function readerLinkCanOpenInBackground(target: ReaderLinkTarget | null): boolean {
-  return target?.kind === 'book' || target?.kind === 'inline-book';
+  // Native direct-book links are cross-book navigation too. Keep them in the
+  // same adjacent background-tab path as book:// and inline-book links.
+  return target?.kind === 'book' || target?.kind === 'inline-book' || target?.kind === 'book-id';
 }
 
 /** Ctrl/Cmd-click on a native reader link means open the destination in a background tab. */
