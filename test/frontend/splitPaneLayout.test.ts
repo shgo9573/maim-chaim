@@ -5,6 +5,7 @@ import {
   DEFAULT_SPLIT_RATIO,
   getSplitDropOrderAt,
   getSplitRatioAfterDrag,
+  swapSplitPaneOrder,
   MAX_SPLIT_RATIO,
   MIN_SPLIT_RATIO,
 } from '../../src/utils/splitPaneLayout';
@@ -106,5 +107,25 @@ test('swapping split panes reverses order and mirrors the ratio', () => {
 test('swapping split panes keeps the ratio inside supported bounds', () => {
   assert.deepEqual(swapSplitPaneOrder({ firstId: 'a', secondId: 'b', ratio: 0.2 }), {
     firstId: 'b', secondId: 'a', ratio: 0.8,
+  });
+});
+
+
+test('swapping twice restores the original split layout and metadata', () => {
+  const original = { firstId: 'pane-a', secondId: 'pane-b', ratio: 0.37, axis: 'vertical' as const };
+  assert.deepEqual(swapSplitPaneOrder(swapSplitPaneOrder(original)), original);
+});
+
+test('swapping clamps malformed ratios and preserves additional layout fields', () => {
+  assert.deepEqual(swapSplitPaneOrder({
+    firstId: 'pane-a',
+    secondId: 'pane-b',
+    ratio: Number.NaN,
+    axis: 'horizontal' as const,
+  }), {
+    firstId: 'pane-b',
+    secondId: 'pane-a',
+    ratio: 0.5,
+    axis: 'horizontal',
   });
 });
