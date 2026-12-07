@@ -146,10 +146,11 @@ test('sanitizer preserves supported links and removes unsupported schemes', () =
   assert.equal(sanitizeReaderHref('otzaria://open/pdf/8154'), null);
 });
 
-test('only cross-book targets can be opened in the background', () => {
+test('all cross-book target formats can be opened in the background', () => {
   assert.equal(readerLinkCanOpenInBackground(parseReaderLinkTarget('book://ברכות')), true);
   assert.equal(readerLinkCanOpenInBackground(parseReaderLinkTarget('otzaria://inline-link?path=%2Fbooks%2F%D7%91%D7%A8%D7%9B%D7%95%D7%AA.txt&index=4')), true);
-  assert.equal(readerLinkCanOpenInBackground(parseReaderLinkTarget('otzaria://open/book/8154')), false);
+  assert.equal(readerLinkCanOpenInBackground(parseReaderLinkTarget('otzaria://open/book/8154')), true);
+  assert.equal(readerLinkCanOpenInBackground(parseReaderLinkTarget('otzaria://open/book/8154?index=17&select')), true);
   assert.equal(readerLinkCanOpenInBackground(parseReaderLinkTarget('https://example.org')), false);
   assert.equal(readerLinkCanOpenInBackground(null), false);
 });
