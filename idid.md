@@ -5924,3 +5924,6 @@ Commits חדשים ב־main שנבדקו:
 ### Checkpoint
 - ראש main לפני push: ראו commit זה.
 - המסך הבא להתאמה: כרטיסי קטגוריה ברשת — כפתור מידע קטגוריה ותפריט פעולות (CategoryActionsMenuButton, 28px) שקיימים במקור וחסרים באתר; לאחר מכן חלונית התצוגה המקדימה מול book_preview_panel.dart.
+
+### אימות CI (עדכון לאחר הדחיפה)
+- Deploy Beta #373 (run 48038174796) עבור commit 1946fe0f55a22d0d965292f2d27331b7462a1dfb: status completed, conclusion success — כולל typecheck, בדיקות, בנייה ופריסה אוטומטית ל-Beta.
