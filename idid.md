@@ -5842,3 +5842,36 @@ Commits חדשים ב־main שנבדקו:
 - קובץ קוד: `src/components/ReadingScreen.tsx`.
 - בדיקות קיימות רלוונטיות: `test/frontend/splitPaneLayout.test.ts` מכסה החלפת צדדים ושימור יחס; עדיין נדרשת בדיקת רכיב לסגירת חלונית מתוך תפריט ולוודא שהטאב נסגר ונכנס להיסטוריה.
 - הצעד הבא: לבדוק Actions עבור commit זה; להוסיף בדיקת אינטגרציה לסגירת חלונית מפוצלת ולמצב שבו החלונית הסגורה אינה פעילה; לאחר מכן להמשיך לתפריט הטאבים המקורי: סגירת האחרים/הבאים, שכפול, בחירה מרובה, שחזור מהיסטוריה והעברה בין Workspaces.
+
+
+## 8 בדצמבר 2026 — המשך חקירת קישורי מפרש-על והשלמת אימות CI קודם
+
+### אימות נקודת פתיחה
+- נקרא `idid.md` במלואו ונקרא `newbugs.md`: אין כרגע דיווחי מוצר פתוחים; קיימת רשומת CI היסטורית שאינה דיווח מוצר.
+- ה-commits האחרונים ב-`main` נבדקו. ראש הענף בעת הבדיקה: `bf24138d36bf35df9e32eed5197b1bbe3d277e27` (עדכון תיעוד), וקוד חלוניות מפוצלות נמצא ב-`a8f75671a98b32b9b8ea67d152ca7de6146ba89c`.
+- GitHub Actions Deploy Beta #372, run `47881406243`, עבור commit `a8f75671a98b32b9b8ea67d152ca7de6146ba89c`: כל השלבים עברו — Typecheck project, Typecheck frontend, Frontend tests, Build Beta, Configure SSH ופריסה אוטומטית ל-Beta. לא נמצאה ריצת push עבור commit התיעוד bf24138; אין צורך בפריסה נוספת של תיעוד בלבד.
+- המקור Otzaria/otzaria נבדק לקריאה בלבד. קובץ `lib/text_book/view/page_shape/utils/commentary_anchor_links.dart` נקרא (blob `a031315f2f0bbc80370e3b2b2e5a864a6b807b4e`); קובץ `lib/text_book/view/page_shape/utils/super_commentary_links.dart` נקרא (blob `6ba24550821d0b26fa885119c822c27a0a0ab65d`); וכן `lib/widgets/commentary/commentary_content.dart` (blob `7459b6535bef50aac5a59951516bdb7f5d48f04e`). תוצאות החיפוש במקור הצביעו על גרסת מקור עדכנית ב-commit `c76871f95714f230c74212112056e6943cbf633c`; אין לכתוב למאגר המקור.
+
+### ממצא חדש — מפרש-על הוא שרשרת קישורים ולא עוגן ישיר
+- במקור, `SUPER_COMMENTARY` אינו קישור רגיל מהספר הראשי. `super_commentary_links.dart` מרכיב אותו משתי שכבות: ספר ראשי→מפרש, ואז מפרש→מפרש-על, לפי טווחי השורות של המפרש. המימוש מטפל גם בטווחי שורות, כפילויות, מיון, חלונות טעינה סביב מיקום הקריאה, דחיית בקשות ישנות ו-retry עם backoff.
+- `commentary_anchor_links.dart` מסנן בנפרד עוגני טור מסוג dependent-text ו-LINKER; אין להסיק מכך שכל SUPER_COMMENTARY הוא עוגן טקסט רגיל.
+- באתר נבדקו `src/components/CommentaryAnchorText.tsx`, `src/utils/readerCommentaryAnchors.ts`, `src/utils/readerAnchors.ts` ו-`src/utils/readerLinks.ts`. מסלול ה-anchor הקיים פותר מזהה ספר ושורה ישירות דרך נתוני anchor ומציג preview/פתיחה. בחיפוש הקוד באתר לא נמצאה כרגע התאמה ל-`super_commentary` או `SUPER_COMMENTARY`; לכן לא הוכח שקיימת קומפוזיציית שרשרת ראשי→מפרש→מפרש-על.
+- זהו פער מהותי ולא נכון לסגור אותו על ידי מיפוי SUPER_COMMENTARY ל-anchor רגיל: חסרים כרגע נתוני/שלבי הקישור בין שתי שכבות המקור, והפתרון דורש תכנון טעינה אסינכרונית שמכבד את חוזה ה-API הקיים. אין לשנות API או שירות חיפוש לצורך כך.
+- לא בוצע שינוי קוד בריצה זו: אין checkout להרצת npm או בדיקות אינטגרציה דרך GitHub Contents API, והוספת קומפוזיציה בלי יכולת להריץ בדיקות ולבדוק את מבנה הנתונים תהיה מסוכנת. לא נוצר commit קוד ולא נטענה הצלחת בדיקות חדשות.
+
+### מטריצת קישורים — דיוק נוסף
+| סוג | מצב מאומת |
+|---|---|
+| עוגן מפרש ישיר (otzaria://anchor) | פענוח, פתרון יעד, preview ופתיחה קיימים באתר; נדרשת בדיקת אינטגרציה מלאה |
+| עוגן טור מפרשים (dependent text / LINKER) | מקור Otzaria מסנן אותו כקבוצת עוגנים ייעודית; באתר יש מנגנון anchor כללי, אך לא הוכחה שקילות לכל תתי-הסוגים |
+| SUPER_COMMENTARY | במקור נבנה משתי שכבות קישור עם טעינה בחלונות; באתר לא נמצאה קומפוזיציה מקבילה בחיפוש הקוד. פתוח למימוש |
+| טעינה חוזרת/כשל של שרשרת מפרש-על | המקור כולל retry/backoff ומניעת בקשות ישנות; באתר אין מימוש מקביל שהוכח |
+
+### Checkpoint מדויק
+- ראש main: `bf24138d36bf35df9e32eed5197b1bbe3d277e27`.
+- ראש קוד פונקציונלי אחרון: `a8f75671a98b32b9b8ea67d152ca7de6146ba89c`.
+- קובצי יעד שנבדקו: `src/components/CommentaryAnchorText.tsx`, `src/utils/readerCommentaryAnchors.ts`, `src/utils/readerAnchors.ts`, `src/utils/readerLinks.ts`.
+- קובצי מקור שנבדקו: `lib/text_book/view/page_shape/utils/commentary_anchor_links.dart`, `lib/text_book/view/page_shape/utils/super_commentary_links.dart`, `lib/widgets/commentary/commentary_content.dart`.
+- אימות CI אחרון: Deploy Beta #372 הצליח לכל השלבים עבור a8f7567; לא בוצעה בדיקה ידנית בדפדפן/Android/RTL.
+- הצעד הבא: לחקור את ה-API הקיים `api.links` ואת מבני `CommentaryLink`/BookItem כדי לראות אם אפשר להרכיב את שתי שכבות SUPER_COMMENTARY בצד ה-frontend ללא שינוי חוזה API. לבנות פונקציות טהורות להרכבה/מיון/dedup ובדיקות יחידה לפני חיבור רכיב. לאחר מכן לממש טעינה לפי חלונות וביטול בקשות ישנות, או לתעד חסם מדויק אם נתוני שכבת המפרש אינם זמינים.
+- במקביל, אין להזניח את בדיקות האינטגרציה החסרות ל-preview, תוצאות, history, טאבים ו-Workspaces. מערכת הקישורים עדיין אינה מכוסה במלואה.
