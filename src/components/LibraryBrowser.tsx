@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, useEffect, useLayoutEffect, useCallback, typ
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft, ArrowRight, ArrowUp, ChevronRight, RefreshCw, House, Search, X, Eye, EyeOff, Settings as SettingsIcon, FileSearch,
-  CalendarDays, BookText, Folder, FolderOpen, Info, MoreVertical, ChevronLeft, BookOpen, List as ListIcon,
+  CalendarDays, BookText, Folder, FolderOpen, Info, MoreVertical, ChevronLeft, BookOpen,
 } from 'lucide-react';
 import { useApp } from '../store';
 import { useWindowLayout } from '../hooks/useWindowLayout';
@@ -51,6 +51,8 @@ function allCategories(nodes: CategoryNode[], out: CategoryNode[] = []): Categor
 }
 /// רוחב מינימלי להצגת דף-יומי בשורה הראשית (_kDafYomiInlineMinWidth)
 const DAF_YOMI_INLINE_MIN_WIDTH = 820;
+/// רוחב מינימלי לכפתור התצוגה המקדימה (kLibraryPreviewMinScreenWidth)
+const LIBRARY_PREVIEW_MIN_SCREEN_WIDTH = 600;
 /// גבהים (AppDensity.topBarHeight / AppInputTokens.regularHeight)
 const SEARCH_FIELD_MAX_WIDTH = 400;
 /// גובה השורה השנייה (kSecondaryRowMaxH)
@@ -149,6 +151,8 @@ function BarIconBtn({ title, onClick, disabled, selected, children }: {
   selected?: boolean;
   children: ReactNode;
 }) {
+  // BarButton.icon (bar_button.dart): גודל 40, פינות 8, אייקון 20;
+  // נבחר: רקע onSurface@12% (AppSurfaces.barButtonSelected) וטקסט onSecondaryContainer.
   return (
     <button
       type="button"
@@ -158,7 +162,7 @@ function BarIconBtn({ title, onClick, disabled, selected, children }: {
       onClick={onClick}
       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors ${
         selected
-          ? 'bg-sec-container text-on-sec-container'
+          ? 'bg-bar-selected text-on-sec-container'
           : disabled
             ? 'text-on-variant/35'
             : 'text-on-variant hover:bg-surface-3 hover:text-on-surface'
@@ -169,13 +173,16 @@ function BarIconBtn({ title, onClick, disabled, selected, children }: {
   );
 }
 
-function BarTextBtn({ text, icon, onClick, title }: { text: string; icon: ReactNode; onClick?: () => void; title: string }) {
+function BarTextBtn({ text, icon, onClick, title, disabled }: { text: string; icon: ReactNode; onClick?: () => void; title: string; disabled?: boolean }) {
+  // BarButton.text (bar_button.dart FilledButton עם תווית): גובה 40, ריפוד אופקי 14,
+  // גופן 14, טקסט onSurfaceVariant.
   return (
     <button
       type="button"
       title={title}
       onClick={onClick}
-      className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface"
+      disabled={disabled}
+      className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-[14px] text-[14px] text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
     >
       {icon}
       <span className="max-w-[180px] truncate">{text}</span>
@@ -185,7 +192,7 @@ function BarTextBtn({ text, icon, onClick, title }: { text: string; icon: ReactN
 
 // ─── ווידג'ט דף-יומי (LibraryDafYomi) ──────────────────────────────────────────
 
-function LibraryDafYomi({ onOpenDaf }: { onOpenDaf: () => void }) {
+function LibraryDafYomi({ onOpenDaf, dafEnabled = true }: { onOpenDaf: () => void; dafEnabled?: boolean }) {
   const [today, setToday] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setToday(new Date()), 60_000);
@@ -195,8 +202,9 @@ function LibraryDafYomi({ onOpenDaf }: { onOpenDaf: () => void }) {
   const dateText = useMemo(() => getHebrewDateString(today), [today]);
   return (
     <div className="flex items-center gap-0.5">
-      <BarTextBtn text={dateText} icon={<CalendarDays size={15} />} title="לוח שנה" />
-      <BarTextBtn text={`${daf.masechet} ${daf.dafHebrew}`} icon={<BookText size={15} />} title="פתח דף יומי" onClick={onOpenDaf} />
+      <BarTextBtn text={dateText} icon={<CalendarDays size={16} />} title="לוח שנה" />
+      {/* במקור: dafEnabled = !isLibraryEmpty — בלי ספרייה אין דף לפתוח */}
+      <BarTextBtn text={`${daf.masechet} ${daf.dafHebrew}`} icon={<BookText size={16} />} title="פתח דף יומי" onClick={onOpenDaf} disabled={!dafEnabled} />
     </div>
   );
 }
@@ -284,14 +292,24 @@ function CategoryGridCard({ name, onOpen, onDoubleClick, compact = false, parent
         }
       }}
       title={name}
-      className={`flex h-full w-full flex-1 items-center rounded-lg border text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
-        selected ? 'border-primary bg-sec-container/30 ring-1 ring-primary' : 'border-outline-variant'
-      } ${compact ? 'gap-3 bg-surface-1 px-3 py-1.5' : 'gap-[18px] bg-surface px-[14px] py-[10px]'}`}
+      className={`flex h-full w-full flex-1 items-center rounded-lg border text-start transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
+        // AppCard נבחר: רקע secondaryContainer מלא ומסגרת outlineVariant — בלי טבעת
+        selected ? 'border-outline-variant bg-sec-container' : 'border-outline-variant'
+      } ${compact ? 'gap-3 bg-surface-3 px-3 py-1.5' : 'gap-[18px] bg-surface px-[14px] py-[10px]'}`}
     >
-      <span className={compact ? 'min-w-0 shrink-0 truncate text-[14px] font-extrabold leading-tight text-on-surface' : 'min-w-0 flex-1 line-clamp-2 text-[16px] font-bold leading-tight text-on-surface'}>{name}</span>
-      {compact ? (
-        parentPath ? <span className="min-w-0 flex-1 truncate text-xs text-on-variant">{parentPath}</span> : <span className="flex-1" />
-      ) : (
+      <span className="flex min-w-0 flex-1 flex-col">
+        {compact ? (
+          <span className="min-w-0 shrink-0 truncate text-[16px] font-extrabold leading-tight text-on-surface">{name}</span>
+        ) : (
+          <span className="line-clamp-2 text-[16px] font-bold leading-tight text-on-surface">{name}</span>
+        )}
+        {parentPath ? (
+          compact
+            ? <span className="min-w-0 flex-1 truncate text-xs text-secondary">{parentPath}</span>
+            : <span className="mt-[3px] truncate text-xs text-secondary">{parentPath}</span>
+        ) : compact ? <span className="flex-1" /> : null}
+      </span>
+      {compact ? null : (
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
           <Folder size={16} />
         </span>
@@ -325,7 +343,8 @@ function BookGridCard({ b, showTopics, selected, onCardClick, onCardDoubleClick,
     onCardClick(event as unknown as ReactMouseEvent<HTMLButtonElement>);
   };
   return (
-    <div className={`relative min-w-0 ${selected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface' : ''}`} {...interactionProps}>
+    // במקור: AppCard נבחר = רקע secondaryContainer ומסגרת outlineVariant — בלי טבעת סביב
+    <div className="relative min-w-0" {...interactionProps}>
       <div
         role="button"
         tabIndex={0}
@@ -336,13 +355,13 @@ function BookGridCard({ b, showTopics, selected, onCardClick, onCardDoubleClick,
         onClick={onCardClick as unknown as React.MouseEventHandler<HTMLDivElement>}
         onDoubleClick={onCardDoubleClick as unknown as React.MouseEventHandler<HTMLDivElement>}
         onKeyDown={(e) => { onContextMenuKey(e); activate(e); }}
-        className="flex h-full w-full cursor-pointer flex-col rounded-lg border border-outline-variant bg-surface text-start transition-colors hover:bg-surface-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+        className={`flex h-full w-full cursor-pointer flex-col rounded-lg border border-outline-variant text-start transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'bg-sec-container' : 'bg-surface'}`}
       >
         <div className="flex min-h-0 flex-1 items-stretch gap-[18px] px-[14px] py-[10px]">
           <span className="flex min-w-0 flex-1 flex-col items-stretch">
-            <span className="line-clamp-2 text-[16px] font-bold leading-[1.25] text-on-surface">{b.title}</span>
+            <span className="line-clamp-2 text-[16px] font-bold leading-[1.5] text-on-surface">{b.title}</span>
             {b.author && <span className="mt-[3px] line-clamp-2 text-xs leading-snug text-on-sec-container">{b.author}</span>}
-            {showTopics && b.categoryPath && <span className="mt-auto line-clamp-2 pt-1 text-xs text-primary/80">{b.categoryPath}</span>}
+            {showTopics && b.categoryPath && <span className="mt-auto line-clamp-2 pt-1 text-xs text-secondary">{b.categoryPath}</span>}
           </span>
           <span className="flex w-8 shrink-0 flex-col items-center justify-evenly">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
@@ -814,7 +833,8 @@ export default function LibraryBrowser() {
 
   const windowWidth = useWindowWidth();
   const { topBarHeight, fieldHeight, isCompact } = useWindowLayout();
-  const dafYomiInline = windowWidth >= DAF_YOMI_INLINE_MIN_WIDTH;
+  // במקור: constraints.maxWidth של גוף הספרייה (ולא רוחב החלון כולו)
+  const dafYomiInline = (contentWidth || windowWidth) >= DAF_YOMI_INLINE_MIN_WIDTH;
   // ResponsiveActionBar: מספר כפתורי הניווט המוצגים לפי רוחב המסך (כמו במקור)
   const maxNavButtons = getMaxVisibleLibraryActions(windowWidth);
   const grid = settings.libraryViewMode === 'grid';
@@ -959,14 +979,21 @@ export default function LibraryBrowser() {
     inputRef.current?.focus();
   }, [navigateToPath]);
 
+  // סרגל הניווט במקור (_buildOriginalOrderActions): עלייה, בית, טעינה מחדש —
+  // בזה הסדר הזה. חזרה/קדימה אינן כפתורים בסרגל התוכנה; באתר הן נשמרות
+  // בתפריט ⋮ (ובמחוות) כדי לא לאבד תפקוד ניווט היסטוריה.
   const navActions = [
-    { id: 'back', title: 'חזרה אחורה', icon: <ArrowLeft size={20} />, onClick: goBack, disabled: libraryHistory.back.length === 0 },
-    { id: 'up', title: 'לתיקייה העליונה', icon: <ArrowUp size={20} />, onClick: goUp, disabled: !path },
-    { id: 'forward', title: 'מעבר קדימה', icon: <ArrowRight size={20} />, onClick: goForward, disabled: libraryHistory.forward.length === 0 },
-    { id: 'home', title: 'חזרה לתיקייה הראשית', icon: <House size={20} />, onClick: goHome, disabled: !path && !query },
+    { id: 'up', title: 'חזרה לתיקיה הקודמת', icon: <ArrowUp size={20} />, onClick: goUp, disabled: !path },
+    { id: 'home', title: 'חזרה לתיקיה הראשית', icon: <House size={20} />, onClick: goHome, disabled: !path && !query },
+    { id: 'refresh', title: 'טעינה מחדש', icon: <RefreshCw size={20} />, onClick: reloadLibrary, disabled: !library },
   ];
-  const { visible: visibleNavActions, overflow: overflowNavActions } =
-    partitionLibraryNavigationActions(navActions, maxNavButtons);
+  const menuOnlyActions = [
+    { id: 'back', title: 'חזרה אחורה', icon: <ArrowLeft size={20} />, onClick: goBack, disabled: libraryHistory.back.length === 0 },
+    { id: 'forward', title: 'מעבר קדימה', icon: <ArrowRight size={20} />, onClick: goForward, disabled: libraryHistory.forward.length === 0 },
+  ];
+  const partitioned = partitionLibraryNavigationActions(navActions, maxNavButtons);
+  const visibleNavActions = partitioned.visible;
+  const overflowNavActions = [...partitioned.overflow, ...menuOnlyActions];
 
   useEffect(() => {
     if (!navOverflowOpen) return;
@@ -1400,10 +1427,10 @@ export default function LibraryBrowser() {
     >
       {/* ── הסרגל העליון הצף (AppTopBar) ── */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
-        <div className="pointer-events-auto bg-surface-2 shadow-[0_1px_3px_rgba(0,0,0,0.13)]">
+        <div className="pointer-events-auto bg-topbar shadow-[0_2px_8px_rgba(0,0,0,0.22)]">
           <div className="flex items-center gap-2 px-2" style={{ height: chrome.topBarHeight }}>
             {/* פעולות ניווט (right in RTL) — מצטמצמות ברוחב צר (ResponsiveActionBar) */}
-            <div ref={navOverflowRef} className="relative flex shrink-0 items-center gap-0.5 pl-1">
+            <div ref={navOverflowRef} className="relative flex shrink-0 items-center gap-1 pl-1">
               {visibleNavActions.map((action) => (
                 <BarIconBtn key={action.id} title={action.title} onClick={action.onClick} disabled={action.disabled}>
                   {action.icon}
@@ -1465,7 +1492,7 @@ export default function LibraryBrowser() {
                     setQuery(v);
                   }}
                   placeholder={categoryName ? `איתור ספר או מחבר ב${categoryName}` : t('איתור ספר או מחבר', lang)}
-                  className="w-full rounded-lg bg-on-surface/[0.07] pr-10 pl-10 text-[15px] text-on-surface outline-none transition-colors placeholder:text-on-variant focus:bg-primary/[0.12]"
+                  className="w-full rounded-lg bg-on-surface/[0.07] pr-10 pl-10 text-[16px] text-on-surface outline-none transition-colors placeholder:text-on-variant focus:bg-primary/[0.12]"
                   style={{ height: chrome.fieldHeight }}
                 />
                 {query && (
@@ -1481,23 +1508,20 @@ export default function LibraryBrowser() {
               </div>
             </div>
 
-            {/* פריטי סיום (left in RTL) */}
-            <div className="flex shrink-0 items-center gap-0.5 pr-1">
-              {dafYomiInline && <LibraryDafYomi onOpenDaf={openDafYomiToday} />}
-              <span className="mx-1 h-6 w-px bg-outline-variant/70" />
-              <BarIconBtn
-                title={grid ? 'תצוגת רשימה' : 'תצוגת רשת'}
-                onClick={() => updateSettings({ libraryViewMode: grid ? 'list' : 'grid' })}
-              >
-                {grid ? <ListIcon size={20} /> : <Folder size={20} />}
-              </BarIconBtn>
-              <BarIconBtn
-                title={settings.showBookPreview ? 'הסתר תצוגה מקדימה' : 'הצג תצוגה מקדימה'}
-                selected={settings.showBookPreview}
-                onClick={() => updateSettings({ showBookPreview: !settings.showBookPreview })}
-              >
-                {settings.showBookPreview ? <Eye size={20} /> : <EyeOff size={20} />}
-              </BarIconBtn>
+            {/* פריטי סיום (left in RTL) — במקור: דף יומי, מפריד, עין תצוגה מקדימה (מ-600px), הגדרות.
+              החלפת רשת/רשימה אינה בסרגל התוכנה — היא זמינה במסך ההגדרות. */}
+            <div className="flex shrink-0 items-center gap-1 pr-1">
+              {dafYomiInline && <LibraryDafYomi onOpenDaf={openDafYomiToday} dafEnabled={Boolean(library)} />}
+              <span className="mx-1 h-6 w-px bg-outline-variant/50" />
+              {windowWidth >= LIBRARY_PREVIEW_MIN_SCREEN_WIDTH && (
+                <BarIconBtn
+                  title={settings.showBookPreview ? 'הסתר תצוגה מקדימה' : 'הצג תצוגה מקדימה'}
+                  selected={settings.showBookPreview}
+                  onClick={() => updateSettings({ showBookPreview: !settings.showBookPreview })}
+                >
+                  {settings.showBookPreview ? <Eye size={20} /> : <EyeOff size={20} />}
+                </BarIconBtn>
+              )}
               <BarIconBtn title="הגדרות" onClick={() => setScreen('settings')}>
                 <SettingsIcon size={20} />
               </BarIconBtn>
@@ -1508,9 +1532,10 @@ export default function LibraryBrowser() {
             <div
               className={`overflow-hidden transition-all duration-200 ${secondaryRowVisible ? 'max-h-14 opacity-100' : 'max-h-0 opacity-0'}`}
             >
-              <div className="h-px w-full bg-outline-variant/40" />
+              {/* במקור: Divider בצבע outline@15% */}
+              <div className="h-px w-full bg-outline/15" />
               <div className="flex items-center justify-center" style={{ height: chrome.secondaryRowHeight }}>
-                <LibraryDafYomi onOpenDaf={openDafYomiToday} />
+                <LibraryDafYomi onOpenDaf={openDafYomiToday} dafEnabled={Boolean(library)} />
               </div>
             </div>
           )}

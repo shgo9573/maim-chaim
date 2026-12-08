@@ -5875,3 +5875,52 @@ Commits חדשים ב־main שנבדקו:
 - אימות CI אחרון: Deploy Beta #372 הצליח לכל השלבים עבור a8f7567; לא בוצעה בדיקה ידנית בדפדפן/Android/RTL.
 - הצעד הבא: לחקור את ה-API הקיים `api.links` ואת מבני `CommentaryLink`/BookItem כדי לראות אם אפשר להרכיב את שתי שכבות SUPER_COMMENTARY בצד ה-frontend ללא שינוי חוזה API. לבנות פונקציות טהורות להרכבה/מיון/dedup ובדיקות יחידה לפני חיבור רכיב. לאחר מכן לממש טעינה לפי חלונות וביטול בקשות ישנות, או לתעד חסם מדויק אם נתוני שכבת המפרש אינם זמינים.
 - במקביל, אין להזניח את בדיקות האינטגרציה החסרות ל-preview, תוצאות, history, טאבים ו-Workspaces. מערכת הקישורים עדיין אינה מכוסה במלואה.
+
+## 8 בדצמבר 2026 — משימת צהריים: התאמה חזותית מדויקת של עמוד הבית (מסך הספרייה) למקור
+
+### נקודת פתיחה
+- ראש main בתחילת הריצה: 3e80886 (docs: checkpoint super-commentary link investigation).
+- נקראו idid.md, newbugs.md: אין דיווחי מוצר פתוחים. newbottons.md עדיין לא קיים במאגר (משימת הבוקר שאמורה ליצור אותו לא השאירה אותו עד כה).
+- עמוד הבית באתר = LibraryBrowser (מסך הספרייה). ערכת הצבעים כבר מדויקת למקור (זרע 2C1B02, tonalSpot), לכן הריצה התמקדה בסרגל העליון, בכפתוריו ובכרטיסי הרשת.
+- מקור Otzaria/otzaria:dev נבדק לקריאה בלבד: lib/library/view/library_browser.dart, lib/library/view/library_breadcrumb_bar.dart, lib/library/view/library_daf_yomi.dart, lib/library/view/grid_items.dart, lib/widgets/navigation/app_top_bar.dart, lib/widgets/controls/bar_button.dart, lib/widgets/controls/action_buttons.dart, lib/widgets/layout/app_card.dart, lib/widgets/text/otzaria_search_field.dart, lib/theme/app_tokens.dart, lib/theme/app_density.dart, lib/theme/app_input_tokens.dart, lib/theme/app_surface_colors.dart, lib/theme/app_surfaces.dart, lib/theme/app_shadows.dart, lib/theme/app_seed_colors.dart.
+
+### ערכים מדויקים שחולצו מהמקור והוחלו
+| פריט | ערך מהמקור | לפני באתר |
+|---|---|---|
+| רקע סרגל עליון | AppSurfaces.topBarBackground = surfaceContainerHigh (#f3e6da בזרע ברירת מחדל) | surfaceContainer (#f9ecdf) |
+| צל סרגל | AppShadows: shadow@0.22, floating = blur 8, offset (0,2) | rgba(0,0,0,0.13) blur 3 |
+| סדר כפתורי ניווט | _buildOriginalOrderActions: עלייה (arrow_up), בית (home), טעינה מחדש (arrow_clockwise) — בלי חזרה/קדימה | חזרה, עלייה, קדימה, בית — בלי רענון |
+| מקסימום כפתורי ניווט | <400→2, <600→3, <800→4, אחרת 5 | אחרת 6 |
+| כפתור סרגל נבחר | barButtonSelected = onSurface@12%, טקסט onSecondaryContainer | bg secondaryContainer |
+| כפתור טקסט (דף יומי) | ריפוד אופקי 14, גופן 14, גובה 40 | ריפוד 10, גופן 13 |
+| המרווח בין כפתורי סרגל | outerHorizontalPadding 2 מכל צד → 4 בין כפתורים; itemSpacing 8 | 2 |
+| מפריד פריטי סיום | subtleDivider = outlineVariant@0.5 | outlineVariant@0.7 |
+| כפתור תצוגה מקדימה | מוצג רק ברוחב מסך ≥600 (kLibraryPreviewMinScreenWidth) | תמיד |
+| החלפת רשת/רשימה | אינה כפתור בסרגל התוכנה; היא בהגדרות הספרייה | כפתור בסרגל |
+| דף יומי בשורה הראשית | constraints.maxWidth של גוף הספרייה ≥820 | רוחב חלון ≥820 |
+| כפתור דף יומי | dafEnabled = !isLibraryEmpty (מושבת בלי ספרייה) | תמיד פעיל |
+| גופן שדה האיתור | AppInputTokens.regularFontSize = 16 | 15 |
+| מילוי שדה האיתור | onSurface@0.07, פוקוס primary@0.12 | זהה (אומת) |
+| כרטיס נבחר | AppCard.selected: רקע secondaryContainer מלא, מסגרת outlineVariant 1px, בלי טבעת | ring-2 primary + רקע 30% |
+| ריחוף כרטיס | InkWell overlay onSurface@0.08 (--c-hover) | surfaceContainerLow |
+| כרטיס קטגוריה מכווץ | tone inset = surfaceContainerHigh; כותרת titleMedium 16 w800; נתיב ב-cs.secondary | surfaceContainerLow; 14px; onSurfaceVariant |
+| שורת נתיב קטגוריות בכרטיס ספר | bodySmall ב-cs.secondary | primary/80 |
+| מפריד השורה השנייה | outline@0.15 | outlineVariant@0.4 |
+
+### שמירת תפקוד האתר (כפי שהמשימה מחייבת)
+- חזרה/קדימה נשארו זמינות: הועברו לתפריט ⋮ של הסרגל (המוצג בכל רוחב) וכן במחוות הקיימות (החלקה, לחצני עכבר 3/4, גלגלה אופקית). זו חריגה מתועדת מהמראה המדויק: לתוכנה אין ⋮ ברוחב מלא, אך בלעדיו משתמש שולחני היה מאבד את הגישה הנראית להיסטוריית הספרייה.
+- מצב רשת/רשימה נשאר נגיש במסך ההגדרות (SettingsScreen, שדה libraryViewMode) — הוסר רק כפתור הקיצור מהסרגל, בדיוק כמו בתוכנה.
+- לא שונו: לוגיקה עסקית, API, מנוע חיפוש, PDF, שרת. מאגר המקור נשאר לקריאה בלבד.
+
+### קבצים שהשתנו
+- src/components/LibraryBrowser.tsx — סרגל עליון, כפתורי BarButton, דף יומי, שדה איתור, כרטיסי רשת.
+- src/utils/libraryActionBarLayout.ts — מקסימום כפתורים לפי המקור (≥800 → 5).
+- test/frontend/libraryActionBarLayout.test.ts — עדכון הציפייה ל-5 (מהמקור).
+
+### בדיקות ואימות
+- npm run lint: עבר. npm run typecheck:frontend: עבר. npm run test:frontend: 573 עברו, 0 נכשלו. vite build: הצליח (dist/index.html 3,651.70 kB).
+- לא בוצעה בדיקת דפדפן ידנית; ההשוואה בוצעה מקוד-מקור ולא מצילומי מסך.
+
+### Checkpoint
+- ראש main לפני push: ראו commit זה.
+- המסך הבא להתאמה: כרטיסי קטגוריה ברשת — כפתור מידע קטגוריה ותפריט פעולות (CategoryActionsMenuButton, 28px) שקיימים במקור וחסרים באתר; לאחר מכן חלונית התצוגה המקדימה מול book_preview_panel.dart.

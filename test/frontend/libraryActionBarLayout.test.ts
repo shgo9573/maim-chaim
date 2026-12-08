@@ -30,7 +30,7 @@ test('the 400, 600 and 800 pixel breakpoints are stable', () => {
   assert.equal(getMaxVisibleLibraryActions(599), 3);
   assert.equal(getMaxVisibleLibraryActions(600), 4);
   assert.equal(getMaxVisibleLibraryActions(799), 4);
-  assert.equal(getMaxVisibleLibraryActions(800), 6);
+  assert.equal(getMaxVisibleLibraryActions(800), 5);
 });
 
 test('invalid max-visible values cannot produce a negative visible slice', () => {
