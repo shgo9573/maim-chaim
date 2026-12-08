@@ -1036,7 +1036,16 @@ export default function CommentaryPanel({
         <div style={{ opacity: loading ? 0.5 : 1 }} className="transition-opacity">
           {visible.map(([src, items]) => (
             <section key={src} className="mb-5">
-              <button onClick={() => openBookByTitle(src, items[0].line)} className="mb-1.5 block text-start text-sm font-bold text-primary hover:underline">
+              <button
+                onClick={() => openBookByTitle(src, items[0].line)}
+                onAuxClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
+                  if (event.button !== 1) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  openCommentaryInBackground(src, items[0].line);
+                }}
+                className="mb-1.5 block text-start text-sm font-bold text-primary hover:underline"
+              >
                 {src}
               </button>
               {items.map((l, i) => {

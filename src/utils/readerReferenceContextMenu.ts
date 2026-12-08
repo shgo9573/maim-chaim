@@ -1,4 +1,6 @@
 import type { CommentaryLink } from '../types';
+import { EXCLUDED_BOOK_NOTICE, isExcludedBook } from './bookFilter';
+import { findUniqueReaderCommentaryBook } from './readerCommentaryContextMenu';
 
 export interface ReaderReferenceMenuItem {
   key: string;
@@ -158,4 +160,30 @@ export function groupReaderReferenceLinks(
   }
 
   return items;
+}
+
+export const READER_MENU_LIBRARY_LOADING_REASON = 'טוען את פרטי הספרייה';
+export const READER_MENU_DEFAULT_UNRESOLVABLE_REASON =
+  'לא ניתן לפתוח: שם הספר אינו ייחודי בקטלוג או שהספר אינו זמין';
+
+/** Resolves a links-submenu item to a catalogue book: by ID when present, otherwise by unique exact title. */
+export function resolveReaderMenuTargetBook<T extends { id: string | number; title: string }>(
+  books: readonly T[],
+  item: { bookId?: number | string; title: string },
+): T | null {
+  if (item.bookId != null) {
+    return books.find((book) => String(book.id) === String(item.bookId)) ?? null;
+  }
+  return findUniqueReaderCommentaryBook(books, item.title);
+}
+
+/** Availability notice for a resolved links-submenu item; empty string when it can open. */
+export function readerMenuTargetUnavailableReason(
+  targetBook: unknown,
+  libraryLoading: boolean,
+  unresolvableReason: string = READER_MENU_DEFAULT_UNRESOLVABLE_REASON,
+): string {
+  if (libraryLoading) return READER_MENU_LIBRARY_LOADING_REASON;
+  if (!targetBook) return unresolvableReason;
+  return isExcludedBook(targetBook) ? EXCLUDED_BOOK_NOTICE : '';
 }

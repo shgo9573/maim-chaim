@@ -19,7 +19,7 @@ import { decorateReaderLineWithBookNoteLinks, resolveReaderBookNoteDatabaseIndex
 import { decorateReaderLineWithAnchors, mergeReaderAnchorLinks, parseReaderAnchorHref, resolveReaderAnchorBook, resolveReaderAnchorLink, type ReaderAnchorLink } from '../utils/readerAnchors';
 
 import { findUniqueReaderCommentaryBook, groupReaderCommentaryLinks } from '../utils/readerCommentaryContextMenu';
-import { groupReaderReferenceLinks } from '../utils/readerReferenceContextMenu';
+import { groupReaderReferenceLinks, readerMenuTargetUnavailableReason, resolveReaderMenuTargetBook } from '../utils/readerReferenceContextMenu';
 import { findAcronymMatches, getReaderWordAtPoint, isLikelyAcronym, summarizeAcronymMeaning } from '../utils/readerAcronymLookup';
 import { getReaderDictionaryLookupQuery } from '../utils/readerDictionaryContextMenu';
 import ReaderContextIconRow from './ReaderContextIconRow';
@@ -2722,15 +2722,12 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                   </div>
                 )}
                 {commentaryMenuStatus === 'loaded' && commentaryMenuItems.map((item) => {
-                  const matches = (library?.books ?? []).filter((book) => book.title.trim() === item.title);
-                  const targetBook = matches.length === 1 ? matches[0] : null;
-                  const unavailableReason = libraryLoading
-                    ? 'טוען את פרטי הספרייה'
-                    : !targetBook
-                      ? 'לא ניתן לפתוח: שם הספר אינו ייחודי בקטלוג'
-                      : isExcludedBook(targetBook)
-                        ? EXCLUDED_BOOK_NOTICE
-                        : '';
+                  const targetBook = resolveReaderMenuTargetBook(library?.books ?? [], item);
+                  const unavailableReason = readerMenuTargetUnavailableReason(
+                    targetBook,
+                    libraryLoading,
+                    'לא ניתן לפתוח: שם הספר אינו ייחודי בקטלוג',
+                  );
                   return (
                     <button
                       key={item.title}
@@ -2742,6 +2739,15 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                       onClick={() => {
                         setContextMenu(null);
                         openBookByTitle(item.title, item.line);
+                      }}
+                      onAuxClick={(event) => {
+                        if (event.button !== 1) return;
+                        if (!targetBook || unavailableReason) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setContextMenu(null);
+                        setCommentaryMenuExpanded(false);
+                        openBookInBackground(targetBook, item.line, undefined, { insertAdjacent: true });
                       }}
                     >
                       <BookOpen size={18} />

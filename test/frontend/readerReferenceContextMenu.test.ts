@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { CommentaryLink } from '../../src/types';
+import { EXCLUDED_BOOK_NOTICE, rememberExcludedBookId } from '../../src/utils/bookFilter';
 import {
   groupReaderReferenceLinks,
   isReaderDependentTextLink,
   isReaderReferenceLink,
   readerConnectionTypeLabel,
+  readerMenuTargetUnavailableReason,
+  resolveReaderMenuTargetBook,
 } from '../../src/utils/readerReferenceContextMenu';
 
 const link = (
@@ -114,4 +117,50 @@ test('reference menu keeps first-seen target, filters invalid lines, and include
       preview: 'מדרש מקושר',
     },
   ]);
+});
+
+test('resolveReaderMenuTargetBook prefers the item bookId and falls back to a unique title', () => {
+  const books = [
+    { id: 7, title: 'רש״י על התורה' },
+    { id: '11', title: 'מצודת דוד' },
+    { id: 12, title: 'מטה משה' },
+  ];
+
+  // ID resolution wins even when the title differs.
+  assert.equal(resolveReaderMenuTargetBook(books, { bookId: '7', title: 'שם שאינו בקטלוג' }), books[0]);
+  assert.equal(resolveReaderMenuTargetBook(books, { bookId: 11, title: 'מצודת דוד' }), books[1]);
+  // A bookId with no catalogue match is not a title lookup.
+  assert.equal(resolveReaderMenuTargetBook(books, { bookId: 99, title: 'מצודת דוד' }), null);
+  // Title resolution only when exactly one match.
+  assert.equal(resolveReaderMenuTargetBook(books, { title: 'מטה משה' }), books[2]);
+  assert.equal(resolveReaderMenuTargetBook(books, { title: '  מטה משה  ' }), books[2]);
+  assert.equal(resolveReaderMenuTargetBook(books, { title: 'ספר חסר' }), null);
+  const duplicated = [...books, { id: 20, title: 'מטה משה' }];
+  assert.equal(resolveReaderMenuTargetBook(duplicated, { title: 'מטה משה' }), null);
+});
+
+test('readerMenuTargetUnavailableReason reports loading, ambiguity, exclusion and availability', () => {
+  const available = { id: 1, title: 'רש״י', categoryPath: 'מפרשים' };
+
+  assert.equal(readerMenuTargetUnavailableReason(available, true), 'טוען את פרטי הספרייה');
+  assert.equal(
+    readerMenuTargetUnavailableReason(null, false),
+    'לא ניתן לפתוח: שם הספר אינו ייחודי בקטלוג או שהספר אינו זמין',
+  );
+  assert.equal(
+    readerMenuTargetUnavailableReason(null, false, 'לא ניתן לפתוח: שם הספר אינו ייחודי בקטלוג'),
+    'לא ניתן לפתוח: שם הספר אינו ייחודי בקטלוג',
+  );
+  // Exclusion follows the shared bookFilter rules: an ID remembered as blocked.
+  rememberExcludedBookId('blocked-id-1');
+  assert.equal(
+    readerMenuTargetUnavailableReason({ id: 'blocked-id-1', title: 'ספר רגיל' }, false),
+    EXCLUDED_BOOK_NOTICE,
+  );
+  // ...and a title on the fixed blocklist.
+  assert.equal(
+    readerMenuTargetUnavailableReason({ id: 3, title: 'שמירת שבת כהלכתה' }, false),
+    EXCLUDED_BOOK_NOTICE,
+  );
+  assert.equal(readerMenuTargetUnavailableReason(available, false), '');
 });
