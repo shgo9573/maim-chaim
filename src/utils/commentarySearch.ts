@@ -1,5 +1,6 @@
 import type { CommentaryLink } from '../types';
 import { normalizeHe, snippetAround, stripTags } from './text';
+import { isComposedSuperCommentaryLink } from './superCommentaryLinks';
 
 export interface CommentarySearchMatch {
   id: string;
@@ -13,6 +14,8 @@ export interface CommentarySearchOptions {
   allowedCategories?: readonly string[] | null;
   hiddenCommentators?: ReadonlySet<string>;
   category?: string;
+  /** כאשר נכון, קישורי מפרש-על מורכבים נכללים גם בסינון קטגוריה ברירת-מחדל. */
+  includeComposedSuper?: boolean;
 }
 
 export function commentarySearchResultId(link: CommentaryLink, index: number): string {
@@ -44,7 +47,8 @@ export function buildCommentarySearchMatches(
     if (hiddenCommentators.has(link.sourceBook)) return [];
     if (allowedCommentators && !allowedCommentators.has(link.sourceBook)) return [];
     if (allowedCategories && !allowedCategories.has(link.category)) return [];
-    if (options.category && options.category !== 'הכל' && link.category !== options.category) return [];
+    if (options.category && options.category !== 'הכל' && link.category !== options.category &&
+      !(options.includeComposedSuper && isComposedSuperCommentaryLink(link))) return [];
 
     const plainText = stripTags(link.text).replace(/\s+/g, ' ').trim();
     if (!normalizeHe(plainText).replace(/\s+/g, ' ').includes(normalizedQuery)) return [];

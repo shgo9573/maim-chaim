@@ -16,6 +16,14 @@ import { planReaderLinkOpen } from '../utils/readerLinkOpen';
 import { runSingleFlight } from '../utils/readerLinkRequest';
 import { findReaderLinkTocLine, readerAnchorMatches, readerLinkCanOpenInBackground, readerLinkUsesBackgroundTabGesture } from '../utils/readerLinks';
 import { parseReaderAnchorHref } from '../utils/readerAnchors';
+import { isReaderDependentTextLink } from '../utils/readerReferenceContextMenu';
+import {
+  composeSuperCommentaryGroups,
+  dedupeSuperCommentaryLinks,
+  isComposedSuperCommentaryLink,
+  parentLinesForCommentary,
+  type ComposedSuperCommentaryLink,
+} from '../utils/superCommentaryLinks';
 import ReaderCopyAsMenu from './ReaderCopyAsMenu';
 import ReaderActionIcon from './ReaderActionIcon';
 import CommentaryAnchorText from './CommentaryAnchorText';
@@ -633,11 +641,76 @@ export default function CommentaryPanel({
 
   const usingAll = !!data && (!data.links || data.links.length === 0) && !!data.allLinks?.length;
   const loadedLinks: CommentaryLink[] = useMemo(() => (data ? (usingAll ? data.allLinks! : data.links || []) : []), [data, usingAll]);
+  // מפרשי-על (למשל שער הציון על רש״י): הקישורים שלהם אינם על השורה הראשית אלא
+  // על שורות המפרש, ולכן הם נשלפים ומורכבים ברקע לפי המקור (super_commentary_links.dart).
+  const [superLinks, setSuperLinks] = useState<ComposedSuperCommentaryLink[]>([]);
+  useEffect(() => {
+    setSuperLinks([]);
+  }, [bookId, line]);
+  useEffect(() => {
+    if (!library || loadedLinks.length === 0) return;
+    let cancelled = false;
+    const directCommentators = Array.from(new Set([
+      ...bookCommentators,
+      ...loadedLinks.map((link) => link.sourceBook),
+      ...(data?.availableCommentators ?? []),
+    ]));
+    // הורי השרשרת: כל ספר מפרש ישיר בשורה שניתן ליישב לספר יחיד בקטלוג.
+    const parents = new Map<string, { bookId: ID; lines: Set<number> }>();
+    for (const link of loadedLinks) {
+      if (!isReaderDependentTextLink(link.category)) continue;
+      const title = link.sourceBook.trim();
+      if (!title || parents.has(title)) continue;
+      const book = findUniqueCommentaryBook(library.books, title);
+      if (!book) continue;
+      parents.set(title, { bookId: book.id, lines: new Set() });
+    }
+    const requests: Array<Promise<{ parentTitle: string; response: LinksResponse }>> = [];
+    for (const [parentTitle, entry] of parents) {
+      for (const parentLine of parentLinesForCommentary(loadedLinks, parentTitle)) {
+        entry.lines.add(parentLine);
+        requests.push(
+          api.links(entry.bookId, parentLine).then((response) => ({ parentTitle, response })),
+        );
+      }
+    }
+    if (requests.length === 0) return;
+    void Promise.allSettled(requests).then((settled) => {
+      if (cancelled) return;
+      const responsesByParent = new Map<string, LinksResponse[]>();
+      for (const outcome of settled) {
+        if (outcome.status !== 'fulfilled') continue;
+        const { parentTitle, response } = outcome.value;
+        const list = responsesByParent.get(parentTitle) ?? [];
+        list.push(response);
+        responsesByParent.set(parentTitle, list);
+      }
+      const groups = composeSuperCommentaryGroups({
+        mainLine: line,
+        mainLinks: loadedLinks,
+        responsesByParent,
+        mainBookTitle: bookTitle,
+        directCommentators,
+      });
+      const composed = dedupeSuperCommentaryLinks(
+        groups.flatMap((group) => group.links),
+        loadedLinks,
+      );
+      if (!cancelled && composed.length > 0) setSuperLinks(composed);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [library, loadedLinks, line, bookTitle, bookCommentators, data]);
   // Rashi and Tosafot remain available in the normal text reader but are intentionally
   // omitted from Tzurat HaDaf's separate commentator panel.
   const links: CommentaryLink[] = useMemo(
-    () => isTzuratHaDaf ? loadedLinks.filter((link) => !isRashiOrTosafot(link.sourceBook)) : loadedLinks,
-    [loadedLinks, isTzuratHaDaf],
+    () => {
+      const base = isTzuratHaDaf ? loadedLinks.filter((link) => !isRashiOrTosafot(link.sourceBook)) : loadedLinks;
+      if (superLinks.length === 0) return base;
+      return [...base, ...superLinks];
+    },
+    [loadedLinks, isTzuratHaDaf, superLinks],
   );
   const categoryKeys = useMemo(() => Array.from(new Set(links.map((l) => l.category).filter(Boolean))), [links]);
   const categories = useMemo(() => ['הכל', ...categoryKeys], [categoryKeys]);
@@ -676,8 +749,11 @@ export default function CommentaryPanel({
     [allowedCommentators],
   );
   const visible = useMemo(() => {
+    // קישורי מפרש-על מורכבים מוצגים גם בברירת המחדל (בלי בחירת קטגוריה
+    // מפורשת): במקור הם מוצגים כמפרשים לכל דבר, גם כשסוגם SUPER_COMMENTARY.
+    const composedDefaultVisible = !cat;
     const filtered = links.filter(
-      (l) => (effCat === 'הכל' || l.category === effCat) && !hidden.has(l.sourceBook) &&
+      (l) => (effCat === 'הכל' || l.category === effCat || (isComposedSuperCommentaryLink(l) && composedDefaultVisible)) && !hidden.has(l.sourceBook) &&
         (!allowedSet || allowedSet.has(l.sourceBook)) &&
         (!allowedCategories || allowedCategories.includes(l.category)) &&
         (!qn || normalizeHe(stripTags(l.text)).includes(qn) || normalizeHe(l.sourceBook).includes(qn)),
@@ -688,7 +764,7 @@ export default function CommentaryPanel({
       groups.get(l.sourceBook)!.push(l);
     }
     return Array.from(groups.entries());
-  }, [links, effCat, hidden, allowedSet, allowedCategories, qn]);
+  }, [links, effCat, cat, hidden, allowedSet, allowedCategories, qn]);
   const linkIndexes = useMemo(() => new Map(links.map((link, index) => [link, index] as const)), [links]);
   const searchMatches = useMemo(
     () => buildCommentarySearchMatches(links, q, {
@@ -696,8 +772,9 @@ export default function CommentaryPanel({
       allowedCategories,
       hiddenCommentators: hidden,
       category: effCat,
+      includeComposedSuper: !cat,
     }),
-    [links, q, allowedCommentators, allowedCategories, hidden, effCat],
+    [links, q, allowedCommentators, allowedCategories, hidden, effCat, cat],
   );
 
   useEffect(() => {
