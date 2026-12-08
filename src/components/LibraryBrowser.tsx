@@ -270,51 +270,41 @@ function CategorySearchListRow({ name, onOpen, onDoubleClick, selected }: {
   );
 }
 
-function CategoryGridCard({ name, onOpen, onDoubleClick, compact = false, parentPath, selected = false }: {
+function CategoryGridCard({ name, onOpen, onDoubleClick, onInfo, compact = false, parentPath, selected = false }: {
   name: string;
   onOpen: () => void;
   onDoubleClick?: () => void;
+  onInfo: () => void;
   compact?: boolean;
   parentPath?: string;
   selected?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      data-grid-card
-      aria-pressed={selected}
-      onClick={onOpen}
-      onDoubleClick={onDoubleClick}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' && selected && onDoubleClick) {
-          event.preventDefault();
-          onDoubleClick();
-        }
-      }}
-      title={name}
-      className={`flex h-full w-full flex-1 items-center rounded-lg border text-start transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
-        // AppCard נבחר: רקע secondaryContainer מלא ומסגרת outlineVariant — בלי טבעת
-        selected ? 'border-outline-variant bg-sec-container' : 'border-outline-variant'
-      } ${compact ? 'gap-3 bg-surface-3 px-3 py-1.5' : 'gap-[18px] bg-surface px-[14px] py-[10px]'}`}
-    >
-      <span className="flex min-w-0 flex-1 flex-col">
-        {compact ? (
-          <span className="min-w-0 shrink-0 truncate text-[16px] font-extrabold leading-tight text-on-surface">{name}</span>
-        ) : (
-          <span className="line-clamp-2 text-[16px] font-bold leading-tight text-on-surface">{name}</span>
-        )}
-        {parentPath ? (
-          compact
-            ? <span className="min-w-0 flex-1 truncate text-xs text-secondary">{parentPath}</span>
-            : <span className="mt-[3px] truncate text-xs text-secondary">{parentPath}</span>
-        ) : compact ? <span className="flex-1" /> : null}
-      </span>
-      {compact ? null : (
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
-          <Folder size={16} />
+    <div className="relative h-full w-full">
+      <button
+        type="button"
+        data-grid-card
+        aria-pressed={selected}
+        onClick={onOpen}
+        onDoubleClick={onDoubleClick}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && selected && onDoubleClick) { event.preventDefault(); onDoubleClick(); }
+        }}
+        title={name}
+        className={`flex h-full w-full items-center rounded-lg border text-start transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'border-outline-variant bg-sec-container' : 'border-outline-variant'} ${compact ? 'gap-3 bg-surface-3 px-3 py-1.5' : 'gap-[18px] bg-surface px-[14px] py-[10px]'}`}
+      >
+        <span className={`flex min-w-0 flex-1 flex-col ${compact ? 'pl-8' : ''}`}>
+          {compact ? <span className="min-w-0 shrink-0 truncate text-[16px] font-extrabold leading-tight text-on-surface">{name}</span> : <span className="line-clamp-2 text-[16px] font-bold leading-tight text-on-surface">{name}</span>}
+          {parentPath ? (compact ? <span className="min-w-0 flex-1 truncate text-xs text-secondary">{parentPath}</span> : <span className="mt-[3px] truncate text-xs text-secondary">{parentPath}</span>) : compact ? <span className="flex-1" /> : null}
         </span>
-      )}
-    </button>
+        {!compact && <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container"><Folder size={16} /></span>}
+      </button>
+      <button type="button" aria-label={`מידע על הקטגוריה ${name}`} title="מידע על הקטגוריה"
+        onClick={(event) => { event.stopPropagation(); onInfo(); }}
+        className="absolute left-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-lg bg-surface-3 text-on-variant transition-colors hover:bg-sec-container hover:text-on-sec-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+        <Info size={15} />
+      </button>
+    </div>
   );
 }
 
@@ -792,6 +782,7 @@ export default function LibraryBrowser() {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [infoBook, setInfoBook] = useState<BookItem | null>(null);
+  const [infoCategoryPath, setInfoCategoryPath] = useState<string | null>(null);
   const [previewBook, setPreviewBook] = useState<BookItem | null>(null);
   const [previewCategoryPath, setPreviewCategoryPath] = useState<string | null>(null);
   const [toc, setToc] = useState<TocEntry[]>([]);
@@ -857,6 +848,7 @@ export default function LibraryBrowser() {
 
   const node = library?.nodes.get(path) ?? library?.root;
   const previewCategoryNode = previewCategoryPath ? library?.nodes.get(previewCategoryPath) ?? null : null;
+  const infoCategoryNode = infoCategoryPath ? library?.nodes.get(infoCategoryPath) ?? null : null;
   const previewCategoryParentPath = previewCategoryPath ? getLibraryCategoryParentPath(previewCategoryPath) : '';
   const categoryName = path ? path.split('/').slice(-1)[0] : '';
   const chrome = resolveLibraryChromeLayout({
@@ -1608,6 +1600,7 @@ export default function LibraryBrowser() {
                           content: (
                             <CategoryGridCard
                               name={c.name}
+                              onInfo={() => setInfoCategoryPath(c.path)}
                               compact
                               parentPath={c.path.split('/').slice(0, -1).join(' / ')}
                               selected={previewCategoryPath === c.path}
@@ -1665,6 +1658,7 @@ export default function LibraryBrowser() {
                       content: (
                         <CategoryGridCard
                           name={c.name}
+                          onInfo={() => setInfoCategoryPath(c.path)}
                           selected={previewCategoryPath === c.path}
                           onOpen={() => selectCategory(c.path)}
                           onDoubleClick={() => navigateToPath(c.path)}
@@ -1853,6 +1847,25 @@ export default function LibraryBrowser() {
           document.body,
         );
       })()}
+      {infoCategoryNode && (
+        <div className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/45 p-3 sm:p-5" role="presentation"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setInfoCategoryPath(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="category-info-title" dir="rtl"
+            className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface shadow-2xl">
+            <header className="flex items-start gap-3 border-b border-outline-variant px-4 py-3.5">
+              <div className="mt-0.5 rounded-lg bg-primary-container p-2 text-on-primary-container"><Folder size={21} /></div>
+              <div className="min-w-0 flex-1"><h2 id="category-info-title" className="text-base font-semibold">אודות הקטגוריה</h2><p className="mt-1 break-words text-sm text-on-variant">{infoCategoryNode.name}</p></div>
+              <button type="button" onClick={() => setInfoCategoryPath(null)} aria-label="סגור מידע על הקטגוריה" className="rounded-lg p-2 text-on-variant hover:bg-surface-3"><X size={19} /></button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4"><dl className="divide-y divide-outline-variant text-sm">
+              <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 py-2.5"><dt className="text-on-variant">נתיב</dt><dd className="min-w-0 break-words">{infoCategoryNode.path || 'תיקייה ראשית'}</dd></div>
+              <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 py-2.5"><dt className="text-on-variant">תיקיות משנה</dt><dd>{infoCategoryNode.children.length}</dd></div>
+              <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 py-2.5"><dt className="text-on-variant">ספרים</dt><dd>{infoCategoryNode.books.length}</dd></div>
+            </dl><p className="mt-3 text-xs leading-5 text-on-variant">הקטלוג הזמין באתר אינו מספק תיאור מילולי לקטגוריה זו; מוצגים כאן הפרטים הקיימים בלבד.</p></div>
+            <footer className="flex justify-end border-t border-outline-variant px-4 py-3"><button type="button" onClick={() => setInfoCategoryPath(null)} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:opacity-90">סגור</button></footer>
+          </section>
+        </div>
+      )}
       <BookInfoDialog book={infoBook} onClose={() => setInfoBook(null)} />
     </div>
   );
