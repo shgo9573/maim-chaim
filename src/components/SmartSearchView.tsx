@@ -194,7 +194,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
     if (e) e.preventDefault();
     if (!question.trim() || loading) return;
 
-    setStatusMessage('מנתח את השאלה וממיר אותה לשפת ספרי המקורות...');
+    setStatusMessage('מכין מילות חיפוש ומחפש בספרי המאגר...');
     setFinalResults([]);
     setError('');
     setSelectedBookIndex(0);
@@ -251,7 +251,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
                 break;
 
               case 'curated_list':
-                setStatusMessage(`מסנן ומעריך ${event.results.length} מקורות שנמצאו...`);
+                setStatusMessage(`מאחד כפילויות ומדרג ${event.results.length} תוצאות לפי התאמה...`);
                 break;
 
               case 'chosen':
@@ -295,7 +295,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
             חיפוש חכם בתוך המאגר
           </h2>
           <p className="text-xs text-stone-500 dark:text-stone-400 font-sans mt-0.5">
-            הקלד שאלה חופשית — המערכת תתרגם אותה לשפת ספרי המקורות ותסנן עבורך את התוצאות המדויקות
+            הקלד שאלה. המערכת תכין מילות חיפוש, תחפש בטקסטי הספרים ותציג מקורות אמיתיים לפי מידת ההתאמה.
           </p>
         </div>
 
@@ -376,7 +376,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
               isDark ? 'bg-[#211711] border-stone-800' : 'bg-white border-stone-200'
             }`}>
               <div className="text-base md:text-lg font-serif font-bold text-amber-900 dark:text-amber-200 animate-pulse duration-1000 px-4 leading-relaxed">
-                {statusMessage || 'מחפש במאגר הספרים ומסנן את המקורות המתאימים...'}
+                {statusMessage || 'מחפש בטקסטי הספרים ומדרג את התוצאות...'}
               </div>
               <div className="text-xs text-stone-500 dark:text-stone-400 font-sans animate-pulse">
                 סריקה וסינון תוצאות בספריית אוצריא...
