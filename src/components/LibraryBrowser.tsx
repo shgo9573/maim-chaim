@@ -684,60 +684,89 @@ function CategoryPreviewPanel({ node, parentPath, onClose, onOpen, onOpenCategor
   onOpenBook: (book: BookItem) => void;
 }) {
   const counts = formatLibraryCategoryCounts(node.children.length, node.books.length);
+  const itemCount = node.children.length + node.books.length;
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-start gap-3 border-b border-outline-variant p-4">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
-          <Folder size={22} />
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      onDoubleClick={(event) => {
+        if (event.target === event.currentTarget) onOpen();
+      }}
+    >
+      <div className="shrink-0 px-[10px] pt-5 pb-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
+            <Folder size={22} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="break-words text-lg font-bold leading-snug text-on-surface">{node.name}</h2>
+            {parentPath && <p className="mt-0.5 break-words text-sm text-on-variant">{parentPath}</p>}
+          </div>
         </div>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold text-on-surface">{node.name}</h2>
-          {parentPath && <p className="mt-0.5 truncate text-sm text-primary">{parentPath}</p>}
-          {counts && <p className="mt-1 text-xs text-on-variant">{counts}</p>}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          {counts
+            ? <p className="min-w-0 text-sm text-on-variant">{counts}</p>
+            : <span />}
+          <button
+            type="button"
+            onClick={onOpen}
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          >
+            <FolderOpen size={17} />
+            פתח תיקייה
+          </button>
         </div>
-        <button type="button" onClick={onClose} className="rounded-lg p-2 text-on-variant hover:bg-surface-3 hover:text-on-surface" title="סגור תצוגה מקדימה">
-          <X size={18} />
-        </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        {node.children.map((child) => (
-          <button
-            key={child.path}
-            type="button"
-            onClick={() => onOpenCategory(child.path)}
-            className="my-0.5 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start transition-colors hover:bg-surface-1"
-          >
-            <Folder size={16} className="shrink-0 text-on-sec-container" />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-on-surface">{child.name}</span>
-            <ChevronRight size={14} className="shrink-0 text-outline" />
-          </button>
-        ))}
-        {node.books.map((book) => (
-          <button
-            key={book.id}
-            type="button"
-            onClick={() => onSelectBook(book)}
-            onDoubleClick={() => onOpenBook(book)}
-            className="my-0.5 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start transition-colors hover:bg-surface-1"
-          >
-            <BookText size={16} className="shrink-0 text-on-sec-container" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium text-on-surface">{book.title}</span>
-              {book.author && <span className="block truncate text-xs text-on-variant">{book.author}</span>}
-            </span>
-          </button>
-        ))}
-        {node.children.length === 0 && node.books.length === 0 && (
-          <p className="px-3 py-6 text-center text-xs text-on-variant">אין פריטים בתיקייה זו.</p>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-[10px] pb-3">
+        {itemCount > 0 ? (
+          <div className="overflow-hidden rounded-xl border border-outline-variant bg-surface">
+            {node.children.map((child, index) => (
+              <button
+                key={child.path}
+                type="button"
+                onClick={() => onOpenCategory(child.path)}
+                className={`flex min-h-[44px] w-full items-center gap-[9px] px-3 py-2 text-start transition-colors hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${index > 0 ? 'border-t border-outline-variant/70' : ''}`}
+              >
+                <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
+                  <Folder size={14} />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-on-surface">{child.name}</span>
+                <ChevronLeft size={16} className="shrink-0 text-on-variant" />
+              </button>
+            ))}
+            {node.books.map((book, index) => (
+              <button
+                key={book.id}
+                type="button"
+                onClick={() => onSelectBook(book)}
+                onDoubleClick={(event) => {
+                  event.stopPropagation();
+                  onOpenBook(book);
+                }}
+                className={`flex min-h-[44px] w-full items-center gap-[9px] px-3 py-2 text-start transition-colors hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${node.children.length + index > 0 ? 'border-t border-outline-variant/70' : ''}`}
+              >
+                <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
+                  <BookText size={14} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-on-surface">{book.title}</span>
+                  {book.author?.trim() && <span className="block truncate text-xs text-on-variant">{book.author}</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-xl border border-outline-variant px-3 py-8 text-center text-sm text-on-variant">אין פריטים בתיקייה זו.</p>
         )}
       </div>
-      <div className="border-t border-outline-variant p-3">
+      <div className="flex shrink-0 justify-end border-t border-outline-variant px-3 py-2">
         <button
           type="button"
-          onClick={onOpen}
-          className="h-10 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
+          onClick={onClose}
+          className="rounded-lg px-4 py-2 text-sm font-medium text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          פתח תיקייה
+          סגור תצוגה מקדימה
         </button>
       </div>
     </div>
