@@ -6006,3 +6006,31 @@ Commits חדשים ב־main שנבדקו:
 ### Checkpoint
 - קבצי מימוש: `src/utils/superCommentaryLinks.ts`, `src/components/CommentaryPanel.tsx`, `src/utils/commentarySearch.ts`, `test/frontend/superCommentaryLinks.test.ts`.
 - הצעדים הבאים: (1) התאמת המפרשים-העל למסך כרטיסיית המפרשים (CommentatorsTabView) כפי שהמקור מציע אותם לבחירה מפורשת עם ההורה שלהם; (2) בדיקת רכיב לכפתור המידע של כרטיסי קטגוריה (checkpoint של סבב 8.12 שעדיין לא בוצע); (3) דיווח טעות לספר רשמי/דיווח יעד קישור כאשר יש metadata אמין; (4) אימות דפדפן שנותר: preview, history, Workspaces.
+
+## 9 בדצמבר 2026 — המשך אימות מערכת הקישורים: מפרשי־על
+
+### אימות מצב הענף והמקור
+- נבדק main ביעד; הושוו תשעת ה-commits שהצטברו מאז ראש a8f75671a98b32b9b8ea67d152ca7de6146ba89c. בין השינויים נמצאים מימוש מפרשי-העל, בדיקותיו, שינויי כרטיסיות/מפרשים ושינויי ספרייה. אין להניח שה-checkpoint הישן הוא ראש הענף.
+- newbugs.md נקרא: אין כרגע דיווחי מוצר פתוחים. יש בו רשומת CI היסטורית, שאינה באג מוצר פתוח.
+- מקור Otzaria/otzaria:dev נבדק בקריאה בלבד. lib/text_book/view/page_shape/utils/super_commentary_links.dart כולל superCommentatorTitles, superCommentatorParents, הרכבה דרך index2 של הקישור הראשי וטווחי index1End/index2End, וכן SuperCommentaryLinkLoader עם חלונות טעינה, דיכוי בקשות ישנות ו-retry/backoff. קובץ הבדיקות במקור: test/text_book/view/page_shape/super_commentary_links_test.dart. ראש הקובץ שנקרא דרך dev: 34fbed7ebcf2d14c5eb48930278bb343240f806e; lib/models/link_types.dart נבדק ב-blob d9c1a28cd1e42b78fe36b0c1649b0c0fbda426ac.
+- LinkTypes במקור מגדיר סוגים תלויי-טקסט (COMMENTARY, SUPER_COMMENTARY, TARGUM, MIDRASH, PARSHANUT, DIBUR_HAMATCHIL, ELUCIDATION, EXPLICATION, FOOTNOTES) בנפרד מסוגי הפניה צדדית (REFERENCE, QUOTATION, MESORAT_HASHAS, EIN_MISHPAT, MISHNAH_IN_TALMUD, RELATED, OTHER ועוד). יש להמשיך לוודא שכל קבוצה מנותבת לתצוגה המתאימה, ולא להסיק ש-SUPER_COMMENTARY הוא רק תווית.
+
+### מצב המימוש המאומת סטטית ב-main
+- src/utils/superCommentaryLinks.ts קיים ומכיל הרכבה של ראשי←מפרש←מפרש-על, גילוי כותרות, מיזוג בין כמה הורים, מיון, dedup ו-type guard.
+- src/components/CommentaryPanel.tsx שולף api.links(parentBookId, parentLine) עבור שורות המפרש, מרכיב את הקבוצות ומשלב אותן במערך הקישורים של החלונית.
+- test/frontend/superCommentaryLinks.test.ts קיים עם בדיקות להרכבה, שלילת קישורים שאינם תלויי-טקסט, כפילויות, מיזוג דרך כמה הורים, מיון ושמירת ההורה הראשון.
+- המימוש מותאם למודל ה-API של האתר שבו כל רשומת CommentaryLink היא זוג שורות בודד. לכן אין להעתיק את הרחבת הטווחים של Flutter בלי הוכחה שהחוזה הקיים מחזיר טווחים.
+- נמצא פער טיפול בשגיאות שעדיין פתוח: ב-CommentaryPanel.tsx תוצאות Promise.allSettled שאינן fulfilled מדולגות בשקט. במקרה של כשל חלקי, מוצגים רק הקישורים שהצליחו ואין הודעה למשתמש. לא שונה הקוד בסבב זה, כדי לא להכניס שינוי ללא הרצת בדיקות אינטגרציה בסביבת checkout.
+
+### בדיקות וגבולות
+- לא הורצו בסבב זה npm, lint, typecheck, frontend tests או build: חיבור GitHub הזמין מאפשר קריאת/כתיבת קבצים ו-Git, אך אינו סביבת checkout להרצת פקודות.
+- תוצאות 585/585, lint, typecheck, build ובדיקת הדפדפן שמופיעות ברישום הקודם הן תוצאות הסבב הקודם כפי שתועדו שם; לא בוצעה להן הרצה חוזרת כעת.
+- לא נוצר commit קוד חדש ולא נטענה הצלחת CI חדשה.
+- לא שונו API, Backend, חיפוש, Rust/Tantivy, אינדקסים, PDF, שרת או DNS. Otzaria/otzaria:dev נשאר לקריאה בלבד.
+
+### Checkpoint להמשך
+1. להשלים את ההשוואה של CommentatorsTabView מול page_shape_screen.dart: האם מפרשי-על מוצגים לבחירה מפורשת עם שיוך להורה, והאם בחירת מפרש-על שומרת את נתיב ההורה.
+2. לתקן את ההשתקה של כשלים חלקיים בטעינת מפרשי-על: להציג הודעה אחת ולא להציף הודעות בעת rerender; לשמור את התוצאות המוצלחות שכבר התקבלו. להוסיף בדיקה ממוקדת למניין כשלים/התנהגות ההודעה.
+3. להוסיף בדיקת רכיב לזרימת טעינת מפרש-על (הורה מזוהה/לא חד-משמעי, בקשה מוצלחת/חלקית/נכשלת, שינוי שורה בזמן בקשות פעילות).
+4. לאחר מכן להמשיך ל-report target/error של קישורים עם metadata אמין, ואז Preview, History ו-Workspaces.
+- קובצי מפתח: src/components/CommentaryPanel.tsx, src/utils/superCommentaryLinks.ts, test/frontend/superCommentaryLinks.test.ts, ובדיקת CommentatorsTabView.
