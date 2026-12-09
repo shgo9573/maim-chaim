@@ -5,8 +5,7 @@ import { isExcludedBook } from '../utils/bookFilter';
 export const GEMINI_API_KEY_STORAGE = 'otz_gemini_search_api_key_v1';
 export const GEMINI_SEARCH_MODE_STORAGE = 'otz_gemini_search_enabled_v1';
 
-const GEMINI_MODEL = 'gemini-3.8-flash';
-const GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_MODEL = 'gemini-4-hydrogen';
 
 type SearchMode = 'advanced' | 'exact' | 'phrase';
 
@@ -48,6 +47,7 @@ async function generateJsonWithModel<T>(
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema,
+        thinkingConfig: { thinkingLevel: 'LOW' },
         maxOutputTokens: 3000,
       },
     }),
@@ -91,21 +91,8 @@ async function generateJson<T>(
   prompt: string,
   responseSchema: Record<string, unknown>,
 ): Promise<T> {
-  try {
-    return await generateJsonWithModel<T>(GEMINI_MODEL, apiKey, prompt, responseSchema);
-  } catch (primaryError) {
-    // If the requested model is unavailable or fails, retry the same operation
-    // with the previously configured model. The API key remains the user's own.
-    try {
-      return await generateJsonWithModel<T>(GEMINI_FALLBACK_MODEL, apiKey, prompt, responseSchema);
-    } catch (fallbackError) {
-      const primaryMessage = primaryError instanceof Error ? primaryError.message : String(primaryError);
-      const fallbackMessage = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
-      throw new Error(
-        `המודל ${GEMINI_MODEL} נכשל, וגם המודל הקודם ${GEMINI_FALLBACK_MODEL} נכשל. ${primaryMessage} (כישלון חלופי: ${fallbackMessage})`,
-      );
-    }
-  }
+  // Do not silently switch to an older model: this feature must use the selected Hydrogen model.
+  return generateJsonWithModel<T>(GEMINI_MODEL, apiKey, prompt, responseSchema);
 }
 
 function cleanSnippet(value: string): string {
