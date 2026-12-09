@@ -32,3 +32,15 @@
 - קבצים מושפעים: `src/components/ShamorZachor.tsx`.
 - תיקון: סגירת ה-`div`, תיקון התנאי והטקסט בכפתור הוספת הספר.
 - סטטוס: התיקון נכנס ל-`main`; אימות CI מלא יירשם לאחר ריצת ה-workflow של commit התיקון.
+
+### BUG-HIST-2026-12-09-01 — סינון היסטוריה לפי שולחן עבודה כולל חיפושים שלא שייכים אליו
+- תאריך גילוי: 10.12.2026.
+- מסך/פעולה: מסך "עוד" ← היסטוריה; בחירת צ'יפ שולחן עבודה (נוסף ב-commit `bc9d02e`).
+- שחזור: ריצת GitHub Actions Deploy Beta #378 (commit `bc9d02e`) ו-#379 (commit `e2c127c`) — שלב "Run frontend tests" נכשל בבדיקה `filters reading history by workspace and keeps legacy records in the default timeline` (test/frontend/historyTimeline.test.ts:110). שוחזר מקומית על ראש `070d271`: `npm run test:frontend` → 586 עברו, 1 נכשל.
+- תוצאה צפויה: כשנבחר שולחן עבודה (למשל "לימוד בוקר") יוצגו רק רשומות השייכות אליו; רשומות ללא שיוך (רשומות legacy וכל רשומות החיפוש, שאינן משויכות כלל) נשארות בתצוגת "הכול" בלבד — כמו במקור אוצריא (`lib/history/view/history_screen.dart`: `additionalFilter: (item) => item.workspaceName == effectiveSelectedWorkspace`).
+- תוצאה בפועל: רשומת החיפוש "חיפוש כללי" (ללא שיוך) מוצגת גם תחת סינון שולחן העבודה.
+- חומרה: גבוהה — חוסם CI ופריסת Beta (שתי ריצות נכשלו); פגיעה תפקודית בסינון.
+- סיבת שורש: ב-`buildHistoryTimeline` (src/utils/historyTimeline.ts) לולאת `recentSearches` לא מיישמת כלל את פרמטר `workspaceName` — לולאת הספרים מדלגת על רשומה שאינה שייכת (`if (workspaceName && item.workspaceName !== workspaceName) return;`) ואילו לולאת החיפושים חסרה הבדיקה לחלוטין, ולכן כל החיפושים מוזרמים תמיד.
+- קבצים מושפעים: `src/utils/historyTimeline.ts` (מימוש); `test/frontend/historyTimeline.test.ts` (הבדיקה שחשפה זאת, נכתבה עם התכונה ב-`bc9d02e`).
+- תיקון: ליישם את סינון שולחן העבודה גם על רשומות החיפוש — כשנבחר שולחן עבודה, רשומות חיפוש (שאינן משויכות לשולחן עבודה במודל הנוכחי) אינן נכללות; בתצוגת "הכול" ממשיכות להופיע כרגיל.
+- סטטוס: פתוח — התיקון יוכנס בסבב זה והרשומה תועבר ל-fixbugs.md לאחר אימות (בדיקות מקומיות מלאות + CI ירוק).

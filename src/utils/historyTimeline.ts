@@ -63,6 +63,11 @@ export function buildHistoryTimeline(
 
   if (filter !== 'books') {
     recentSearches.forEach((item, index) => {
+      // Search records carry no workspace association, so under a specific
+      // workspace filter they behave like legacy records and stay in the
+      // "all" view only — mirroring Otzaria's history filter
+      // (item.workspaceName == effectiveSelectedWorkspace).
+      if (workspaceName) return;
       if (!matches(item.query)) return;
       entries.push({
         kind: 'search',

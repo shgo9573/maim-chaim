@@ -111,6 +111,28 @@ test('filters reading history by workspace and keeps legacy records in the defau
   assert.deepEqual(buildHistoryTimeline(books, searches).map((entry) => entry.key), ['search:חיפוש כללי', 'book:one', 'book:two', 'book:legacy']);
 });
 
+test('workspace filter also excludes unassociated search records in the searches view', () => {
+  const books = [makeBook({ id: 'one', workspaceName: 'לימוד בוקר' })];
+  const searches = [makeSearch({ query: 'שמע ישראל' })];
+
+  // Under a workspace filter, search records (which carry no workspace
+  // association) are excluded even in the dedicated searches view.
+  assert.deepEqual(
+    buildHistoryTimeline(books, searches, 'searches', '', 'לימוד בוקר').map((entry) => entry.key),
+    [],
+  );
+  // The reading records of the selected workspace remain visible.
+  assert.deepEqual(
+    buildHistoryTimeline(books, searches, 'books', '', 'לימוד בוקר').map((entry) => entry.key),
+    ['book:one'],
+  );
+  // Without a workspace filter the searches view is unaffected.
+  assert.deepEqual(
+    buildHistoryTimeline(books, searches, 'searches').map((entry) => entry.kind),
+    ['search'],
+  );
+});
+
 test('returns distinct non-empty workspace names in Hebrew order', async () => {
   const { getHistoryWorkspaceNames } = await import('../../src/utils/historyTimeline');
   assert.deepEqual(getHistoryWorkspaceNames([makeBook({ workspaceName: 'עיון' }), makeBook({ id: 'two', workspaceName: 'לימוד בוקר' }), makeBook({ id: 'three', workspaceName: 'עיון' }), makeBook({ id: 'legacy' })]), ['לימוד בוקר', 'עיון']);
