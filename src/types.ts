@@ -154,6 +154,8 @@ export interface ReadingHistoryItem {
   lastPosition?: number;
   lastSection?: string;
   lastReadAt: string;
+  /** Workspace active when this book was last opened; absent on legacy entries. */
+  workspaceName?: string;
 }
 
 export interface ShamorZachorUnit {

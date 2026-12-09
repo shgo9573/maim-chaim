@@ -103,3 +103,15 @@ test('equal timestamps keep a deterministic source order', () => {
     'search:third',
   ]);
 });
+
+test('filters reading history by workspace and keeps legacy records in the default timeline', () => {
+  const books = [makeBook({ id: 'one', workspaceName: 'לימוד בוקר' }), makeBook({ id: 'two', workspaceName: 'עיון' }), makeBook({ id: 'legacy' })];
+  const searches = [makeSearch({ query: 'חיפוש כללי' })];
+  assert.deepEqual(buildHistoryTimeline(books, searches, 'all', '', 'לימוד בוקר').map((entry) => entry.key), ['book:one']);
+  assert.deepEqual(buildHistoryTimeline(books, searches).map((entry) => entry.key), ['search:חיפוש כללי', 'book:one', 'book:two', 'book:legacy']);
+});
+
+test('returns distinct non-empty workspace names in Hebrew order', async () => {
+  const { getHistoryWorkspaceNames } = await import('../../src/utils/historyTimeline');
+  assert.deepEqual(getHistoryWorkspaceNames([makeBook({ workspaceName: 'עיון' }), makeBook({ id: 'two', workspaceName: 'לימוד בוקר' }), makeBook({ id: 'three', workspaceName: 'עיון' }), makeBook({ id: 'legacy' })]), ['לימוד בוקר', 'עיון']);
+});

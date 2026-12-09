@@ -2528,6 +2528,7 @@ app.post('/api/user/history', (req, res) => {
   try {
     const userId = (req as any).userId;
     const { bookId, bookTitle, category, lastPosition, lastSection } = req.body;
+    const workspaceName = typeof req.body?.workspaceName === 'string' ? req.body.workspaceName.trim().slice(0, 60) : '';
     if (!bookId) {
       return res.status(400).json({ error: 'Missing bookId' });
     }
@@ -2540,7 +2541,8 @@ app.post('/api/user/history', (req, res) => {
       bookTitle: bookTitle || 'ספר',
       category: category || '',
       lastPosition: lastPosition || 1,
-      lastSection: lastSection || ''
+      lastSection: lastSection || '',
+      ...(workspaceName ? { workspaceName } : {})
     });
 
     const user = getUserRecord(userId);

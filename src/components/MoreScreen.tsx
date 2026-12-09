@@ -17,7 +17,7 @@ import { filterAndSortBookmarks, groupBookmarksForDisplay } from '../utils/bookm
 import { t as translate } from '../i18n';
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
 import { getBookmarkContextMenuActions, normalizeBookmarkDescription, type BookmarkContextMenuActionId } from '../utils/bookmarkContextMenu';
-import { buildHistoryTimeline, type HistoryTimelineFilter } from '../utils/historyTimeline';
+import { buildHistoryTimeline, getHistoryWorkspaceNames, type HistoryTimelineFilter } from '../utils/historyTimeline';
 import { createBookmarkHighlight } from '../utils/bookmarkNavigation';
 
 type Tool = 'daily' | 'calendar' | 'shamor' | 'measurements' | 'daf' | 'bookmarks' | 'history' | 'notes' | 'gematria' | 'backup' | 'status' | 'feedback';
@@ -1053,9 +1053,14 @@ export function HistoryView() {
   } = useApp();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<HistoryTimelineFilter>('all');
+  const [workspaceFilter, setWorkspaceFilter] = useState<string | null>(null);
+  const workspaceNames = useMemo(() => getHistoryWorkspaceNames(history), [history]);
+  useEffect(() => {
+    if (workspaceFilter && !workspaceNames.includes(workspaceFilter)) setWorkspaceFilter(null);
+  }, [workspaceFilter, workspaceNames]);
   const entries = useMemo(
-    () => buildHistoryTimeline(history, recentSearches, filter, query),
-    [history, recentSearches, filter, query],
+    () => buildHistoryTimeline(history, recentSearches, filter, query, workspaceFilter),
+    [history, recentSearches, filter, query, workspaceFilter],
   );
 
   const clearReadingHistory = () => {
@@ -1134,6 +1139,14 @@ export function HistoryView() {
             </button>
           )}
         </div>
+
+        {workspaceNames.length > 0 && (
+          <div role="group" aria-label="סינון לפי שולחן עבודה" className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-on-variant">שולחן עבודה:</span>
+            <button type="button" aria-pressed={workspaceFilter === null} onClick={() => setWorkspaceFilter(null)} className={`rounded-lg border px-3 py-1.5 text-xs ${workspaceFilter === null ? 'border-primary bg-primary-container text-on-primary-container' : 'border-outline-variant bg-surface-1 text-on-variant hover:bg-surface-3'}`}>הכול</button>
+            {workspaceNames.map((name) => <button key={name} type="button" aria-pressed={workspaceFilter === name} onClick={() => setWorkspaceFilter((current) => current === name ? null : name)} className={`rounded-lg border px-3 py-1.5 text-xs ${workspaceFilter === name ? 'border-primary bg-primary-container text-on-primary-container' : 'border-outline-variant bg-surface-1 text-on-variant hover:bg-surface-3'}`}>{name}</button>)}
+          </div>
+        )}
 
         <div role="group" aria-label="סינון סוג ההיסטוריה" className="flex flex-wrap gap-2">
           {filterOptions.map((option) => (

@@ -33,6 +33,7 @@ export function buildHistoryTimeline(
   recentSearches: readonly RecentSearchItem[],
   filter: HistoryTimelineFilter = 'all',
   query = '',
+  workspaceName: string | null = null,
 ): HistoryTimelineEntry[] {
   const needle = normalizeHe(query.trim());
   const matches = (...values: Array<string | number | undefined>) => {
@@ -49,7 +50,8 @@ export function buildHistoryTimeline(
 
   if (filter !== 'searches') {
     history.forEach((item, index) => {
-      if (!matches(item.bookTitle, item.category, item.lastSection, item.lastPosition)) return;
+      if (workspaceName && item.workspaceName !== workspaceName) return;
+      if (!matches(item.bookTitle, item.category, item.lastSection, item.lastPosition, item.workspaceName)) return;
       entries.push({
         kind: 'book',
         key: `book:${item.id}`,
@@ -73,4 +75,9 @@ export function buildHistoryTimeline(
 
   // ECMAScript sorting is stable, so equal timestamps keep their source order.
   return entries.sort((a, b) => b.timestamp - a.timestamp);
+}
+
+/** Distinct non-empty workspace names represented in reading history. */
+export function getHistoryWorkspaceNames(history: readonly ReadingHistoryItem[]): string[] {
+  return [...new Set(history.map((item) => item.workspaceName?.trim()).filter((name): name is string => Boolean(name)))].sort((a, b) => a.localeCompare(b, 'he'));
 }

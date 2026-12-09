@@ -1249,8 +1249,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const saveHistory = useCallback((h: Partial<ReadingHistoryItem>) => {
+    const activeWorkspaceName = workspacesRef.current.find((workspace) => workspace.id === activeWorkspaceRef.current)?.name;
+    const historyEntry = { ...h, ...(activeWorkspaceName ? { workspaceName: activeWorkspaceName } : {}) };
     api
-      .saveHistory(h)
+      .saveHistory(historyEntry)
       .then((r) => {
         if (!r.history) return;
         const hidden = new Set(settingsRef.current.hiddenHistoryIds || []);
@@ -1259,14 +1261,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
           !isExcludedBook({ id: item.bookId, title: item.bookTitle, categoryPath: item.category }),
         );
         // reading a book again un-hides it
-        if (hidden.size && h.bookId !== undefined && hidden.has(String(h.bookId))) {
+        if (hidden.size && h.bookId !== undefined && hidden.has(String(historyEntry.bookId))) {
           setSettings((prev) => {
-            const next = { ...prev, hiddenHistoryIds: (prev.hiddenHistoryIds || []).filter((x) => x !== String(h.bookId) && x !== r.item?.id) };
+            const next = { ...prev, hiddenHistoryIds: (prev.hiddenHistoryIds || []).filter((x) => x !== String(historyEntry.bookId) && x !== r.item?.id) };
             save('otz_settings', next);
             return next;
           });
         }
-        setHistory(visibleHistory.filter((x) => !hidden.has(x.id) || String(x.bookId) === String(h.bookId)));
+        setHistory(visibleHistory.filter((x) => !hidden.has(x.id) || String(x.bookId) === String(historyEntry.bookId)));
       })
       .catch(() => undefined);
   }, []);

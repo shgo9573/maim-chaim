@@ -34,6 +34,7 @@ export interface UserRecord {
     lastPosition?: number;
     lastSection?: string;
     lastReadAt: string;
+    workspaceName?: string;
   }>;
   searches?: Array<{
     id: string;
