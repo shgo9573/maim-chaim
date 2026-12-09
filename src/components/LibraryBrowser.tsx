@@ -17,6 +17,7 @@ import { placeReaderContextMenu } from '../utils/readerContextMenu';
 import { getLibraryBookContextMenuAction, reconcileLibraryBookSelection, selectLibraryBookRange, shouldOfferTextOpenContextAction, toggleLibraryBookSelection } from '../utils/libraryContextMenu';
 import type { BookItem, CategoryNode } from '../types';
 import BookInfoDialog from './BookInfoDialog';
+import CategoryInfoDialog from './CategoryInfoDialog';
 import { calculateDafYomi, getHebrewDateString } from '../utils/hebrewCalendar';
 import { resolveLibraryChromeLayout } from '../utils/libraryChromeLayout';
 import { createLibraryNavigationHistory, travelLibraryPath, visitLibraryPath } from '../utils/libraryNavigationHistory';
@@ -270,40 +271,92 @@ function CategorySearchListRow({ name, onOpen, onDoubleClick, selected }: {
   );
 }
 
-function CategoryGridCard({ name, onOpen, onDoubleClick, onInfo, compact = false, parentPath, selected = false }: {
+// ─── כרטיס קטגוריה ברשת (CategoryGridItem) ─────────────────────────────────────
+// מקור: lib/library/view/grid_items.dart — CategoryGridItem.
+// כרטיס רגיל, פריסה RTL: טקסט (18px) [כפתור מידע 28×28] (4px) תיבת תיקייה 32×32.
+// כרטיס דחוס (תוצאות איתור): אין מקבילה במקור — כפתור המידע ממוקם בפינה
+// (גישה שהוצגה ב-881dbd2) עם ערכי הצבע המדויקים של המקור.
+
+function CategoryGridCard({ name, onOpen, onDoubleClick, compact = false, parentPath, selected = false, onInfo }: {
   name: string;
   onOpen: () => void;
   onDoubleClick?: () => void;
-  onInfo: () => void;
+  onInfo?: () => void;
   compact?: boolean;
   parentPath?: string;
   selected?: boolean;
 }) {
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key === 'Enter' && selected && onDoubleClick) {
+      event.preventDefault();
+      onDoubleClick();
+    }
+  };
+  // מקור: Container 28×28, surfaceContainerHighest (--c-surface-4), radius 8,
+  // אייקון info 15px onSurfaceVariant; ריחוף = השהות onSurface@8%. Tooltip עם
+  // תיאור הקטגוריה מושמט — אין נתוני תיאור באתר (מתועד ב-newbottons.md).
+  const infoButton = (
+    <button
+      type="button"
+      data-category-action
+      onClick={(e) => { e.stopPropagation(); onInfo?.(); }}
+      onDoubleClick={(e) => e.stopPropagation()}
+      title="מידע על הקטגוריה"
+      aria-label={`מידע על הקטגוריה ${name}`}
+      className={compact
+        ? 'absolute left-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-lg bg-surface-4 text-on-variant transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary'
+        : 'ms-[14px] flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-4 text-on-variant transition-colors hover:bg-hover'}
+    >
+      <Info size={15} />
+    </button>
+  );
+  if (compact) {
+    // כרטיס דחוס: הכרטיס וכפתור המידע הם אחים (לא מקוננים) — HTML תקין.
+    return (
+      <div className="relative h-full w-full">
+        <button
+          type="button"
+          data-grid-card
+          aria-pressed={selected}
+          onClick={onOpen}
+          onDoubleClick={onDoubleClick}
+          onKeyDown={onKeyDown}
+          title={name}
+          className={`flex h-full w-full items-center rounded-lg border text-start transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'border-outline-variant bg-sec-container' : 'border-outline-variant'} gap-3 bg-surface-3 px-3 py-1.5`}
+        >
+          <span className="flex min-w-0 flex-1 flex-col pl-8">
+            <span className="min-w-0 shrink-0 truncate text-[16px] font-extrabold leading-tight text-on-surface">{name}</span>
+            {parentPath ? <span className="min-w-0 flex-1 truncate text-xs text-secondary">{parentPath}</span> : <span className="flex-1" />}
+          </span>
+        </button>
+        {onInfo && infoButton}
+      </div>
+    );
+  }
   return (
-    <div className="relative h-full w-full">
-      <button
-        type="button"
-        data-grid-card
-        aria-pressed={selected}
-        onClick={onOpen}
-        onDoubleClick={onDoubleClick}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && selected && onDoubleClick) { event.preventDefault(); onDoubleClick(); }
-        }}
-        title={name}
-        className={`flex h-full w-full items-center rounded-lg border text-start transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'border-outline-variant bg-sec-container' : 'border-outline-variant'} ${compact ? 'gap-3 bg-surface-3 px-3 py-1.5' : 'gap-[18px] bg-surface px-[14px] py-[10px]'}`}
-      >
-        <span className={`flex min-w-0 flex-1 flex-col ${compact ? 'pl-8' : ''}`}>
-          {compact ? <span className="min-w-0 shrink-0 truncate text-[16px] font-extrabold leading-tight text-on-surface">{name}</span> : <span className="line-clamp-2 text-[16px] font-bold leading-tight text-on-surface">{name}</span>}
-          {parentPath ? (compact ? <span className="min-w-0 flex-1 truncate text-xs text-secondary">{parentPath}</span> : <span className="mt-[3px] truncate text-xs text-secondary">{parentPath}</span>) : compact ? <span className="flex-1" /> : null}
-        </span>
-        {!compact && <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container"><Folder size={16} /></span>}
-      </button>
-      <button type="button" aria-label={`מידע על הקטגוריה ${name}`} title="מידע על הקטגוריה"
-        onClick={(event) => { event.stopPropagation(); onInfo(); }}
-        className="absolute left-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-lg bg-surface-3 text-on-variant transition-colors hover:bg-sec-container hover:text-on-sec-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-        <Info size={15} />
-      </button>
+    // role="button" — כפתור המידע מקונן בפנים וכפתורים מקוננים אינם תקינים ב-HTML
+    <div
+      role="button"
+      tabIndex={0}
+      data-grid-card
+      aria-pressed={selected}
+      title={name}
+      onClick={onOpen}
+      onDoubleClick={onDoubleClick}
+      onKeyDown={onKeyDown}
+      className={`flex h-full w-full flex-1 cursor-pointer items-center rounded-lg border text-start transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
+        // AppCard נבחר: רקע secondaryContainer מלא ומסגרת outlineVariant — בלי טבעת
+        selected ? 'border-outline-variant bg-sec-container' : 'border-outline-variant'
+      } gap-[4px] bg-surface px-[14px] py-[10px]`}
+    >
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="line-clamp-2 text-[16px] font-bold leading-tight text-on-surface">{name}</span>
+        {parentPath ? <span className="mt-[3px] truncate text-xs text-secondary">{parentPath}</span> : null}
+      </span>
+      {onInfo && infoButton}
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
+        <Folder size={16} />
+      </span>
     </div>
   );
 }
@@ -357,16 +410,19 @@ function BookGridCard({ b, showTopics, selected, onCardClick, onCardDoubleClick,
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
               <BookText size={16} />
             </span>
+            {/* מקור: 28×28, surfaceContainerHighest, radius 8, אייקון 15px onSurfaceVariant;
+                ריחוף = השהות onSurface@8% (InkHover) — hover:bg-hover */}
             <button
               type="button"
               data-book-action
               onClick={(e) => { e.stopPropagation(); onInfo(); }}
               title="מידע על הספר"
               aria-label={`מידע על הספר ${b.title}`}
-              className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-3 text-on-variant transition-colors hover:text-on-surface"
+              className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-4 text-on-variant transition-colors hover:bg-hover"
             >
               <Info size={15} />
             </button>
+            {/* מקור: AppPopupMenuButton 28×28, אייקון more_vertical 15px בצבע cs.secondary */}
             <button
               type="button"
               data-book-action
@@ -374,7 +430,7 @@ function BookGridCard({ b, showTopics, selected, onCardClick, onCardDoubleClick,
               aria-label={`אפשרויות לספר ${b.title}`}
               aria-haspopup="menu"
               title="אפשרויות נוספות"
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-primary/70 transition-colors hover:bg-surface-3 hover:text-primary"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-hover"
             >
               <MoreVertical size={15} />
             </button>
@@ -481,7 +537,7 @@ function BookListRow({ b, level, style, selected, showPath, onRowClick, onRowDou
       <span className="min-w-0 flex-1">
         <span className={`block truncate text-[14px] ${grouped ? 'font-semibold' : 'font-bold'} text-on-surface`}>{b.title}</span>
         {b.author && <span className="block truncate text-[13px] text-on-sec-container">{b.author}</span>}
-        {showPath && b.categoryPath && <span className="block truncate text-[13px] text-primary/80">{b.categoryPath}</span>}
+        {showPath && b.categoryPath && <span className="block truncate text-[13px] text-secondary">{b.categoryPath}</span>}
       </span>
       <button
         type="button"
@@ -489,10 +545,11 @@ function BookListRow({ b, level, style, selected, showPath, onRowClick, onRowDou
         onClick={(e) => { e.stopPropagation(); onInfo(); }}
         title="מידע על הספר"
         aria-label={`מידע על הספר ${b.title}`}
-        className="shrink-0 rounded-lg p-1.5 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface"
+        className="shrink-0 rounded-lg p-1.5 text-on-variant transition-colors hover:bg-hover"
       >
         <Info size={15} />
       </button>
+      {/* מקור: אייקון more_vertical 15px בצבע cs.secondary (BookActionsMenuButton) */}
       <button
         type="button"
         data-book-action
@@ -500,7 +557,7 @@ function BookListRow({ b, level, style, selected, showPath, onRowClick, onRowDou
         aria-label={`אפשרויות לספר ${b.title}`}
         aria-haspopup="menu"
         title="אפשרויות נוספות"
-        className="shrink-0 rounded-lg p-1.5 text-primary/70 transition-colors hover:bg-surface-3 hover:text-primary"
+        className="shrink-0 rounded-lg p-1.5 text-secondary transition-colors hover:bg-hover"
       >
         <MoreVertical size={15} />
       </button>
@@ -782,6 +839,8 @@ export default function LibraryBrowser() {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [infoBook, setInfoBook] = useState<BookItem | null>(null);
+  // מקור: showCategoryDetailsDialog (category_details_dialog.dart) — האתר אינו מחזיר
+  // עדיין תיאורי קטגוריה, ולכן הדיאלוג מציג את השם ונתוני הצומת בלבד (מתועד ב-newbottons.md).
   const [infoCategoryPath, setInfoCategoryPath] = useState<string | null>(null);
   const [previewBook, setPreviewBook] = useState<BookItem | null>(null);
   const [previewCategoryPath, setPreviewCategoryPath] = useState<string | null>(null);
@@ -1658,10 +1717,10 @@ export default function LibraryBrowser() {
                       content: (
                         <CategoryGridCard
                           name={c.name}
-                          onInfo={() => setInfoCategoryPath(c.path)}
                           selected={previewCategoryPath === c.path}
                           onOpen={() => selectCategory(c.path)}
                           onDoubleClick={() => navigateToPath(c.path)}
+                          onInfo={() => setInfoCategoryPath(c.path)}
                         />
                       ),
                     }))}
@@ -1848,23 +1907,17 @@ export default function LibraryBrowser() {
         );
       })()}
       {infoCategoryNode && (
-        <div className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/45 p-3 sm:p-5" role="presentation"
-          onMouseDown={(event) => { if (event.target === event.currentTarget) setInfoCategoryPath(null); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="category-info-title" dir="rtl"
-            className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface shadow-2xl">
-            <header className="flex items-start gap-3 border-b border-outline-variant px-4 py-3.5">
-              <div className="mt-0.5 rounded-lg bg-primary-container p-2 text-on-primary-container"><Folder size={21} /></div>
-              <div className="min-w-0 flex-1"><h2 id="category-info-title" className="text-base font-semibold">אודות הקטגוריה</h2><p className="mt-1 break-words text-sm text-on-variant">{infoCategoryNode.name}</p></div>
-              <button type="button" onClick={() => setInfoCategoryPath(null)} aria-label="סגור מידע על הקטגוריה" className="rounded-lg p-2 text-on-variant hover:bg-surface-3"><X size={19} /></button>
-            </header>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4"><dl className="divide-y divide-outline-variant text-sm">
-              <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 py-2.5"><dt className="text-on-variant">נתיב</dt><dd className="min-w-0 break-words">{infoCategoryNode.path || 'תיקייה ראשית'}</dd></div>
-              <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 py-2.5"><dt className="text-on-variant">תיקיות משנה</dt><dd>{infoCategoryNode.children.length}</dd></div>
-              <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 py-2.5"><dt className="text-on-variant">ספרים</dt><dd>{infoCategoryNode.books.length}</dd></div>
-            </dl><p className="mt-3 text-xs leading-5 text-on-variant">הקטלוג הזמין באתר אינו מספק תיאור מילולי לקטגוריה זו; מוצגים כאן הפרטים הקיימים בלבד.</p></div>
-            <footer className="flex justify-end border-t border-outline-variant px-4 py-3"><button type="button" onClick={() => setInfoCategoryPath(null)} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:opacity-90">סגור</button></footer>
-          </section>
-        </div>
+        // מקור: showCategoryDetailsDialog + DetailsInfoSection (דרך CategoryInfoDialog);
+        // נתוני הצומת (נתיב/תיקיות משנה/ספרים) זמינים באתר ומוצגים כסעיפים נוספים.
+        <CategoryInfoDialog
+          category={{
+            name: infoCategoryNode.name,
+            path: infoCategoryNode.path,
+            subCategoryCount: infoCategoryNode.children.length,
+            bookCount: infoCategoryNode.books.length,
+          }}
+          onClose={() => setInfoCategoryPath(null)}
+        />
       )}
       <BookInfoDialog book={infoBook} onClose={() => setInfoBook(null)} />
     </div>

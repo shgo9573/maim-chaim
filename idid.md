@@ -6034,3 +6034,57 @@ Commits חדשים ב־main שנבדקו:
 3. להוסיף בדיקת רכיב לזרימת טעינת מפרש-על (הורה מזוהה/לא חד-משמעי, בקשה מוצלחת/חלקית/נכשלת, שינוי שורה בזמן בקשות פעילות).
 4. לאחר מכן להמשיך ל-report target/error של קישורים עם metadata אמין, ואז Preview, History ו-Workspaces.
 - קובצי מפתח: src/components/CommentaryPanel.tsx, src/utils/superCommentaryLinks.ts, test/frontend/superCommentaryLinks.test.ts, ובדיקת CommentatorsTabView.
+## 9 בדצמבר 2026 — משימת בוקר: כפתור מידע קטגוריה בכרטיסי הרשת + תיקוני צבע מדויקים
+
+### נקודת פתיחה
+- ראש main בתחילת הריצה: 485e671 (תעד הצלחת CI ופריסת ההתאמה החזותית של עמוד הבית).
+- נקראו idid.md ו-newbugs.md: אין דיווחי מוצר פתוחים. newbottons.md לא היה קיים — הוא נוצר בריצה זו כנדרש במשימת הבוקר.
+- המשך ישיר של הצעד הבא שתועד בריצת 8.12 (צהריים): כפתור המידע בכרטיס קטגוריה ותיקוני כרטיסי הרשת.
+- הערה: הרכיב שתועד בריצה הקודמת בשם "CategoryActionsMenuButton" אינו קיים במקור — הרכיב האמיתי הוא BookActionsMenuButton (28px, ⋮) ולצדו כפתור מידע 28px. התיקון תועד כאן.
+
+### מקור שנבדק (לקריאה בלבד)
+- lib/library/view/grid_items.dart — CategoryGridItem, BookGridItem, _BookGridActionColumn, BookActionsMenuButton, MyGridView.
+- lib/library/view/library_browser.dart — _buildLibraryListRowBase, _buildBookListRow, _buildSearchCategoryListItem, _libraryListTitleStyle/_libraryListSubtitleStyle.
+- lib/library/view/category_details_dialog.dart — showCategoryDetailsDialog (רוחב תוכן 450, כותרת 'אודות הקטגוריה', כפתור 'סגור').
+- lib/library/view/category_preview_panel.dart — categoryInfoText בשימוש.
+- מהמאגר המקורי ב-GitHub (lib/widgets ו-lib/theme אינם בעותק המקומי): lib/widgets/dialogs/details_info_section.dart, lib/widgets/dialogs/app_dialog_frame.dart, lib/widgets/dialogs/app_dialog_header.dart, lib/theme/app_tokens.dart.
+
+### ערכים מדויקים שחולצו מהמקור והוחלו
+| פריט | ערך מהמקור | לפני באתר |
+|---|---|---|
+| כפתור מידע בכרטיס קטגוריה | 28×28, surfaceContainerHighest, radius 8, אייקון info 15px onSurfaceVariant | לא היה קיים |
+| מרווח טקסט→מידע→תיקייה | 18px ואז 4px (SizedBox(18), SizedBox(4)) | gap אחיד 18px |
+| מיקום הכפתור | מוצג רק כשיש תיאור (categoryInfoText != null) | — (חריגה מתועדת: מוצג תמיד בעיון) |
+| דיאלוג אודות הקטגוריה | רוחב תוכן 450, 'אודות הקטגוריה', 'סגור', סעיפים: שם/תיאור קצר/תיאור מורחב | לא היה קיים |
+| פרטי DetailsInfoSection | תווית 4 : ערך 6, מרווח 16, ריפוד אנכי 12, תווית fontMD=14 onSurfaceVariant עם אייקון fontLG=16, ערך fontMD=14 w600 onSurface, בלי נקודתיים | — |
+| רקע כפתורי מידע (ספר) | surfaceContainerHighest = --c-surface-4 (#ede0d4) | bg-surface-3 = surfaceContainerHigh (#f3e6da) |
+| צבע אייקון ⋮ (BookActionsMenuButton) | cs.secondary (#6f5b40) | text-primary/70 |
+| ריחוף כפתורי פעולה | InkWell overlay onSurface@8% (--c-hover), בלי שינוי צבע אייקון | hover:bg-surface-3 + hover:text-primary |
+| שורת נתיב בשורת רשימה | subtitleStyle.copyWith(color: cs.secondary) | text-primary/80 |
+| כפתורי מידע/⋮ בשורות רשימה במקור | ⋮ בלבד, בלי כפתור מידע | האתר מציג גם מידע — חריגה מתועדת (נגישות פונקציה) |
+
+### שינויים שבוצעו
+- src/components/LibraryBrowser.tsx:
+  - CategoryGridCard: נוסף onInfo וכפתור מידע 28×28 במיקום המדויק (ms-[14px] + gap-[4px] = 18px מהטקסט); הכרטיס הומר מ-<button> ל-div role="button" כדי לאפשר כפתור מקונן תקין (אותה גישה של BookGridCard); שימור מלא של מקלדת (Enter/Space) והתנהגות לחיצה כפולה.
+  - BookGridCard: רקע כפתור המידע → bg-surface-4, אייקון ⋮ → text-secondary, ריחוף → hover:bg-hover בלבד (בלי שינוי צבע).
+  - BookListRow: אותם תיקוני צבע וריחוף; שורת נתיב → text-secondary.
+  - נוסף מצב infoCategory ורינדור CategoryInfoDialog; onInfo מחובר בכרטיסי עיון (לא בתוצאות איתור — במקור שורות קטגוריה באיתור אינן מציגות כפתורים).
+- src/components/CategoryInfoDialog.tsx (חדש): דיאלוג 'אודות הקטגוריה' ברוחב 450 עם מבנה DetailsInfoSection המדויק; מקבל shortDescription/description אופציונליים ומציג אותם כשהם לא ריקים (כרגע לא מתקבלים מהשרת).
+- newbottons.md (חדש): תיעוד הכפתורים הלא-פעילים/חלקיים עם קישורים לקבצי המקור — כפתור מידע קטגוריה (חלקי: אין נתוני תיאור), פריטי 'גרסאות'/'מחק מהספרייה' (מוסתרים במקור עצמו כשאין ספרי משתמש), כפתור מידע בשורות רשימה (חריגה מתועדת), Tooltip מידע ספר (חלקי), תג ספר אישי (לא רלוונטי עדיין).
+
+### שמירת תפקוד האתר
+- לא שונו לוגיקה עסקית, API, מנוע חיפוש, PDF, שרת. מאגר המקור נשאר לקריאה בלבד.
+- הכרטיס עדיין נפתח בלחיצה/Enter/Space; לחיצה כפולה על כפתור המידע אינה מנווטת; הכפתור עוצר את ההפצה כדי לא לפתוח את הקטגוריה.
+
+### בדיקות ואימות
+- npm run lint: עבר. npm run typecheck:frontend: עבר. npm run test:frontend: 573 עברו בעץ המקומי, ולאחר ה-rebase והמיזוג עם הריצה המקבילה: 585 עברו, 0 נכשלו. vite build: הצליח (dist/index.html 3,660.11 kB).
+- לא בוצעה בדיקת דפדפן ידנית; ההשוואה בוצעה מקוד-מקור.
+
+### מיזוג עם ריצה מקבילה (881dbd2 + fa71955, 8.12 ערב)
+- בעת הדחיפה התגלה שריצה מקבילה (ערב 8.12) הוסיפה כבר פעולת מידע לכרטיסי קטגוריה בגישה שונה: כפתור מוחלט בפינת הכרטיס (bg-surface-3, hover:bg-sec-container), גם בכרטיסים דחוסים בתוצאות איתור, ודיאלוג inline (max-w-lg) עם סעיפי נתיב/תיקיות משנה/ספרים.
+- המיזוג שמר את שתי התרומות: בכרטיס רגיל — הפריסה המדויקת מהמקור (מוטמע בשורה, מרווחים 18/4); בכרטיס דחוס — מיקום הפינה של 881dbd2, מתוקן לערכי המקור (bg-surface-4, hover overlay בלי שינוי צבע אייקון). הדיאלוג אוחד ברכיב CategoryInfoDialog (רוחב 450, מבנה DetailsInfoSection 4:6) והסעיפים מקומיים (נתיב/תיקיות משנה/ספרים) הושארו כסעיפי נתוני אתר אחרי סעיפי המקור.
+- הוסרה הכפילות מה-commit המקומי והסתירות נפתרו ב-rebase על origin/main.
+
+### Checkpoint
+- המסך הבא להתאמה: חלונית התצוגה המקדימה של קטגוריה/ספר מול category_preview_panel.dart ו-book_preview_panel.dart (כולל categoryContentCountsText ורשימת תוכן לקריאה בלבד), ואז תיבת האיתור והצ'יפים מול otzaria_search_field.dart.
+- פתוח: חיבור נתוני תיאור קטגוריה לדיאלוג ול-Tooltip כשהשרת יחזיר אותם; רכיב Tooltip מעוצב משותף לכפתורי מידע.
