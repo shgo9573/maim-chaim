@@ -18,9 +18,6 @@ import { createRateLimiter } from './src/services/rateLimiter.js';
 import { hasApprovedFrontend } from './src/services/frontendGuard.js';
 import { isCompletePdf, isReadableDafPdf, sliceDafPage, startOcrIndex } from './src/services/talmudPages.js';
 
-const GROQ_API_KEY = process.env.GROQ_API_KEY;
-const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_MODEL = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
 import {
   getUserRecord,
   addBookmark,
@@ -2696,8 +2693,8 @@ app.post('/api/smart-search/stream', searchRateLimiter, requireSearchToken, (req
     }
   };
 
-  // 🟢 לוג כניסה + מצב ה-key ברגע הבקשה
-  backendLog(emit, 'info', 'route', `HIT. question=${JSON.stringify(question)} | KEY present?=${!!process.env.GROQ_API_KEY} len=${process.env.GROQ_API_KEY?.length}`);
+  // רישום מצב ההגדרה בלבד; לעולם לא לרשום מפתח API או את אורכו.
+  backendLog(emit, 'info', 'route', `HIT. question=${JSON.stringify(question)} | GEMINI_API_KEY configured=${Boolean(process.env.GEMINI_API_KEY)}`);
 
   if (!question?.trim()) {
     emit({ type: 'error', message: 'שאלה חסרה' });
