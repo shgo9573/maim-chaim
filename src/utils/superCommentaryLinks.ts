@@ -205,3 +205,50 @@ export function dedupeSuperCommentaryLinks(
   }
   return result;
 }
+
+/** מפרש-על אחד עם שיוך ההורה שדרכו נתגלה. */
+export interface SuperCommentatorInfo {
+  title: string;
+  parent: string;
+}
+
+/**
+ * שיוך מפרש-על ← המפרש שעליו הוא מפרש, לפי סדר הופעת הקישורים המהורכבים:
+ * מפרש-על של כמה מפרשים משויך לראשון שבהם — מקביל ל-`superCommentatorParents`
+ * במקור (super_commentary_links.dart). הסדר שומר על סדר ההופעה הראשונה.
+ */
+export function superCommentatorParentsFromLinks(
+  superLinks: readonly ComposedSuperCommentaryLink[],
+): SuperCommentatorInfo[] {
+  const seen = new Map<string, string>();
+  for (const link of superLinks) {
+    const title = link.sourceBook.trim();
+    const parent = link.parentBook.trim();
+    if (!title || !parent) continue;
+    if (!seen.has(title)) seen.set(title, parent);
+  }
+  return Array.from(seen, ([title, parent]) => ({ title, parent }));
+}
+
+/** תוצאה של אצוות בקשות טעינת מפרשי-על: התשובות שהצליחו ומספר הכשלים. */
+export interface SuperRequestOutcomes {
+  fulfilled: Array<{ parentTitle: string; response: LinksResponse }>;
+  failed: number;
+}
+
+/**
+ * חלוקת תוצאות Promise.allSettled של שליפות שורות מפרש: המצליחות נשמרות
+ * בסדרן והכשלים נמנים, כדי שהתוצאות החלקיות יוצגו והודעה אחת תדווח על
+ * הכשלים במקום השתקה שקטה.
+ */
+export function partitionSuperRequestOutcomes(
+  outcomes: ReadonlyArray<PromiseSettledResult<{ parentTitle: string; response: LinksResponse }>>,
+): SuperRequestOutcomes {
+  const fulfilled: Array<{ parentTitle: string; response: LinksResponse }> = [];
+  let failed = 0;
+  for (const outcome of outcomes) {
+    if (outcome.status === 'fulfilled') fulfilled.push(outcome.value);
+    else failed += 1;
+  }
+  return { fulfilled, failed };
+}

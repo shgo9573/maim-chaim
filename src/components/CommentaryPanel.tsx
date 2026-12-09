@@ -22,7 +22,10 @@ import {
   dedupeSuperCommentaryLinks,
   isComposedSuperCommentaryLink,
   parentLinesForCommentary,
+  partitionSuperRequestOutcomes,
+  superCommentatorParentsFromLinks,
   type ComposedSuperCommentaryLink,
+  type SuperCommentatorInfo,
 } from '../utils/superCommentaryLinks';
 import ReaderCopyAsMenu from './ReaderCopyAsMenu';
 import ReaderActionIcon from './ReaderActionIcon';
@@ -90,6 +93,7 @@ export default function CommentaryPanel({
   allowedCategories,
   onAvailableCategoriesChange,
   onCommentatorCategoriesChange,
+  onSuperCommentatorsChange,
   onSearchMatchesChange,
   selectedSearchMatchId,
   searchQuery,
@@ -109,6 +113,8 @@ export default function CommentaryPanel({
   allowedCategories?: string[] | null;
   onAvailableCategoriesChange?: (categories: string[]) => void;
   onCommentatorCategoriesChange?: (groups: Array<{ category: string; names: string[] }>) => void;
+  /** מפרשי-על שנתגלו לשורה הנוכחית עם שיוך ההורה שדרכו נתגלו. */
+  onSuperCommentatorsChange?: (supers: readonly SuperCommentatorInfo[]) => void;
   onSearchMatchesChange?: (matches: CommentarySearchMatch[]) => void;
   selectedSearchMatchId?: string | null;
   searchQuery?: string;
@@ -644,9 +650,20 @@ export default function CommentaryPanel({
   // מפרשי-על (למשל שער הציון על רש״י): הקישורים שלהם אינם על השורה הראשית אלא
   // על שורות המפרש, ולכן הם נשלפים ומורכבים ברקע לפי המקור (super_commentary_links.dart).
   const [superLinks, setSuperLinks] = useState<ComposedSuperCommentaryLink[]>([]);
+  // הודעת כשל אחת לכל (ספר, שורה) — לא להציף הודעות בעת rerender.
+  const superFailuresNotifiedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     setSuperLinks([]);
   }, [bookId, line]);
+  // שיוך מפרש-על ← הורה (הראשון זוכה, כמו superCommentatorParents במקור)
+  // לצורך הצעתם לבחירה מפורשת בכרטיסיית המפרשים.
+  const superCommentators = useMemo(
+    () => superCommentatorParentsFromLinks(superLinks),
+    [superLinks],
+  );
+  useEffect(() => {
+    onSuperCommentatorsChange?.(superCommentators);
+  }, [superCommentators, onSuperCommentatorsChange]);
   useEffect(() => {
     if (!library || loadedLinks.length === 0) return;
     let cancelled = false;
@@ -677,10 +694,11 @@ export default function CommentaryPanel({
     if (requests.length === 0) return;
     void Promise.allSettled(requests).then((settled) => {
       if (cancelled) return;
+      // התוצאות שהצליחו נשמרות ומוצגות גם כשחלק מהבקשות נכשלות; הכשלים
+      // מדווחים בהודעה אחת לכל שורה במקום השתקה שקטה.
+      const { fulfilled, failed } = partitionSuperRequestOutcomes(settled);
       const responsesByParent = new Map<string, LinksResponse[]>();
-      for (const outcome of settled) {
-        if (outcome.status !== 'fulfilled') continue;
-        const { parentTitle, response } = outcome.value;
+      for (const { parentTitle, response } of fulfilled) {
         const list = responsesByParent.get(parentTitle) ?? [];
         list.push(response);
         responsesByParent.set(parentTitle, list);
@@ -696,7 +714,12 @@ export default function CommentaryPanel({
         groups.flatMap((group) => group.links),
         loadedLinks,
       );
-      if (!cancelled && composed.length > 0) setSuperLinks(composed);
+      if (cancelled) return;
+      if (composed.length > 0) setSuperLinks(composed);
+      if (failed > 0 && !superFailuresNotifiedRef.current.has(`${bookId}:${line}`)) {
+        superFailuresNotifiedRef.current.add(`${bookId}:${line}`);
+        toast('חלק מקישורי מפרשי-העל לא נטענו');
+      }
     });
     return () => {
       cancelled = true;

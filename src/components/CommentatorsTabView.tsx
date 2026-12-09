@@ -4,7 +4,8 @@ import { api } from '../api';
 import { useApp } from '../store';
 import type { CommentatorsTab, TocEntry } from '../types';
 import { stripTags, type TextOpts } from '../utils/text';
-import { adjustCommentaryFontSize, toggleCommentaryNikud } from '../utils/commentatorsTabActions';
+import { adjustCommentaryFontSize, toggleCommentaryNikud, toggleCommentatorInSelection } from '../utils/commentatorsTabActions';
+import type { SuperCommentatorInfo } from '../utils/superCommentaryLinks';
 import CommentaryPanel, { catLabel } from './CommentaryPanel';
 import CommentarySearchPane from './CommentarySearchPane';
 import { buildCommentatorsTocRows, resolveCommentatorsNavigation } from '../utils/commentatorsNavigation';
@@ -19,6 +20,7 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
   const [toc, setToc] = useState<TocEntry[] | null>(null);
   const [tocError, setTocError] = useState('');
   const [commentators, setCommentators] = useState<string[]>([]);
+  const [superCommentators, setSuperCommentators] = useState<SuperCommentatorInfo[]>([]);
   const [commentatorGroups, setCommentatorGroups] = useState<Array<{ category: string; names: string[] }>>([]);
   const [collapsedCommentatorGroups, setCollapsedCommentatorGroups] = useState<Set<string>>(() => new Set());
   const [sidePaneOpen, setSidePaneOpen] = useState(() => window.innerWidth >= 900);
@@ -64,6 +66,7 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
     api.commentators(tab.bookId)
       .then((result) => { if (!cancelled) setCommentators(result.commentators || []); })
       .catch(() => undefined);
+    setSuperCommentators([]);
     return () => { cancelled = true; };
   }, [tab.bookId]);
 
@@ -75,6 +78,7 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
     setCollapsedToc(new Set());
     setSelectedCategories(null);
     setCollapsedCommentatorGroups(new Set());
+    setSuperCommentators([]);
     setCommentaryNikudOverride(null);
   }, [tab.id]);
 
@@ -111,17 +115,33 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
     const query = commentatorFilter.trim().toLocaleLowerCase();
     return commentators.filter((name) => !query || name.toLocaleLowerCase().includes(query));
   }, [commentators, commentatorFilter]);
+  const superTitles = useMemo(() => superCommentators.map((item) => item.title), [superCommentators]);
+  const superTitleSet = useMemo(() => new Set(superTitles), [superTitles]);
+  const allAvailableNames = useMemo(() => [...commentators, ...superTitles], [commentators, superTitles]);
+  const visibleSuperGroups = useMemo(() => {
+    const query = commentatorFilter.trim().toLocaleLowerCase();
+    const groups = new Map<string, string[]>();
+    for (const item of superCommentators) {
+      // כמו סינון התוויות במקור: הכותרת וגם הקבוצה "על ההורה" נסרקות.
+      if (query && !item.title.toLocaleLowerCase().includes(query) && !item.parent.toLocaleLowerCase().includes(query)) continue;
+      const list = groups.get(item.parent) ?? [];
+      list.push(item.title);
+      groups.set(item.parent, list);
+    }
+    return Array.from(groups, ([parent, names]) => ({ parent, names }));
+  }, [superCommentators, commentatorFilter]);
   const visibleCommentatorGroups = useMemo(() => {
     const visible = new Set(visibleCommentators);
+    // מפרשי-על אינם נכללים בקבוצות הסוגים — הם מוצעים בקבוצות "על {הורה}" (כמו במקור).
     return commentatorGroups
-      .map((group) => ({ ...group, names: group.names.filter((name) => visible.has(name)) }))
+      .map((group) => ({ ...group, names: group.names.filter((name) => visible.has(name) && !superTitleSet.has(name)) }))
       .filter((group) => group.names.length > 0);
-  }, [commentatorGroups, visibleCommentators]);
+  }, [commentatorGroups, visibleCommentators, superTitleSet]);
   const groupedCommentators = useMemo(
     () => new Set(visibleCommentatorGroups.flatMap((group) => group.names)),
     [visibleCommentatorGroups],
   );
-  const ungroupedCommentators = visibleCommentators.filter((name) => !groupedCommentators.has(name));
+  const ungroupedCommentators = visibleCommentators.filter((name) => !groupedCommentators.has(name) && !superTitleSet.has(name));
 
   const goToLine = (nextLine: number) => {
     const safeLine = Math.max(1, Math.floor(nextLine));
@@ -191,10 +211,9 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
     setSidePaneOpen(true);
   };
   const toggleCommentator = (name: string) => {
-    const next = new Set(selectedCommentators ?? commentators);
-    if (next.has(name)) next.delete(name);
-    else next.add(name);
-    const selected = next.size === commentators.length ? null : commentators.filter((item) => next.has(item));
+    // הבחירה פועלת על כל השמות הזמינים (כולל מפרשי-על) כדי שבחירת מפרש-על
+    // לא תשוט בשקט ולא תסתיר את שאר המפרשים-על בבחירה מפורשת.
+    const selected = toggleCommentatorInSelection(selectedCommentators, name, allAvailableNames);
     setSelectedCommentators(selected);
     updateTab(tab.id, { selectedCommentators: selected });
   };
@@ -405,8 +424,25 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
                     ))}
                   </section>
                 )}
-                {commentators.length === 0 && <div className="p-3 text-center text-xs text-on-variant">לא נמצאו מפרשים לספר זה</div>}
-                {commentators.length > 0 && visibleCommentators.length === 0 && <div className="p-3 text-center text-xs text-on-variant">לא נמצאו תוצאות לסינון</div>}
+                {/* מפרשי-על אחרי קבוצות הסוגים, מקובצים לפי המפרש שעליו הם מפרשים — כמו "על {parent}" במקור. */}
+                {visibleSuperGroups.length > 0 && (
+                  <section className="mb-2">
+                    <div className="px-2 py-2 text-xs font-semibold text-on-variant">מפרשי-על ({superTitles.length})</div>
+                    {visibleSuperGroups.map((group) => (
+                      <div key={group.parent} className="mb-1">
+                        <div className="px-2 py-1.5 text-[11px] text-on-variant">על {group.parent}</div>
+                        {group.names.map((name) => (
+                          <label key={name} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg py-1 pe-2 ps-6 text-sm hover:bg-surface-3">
+                            <input type="checkbox" checked={selectedCommentators === null || selectedCommentators.includes(name)} onChange={() => toggleCommentator(name)} />
+                            <span className="min-w-0 flex-1 truncate">{name}</span>
+                          </label>
+                        ))}
+                      </div>
+                    ))}
+                  </section>
+                )}
+                {commentators.length === 0 && superCommentators.length === 0 && <div className="p-3 text-center text-xs text-on-variant">לא נמצאו מפרשים לספר זה</div>}
+                {commentators.length > 0 && visibleCommentators.length === 0 && visibleSuperGroups.length === 0 && <div className="p-3 text-center text-xs text-on-variant">לא נמצאו תוצאות לסינון</div>}
               </div>
             )}
             {sideTab === 'search' && (
@@ -434,6 +470,7 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
             allowedCategories={selectedCategories}
             onAvailableCategoriesChange={setAvailableCategories}
             onCommentatorCategoriesChange={setCommentatorGroups}
+            onSuperCommentatorsChange={(items) => setSuperCommentators([...items])}
             onSearchMatchesChange={setSearchMatches}
             selectedSearchMatchId={searchMatches[activeSearchIndex]?.id ?? null}
             searchQuery={searchQuery}

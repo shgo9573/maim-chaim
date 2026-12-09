@@ -7,6 +7,8 @@ import {
   dedupeSuperCommentaryLinks,
   isComposedSuperCommentaryLink,
   parentLinesForCommentary,
+  partitionSuperRequestOutcomes,
+  superCommentatorParentsFromLinks,
   superCommentatorTitlesFromParentResponses,
 } from '../../src/utils/superCommentaryLinks';
 
@@ -260,4 +262,57 @@ test('isComposedSuperCommentaryLink distinguishes composed from direct links', (
     }),
     true,
   );
+});
+
+test('superCommentatorParentsFromLinks associates each super title with its first parent', () => {
+  const composedLink = (
+    sourceBook: string,
+    line: number,
+    parentBook: string,
+    parentLine: number,
+  ) => ({
+    ...mainLink(sourceBook, line, 'SUPER_COMMENTARY'),
+    composed: true as const,
+    mainLine: 10,
+    parentBook,
+    parentLine,
+  });
+
+  assert.deepEqual(
+    superCommentatorParentsFromLinks([
+      composedLink('שער הציון', 12, 'רש״י', 5),
+      composedLink('שער הציון', 13, 'רש״י', 5),
+      composedLink('שער הציון', 20, 'תוספות', 9),
+      composedLink('מהדורא תנינא', 14, 'תוספות', 9),
+      composedLink('מהדורא תנינא', 15, 'רש״י', 6),
+    ]),
+    [
+      { title: 'שער הציון', parent: 'רש״י' },
+      { title: 'מהדורא תנינא', parent: 'תוספות' },
+    ],
+  );
+  assert.deepEqual(superCommentatorParentsFromLinks([]), []);
+});
+
+test('partitionSuperRequestOutcomes keeps fulfilled results in order and counts failures', () => {
+  const responseA = parentResponse(5, [mainLink('רש״י', 5)]);
+  const responseB = parentResponse(2, [mainLink('רש״י', 2)]);
+  const settled: Array<PromiseSettledResult<{ parentTitle: string; response: LinksResponse }>> = [
+    { status: 'fulfilled', value: { parentTitle: 'רש״י', response: responseA } },
+    { status: 'rejected', reason: new Error('network') },
+    { status: 'fulfilled', value: { parentTitle: 'רש״י', response: responseB } },
+    { status: 'rejected', reason: new Error('timeout') },
+  ];
+
+  const outcomes = partitionSuperRequestOutcomes(settled);
+  assert.equal(outcomes.failed, 2);
+  assert.equal(outcomes.fulfilled.length, 2);
+  assert.deepEqual(outcomes.fulfilled.map((item) => item.response.line), [5, 2]);
+
+  assert.deepEqual(partitionSuperRequestOutcomes([]), { fulfilled: [], failed: 0 });
+
+  const allFailed = partitionSuperRequestOutcomes([
+    { status: 'rejected', reason: new Error('boom') },
+  ]);
+  assert.deepEqual(allFailed, { fulfilled: [], failed: 1 });
 });
