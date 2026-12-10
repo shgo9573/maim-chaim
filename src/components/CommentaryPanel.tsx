@@ -102,6 +102,7 @@ export default function CommentaryPanel({
   onExpandModeChange,
   showToolbar = true,
   onOpenInNewTab,
+  filterPaneOpenSignal,
 }: {
   bookId: ID;
   bookTitle: string;
@@ -123,6 +124,8 @@ export default function CommentaryPanel({
   onExpandModeChange?: (mode: Expand) => void;
   showToolbar?: boolean;
   onOpenInNewTab?: () => void;
+  /** אות עולה (מונה) לפתיחת חלונית הסינון — "בחר מפרשים מרובים" בתפריט ההקשר של הקורא. */
+  filterPaneOpenSignal?: number;
 }) {
   const isTzuratHaDaf = context === 'tzurat-hadaf';
   const { library, settings, updateSettings, openBookByTitle, openBookInBackground, openBookInNewTab, openSearch, notes, saveNote, deleteNote, toast } = useApp();
@@ -619,14 +622,23 @@ export default function CommentaryPanel({
     }
   }, [filterStorageKey, filterPreferences]);
 
-  const remoteApplied = useRef(false);
+  // סנכרון שוטף מההגדרות: עדכוני סינון שמגיעים מחוץ לפאנל (למשל טוגלים בתפריט
+  // ההקשר של הקורא) מוחלים מיד גם על הפאנל הפתוח. מיזוג לפי מפתח ספר — הערך
+  // האחרון שנכתב להגדרות גובר; כתיבה חזרה להגדרות נעשית רק מ-updateBookPreference,
+  // כדי שהאפקט לא ייצור לולאה.
   useEffect(() => {
     const remote = settings.commentaryFiltersByBook;
-    if (remote && typeof remote === 'object' && !remoteApplied.current) {
-      remoteApplied.current = true;
-      setFilterPreferences((local) => ({ ...local, ...remote }));
-    }
+    if (!remote || typeof remote !== 'object') return;
+    setFilterPreferences((local) => ({ ...local, ...remote }));
   }, [settings.commentaryFiltersByBook]);
+
+  // פתיחת חלונית הסינון בבקשה מבחוץ: כל עלייה באות פותחת פעם אחת.
+  const handledFilterPaneSignalRef = useRef(0);
+  useEffect(() => {
+    if (!filterPaneOpenSignal || filterPaneOpenSignal <= handledFilterPaneSignalRef.current) return;
+    handledFilterPaneSignalRef.current = filterPaneOpenSignal;
+    setShowFilter(true);
+  }, [filterPaneOpenSignal]);
 
   // Keep Tzurat HaDaf preferences separate from the regular text reader preferences.
   const preferenceKey = isTzuratHaDaf ? `tzurat-hadaf:${String(bookId)}` : String(bookId);

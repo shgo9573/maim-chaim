@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlignJustify, ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Hash, Info, Languages, Link2, MessageSquareText, MoreHorizontal, Navigation, PanelBottom, PanelRight, PanelRightClose, PanelRightOpen, Printer, RotateCcw, ScrollText, Search, TextSearch, TextQuote, X, Copy, ZoomIn, ZoomOut } from 'lucide-react';
+import { AlignJustify, ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Filter, Hash, Info, Languages, Link2, MessageSquareText, MoreHorizontal, Navigation, PanelBottom, PanelRight, PanelRightClose, PanelRightOpen, Printer, RotateCcw, ScrollText, Search, TextSearch, TextQuote, X, Copy, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import { useWindowLayout } from '../hooks/useWindowLayout';
@@ -7,7 +7,7 @@ import type { BookItem, BookTab, ContentLine, TocEntry } from '../types';
 import { buildDeepLink, highlight, highlightWords, processHtml, stripTags, type TextOpts } from '../utils/text';
 import BookSidebar from './BookSidebar';
 import BookInfoDialog from './BookInfoDialog';
-import CommentaryPanel, { fontStack } from './CommentaryPanel';
+import CommentaryPanel, { catLabel, fontStack } from './CommentaryPanel';
 import { EmptyState, IconBtn, Spinner } from './ui';
 import { hebrewNumber, masechtaForName, parseDafRef } from '../utils/talmud';
 import { EXCLUDED_BOOK_NOTICE, isExcludedBook } from '../utils/bookFilter';
@@ -19,6 +19,7 @@ import { decorateReaderLineWithBookNoteLinks, resolveReaderBookNoteDatabaseIndex
 import { decorateReaderLineWithAnchors, mergeReaderAnchorLinks, parseReaderAnchorHref, resolveReaderAnchorBook, resolveReaderAnchorLink, type ReaderAnchorLink } from '../utils/readerAnchors';
 
 import { findUniqueReaderCommentaryBook, groupReaderCommentaryLinks } from '../utils/readerCommentaryContextMenu';
+import { allCommentatorsVisible, paragraphCommentatorGroups, paragraphCommentatorNames, setCommentatorsVisibility, type ReaderCommentatorGroup } from '../utils/readerCommentatorsSelectionMenu';
 import { groupReaderReferenceLinks, readerMenuTargetUnavailableReason, resolveReaderMenuTargetBook } from '../utils/readerReferenceContextMenu';
 import { findAcronymMatches, getReaderWordAtPoint, isLikelyAcronym, summarizeAcronymMeaning } from '../utils/readerAcronymLookup';
 import { getReaderDictionaryLookupQuery } from '../utils/readerDictionaryContextMenu';
@@ -220,6 +221,10 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const [commentaryMenuExpanded, setCommentaryMenuExpanded] = useState(false);
   const [commentaryMenuStatus, setCommentaryMenuStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
   const [commentaryMenuItems, setCommentaryMenuItems] = useState<ReturnType<typeof groupReaderCommentaryLinks>>([]);
+  // מפרשי השורה מקובצים לפי קטגוריה — לפקדי הבחירה בתפריט ההקשר (מקביל ל-commentatorGroups במקור).
+  const [commentaryMenuGroups, setCommentaryMenuGroups] = useState<ReaderCommentatorGroup[]>([]);
+  // אות פתיחת חלונית הסינון של הפאנל ("בחר מפרשים מרובים"); מתאפס כשהפאנל נסגר.
+  const [commentatorsFilterSignal, setCommentatorsFilterSignal] = useState(0);
   const [referenceMenuExpanded, setReferenceMenuExpanded] = useState(false);
   const [referenceMenuItems, setReferenceMenuItems] = useState<ReturnType<typeof groupReaderReferenceLinks>>([]);
   const [acronymMenuExpanded, setAcronymMenuExpanded] = useState(false);
@@ -1688,11 +1693,13 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     const requestId = ++commentaryMenuRequestRef.current;
     setCommentaryMenuStatus('loading');
     setCommentaryMenuItems([]);
+    setCommentaryMenuGroups([]);
     setReferenceMenuItems([]);
     try {
       const response = await api.links(tab.bookId, line);
       if (requestId !== commentaryMenuRequestRef.current) return;
       setCommentaryMenuItems(groupReaderCommentaryLinks(response.links ?? []));
+      setCommentaryMenuGroups(paragraphCommentatorGroups(response.links ?? []));
       setReferenceMenuItems(groupReaderReferenceLinks(response.references ?? []));
       setCommentaryMenuStatus('loaded');
     } catch {
@@ -1700,6 +1707,30 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       setCommentaryMenuStatus('error');
     }
   };
+
+  // רשימת ההסתרה של הספר הנוכחי + החלת גלוי/מוסתר מתוך תפריט ההקשר:
+  // כתיבה להגדרות (commentaryFiltersByBook) — הפאנל הפתוח מסתנכרן אליהן באופן שוטף.
+  const bookFilterPrefs = settings.commentaryFiltersByBook ?? {};
+  const readerFilterKey = String(tab.bookId);
+  const readerHiddenCommentators = bookFilterPrefs[readerFilterKey]?.hidden ?? [];
+  const applyReaderCommentatorsVisibility = useCallback(
+    (names: readonly string[], visible: boolean) => {
+      updateSettings({
+        commentaryFiltersByBook: {
+          ...settings.commentaryFiltersByBook,
+          [readerFilterKey]: {
+            category: settings.commentaryFiltersByBook?.[readerFilterKey]?.category ?? '',
+            hidden: setCommentatorsVisibility(readerHiddenCommentators, names, visible),
+          },
+        },
+      });
+    },
+    [settings.commentaryFiltersByBook, readerFilterKey, readerHiddenCommentators, updateSettings],
+  );
+  // איפוס אות חלונית הסינון כשהפאנל נסגר, כדי שפתיחה רגילה לא תפתח אותה שוב.
+  useEffect(() => {
+    if (!commentOpen) setCommentatorsFilterSignal(0);
+  }, [commentOpen]);
 
   const toggleReaderCommentaryMenu = () => {
     if (!contextMenu) return;
@@ -2378,7 +2409,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
               }
               style={viewMode === 'below' ? undefined : { ['--cw' as string]: `${commentWidth}%`, order: 3 }}
             >
-              <CommentaryPanel bookId={tab.bookId} bookTitle={title} line={commentLine} heRef={lines.find((l) => l.lineIndex === commentLine)?.heRef} opts={opts} onOpenInNewTab={() => openCommentatorsInNewTab({ id: tab.bookId, title, categoryPath: tab.category }, commentLine)} />
+              <CommentaryPanel bookId={tab.bookId} bookTitle={title} line={commentLine} heRef={lines.find((l) => l.lineIndex === commentLine)?.heRef} opts={opts} filterPaneOpenSignal={commentatorsFilterSignal} onOpenInNewTab={() => openCommentatorsInNewTab({ id: tab.bookId, title, categoryPath: tab.category }, commentLine)} />
             </div>
             {/* מפריד MultiSplitView: אזור גרירה 8px, קו 1.5px במרכז (primary בגרירה) */}
             {viewMode === 'side' && (
@@ -2696,6 +2727,79 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                 >
                   <PanelRightOpen size={18} /> הצג את חלונית המפרשים
                 </button>
+                {/* פקדי בחירת מפרשים על השורה — מקביל ל-buildCommentatorsContextMenuChildren במקור.
+                    טוגלים פועלים על מודל ההסתרה לכל ספר; התפריט נשאר פתוח כדי לאפשר כמה החלפות. */}
+                {commentaryMenuStatus === 'loaded' && commentaryMenuGroups.length > 0 && (() => {
+                  const paragraphNames = paragraphCommentatorNames(commentaryMenuGroups);
+                  const paragraphAllVisible = allCommentatorsVisible(paragraphNames, readerHiddenCommentators);
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right hover:bg-surface-3 focus:bg-surface-3 focus:outline-none"
+                        onClick={() => {
+                          setContextMenu(null);
+                          setCommentatorsFilterSignal((signal) => signal + 1);
+                          openCommentaryForLine(contextMenu.line);
+                        }}
+                      >
+                        <Filter size={18} /> בחר מפרשים מרובים
+                      </button>
+                      <div role="separator" className="my-[3.5px] border-t border-outline-variant" />
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={paragraphAllVisible}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right hover:bg-surface-3 focus:bg-surface-3 focus:outline-none"
+                        onClick={() => applyReaderCommentatorsVisibility(paragraphNames, !paragraphAllVisible)}
+                      >
+                        <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center">
+                          {paragraphAllVisible ? <Check size={16} /> : null}
+                        </span>
+                        <span className="flex-1">הצג את כל המפרשים על שורה זו</span>
+                      </button>
+                      {commentaryMenuGroups.map((group) => {
+                        const groupVisible = allCommentatorsVisible(group.commentators, readerHiddenCommentators);
+                        return (
+                          <div key={group.category} role="group" aria-label={`מפרשים לפי ${catLabel(group.category)}`} className="mr-3 flex flex-col border-r border-outline-variant pr-2">
+                            <button
+                              type="button"
+                              role="menuitemcheckbox"
+                              aria-checked={groupVisible}
+                              className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-right text-xs text-on-variant hover:bg-surface-3 focus:bg-surface-3 focus:outline-none"
+                              onClick={() => applyReaderCommentatorsVisibility(group.commentators, !groupVisible)}
+                            >
+                              <span className="flex h-[16px] w-[16px] shrink-0 items-center justify-center">
+                                {groupVisible ? <Check size={14} /> : null}
+                              </span>
+                              <span className="flex-1">הצג את כל {catLabel(group.category)}</span>
+                            </button>
+                            {group.commentators.map((name) => {
+                              const visible = !readerHiddenCommentators.includes(name);
+                              return (
+                                <button
+                                  key={name}
+                                  type="button"
+                                  role="menuitemcheckbox"
+                                  aria-checked={visible}
+                                  className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-right hover:bg-surface-3 focus:bg-surface-3 focus:outline-none"
+                                  onClick={() => applyReaderCommentatorsVisibility([name], !visible)}
+                                >
+                                  <span className="flex h-[16px] w-[16px] shrink-0 items-center justify-center">
+                                    {visible ? <Check size={14} /> : null}
+                                  </span>
+                                  <span className="min-w-0 flex-1 truncate">{name}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
+                      <div role="separator" className="my-[3.5px] border-t border-outline-variant" />
+                    </>
+                  );
+                })()}
                 {commentaryMenuStatus === 'loading' && (
                   <div role="presentation" aria-live="polite" className="px-3 py-2 text-xs text-on-variant">
                     טוען מפרשים…
