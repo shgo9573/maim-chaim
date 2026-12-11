@@ -4,7 +4,8 @@ export type CommentaryContextMenuActionId =
   | 'copy-selection-without-nikud'
   | 'copy-paragraph'
   | 'open-commentary'
-  | 'open-commentary-background';
+  | 'open-commentary-background'
+  | 'report-link-target';
 
 export interface CommentaryContextMenuAction {
   id: CommentaryContextMenuActionId;
@@ -18,6 +19,7 @@ export interface CommentaryContextMenuAvailability {
   hasParagraph: boolean;
   hasCommentary: boolean;
   canOpenInBackground: boolean;
+  canReportTarget?: boolean;
 }
 
 export interface CommentaryBookRef {
@@ -88,6 +90,10 @@ export function getCommentaryContextMenuActions(
       disabled: !availability.canOpenInBackground,
     },
   );
+
+  if (availability.canReportTarget) {
+    actions.push({ id: 'report-link-target', label: 'דווח על יעד הקישור', disabled: false });
+  }
 
   return actions;
 }
