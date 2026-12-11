@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../store';
 import { cn } from '../utils/cn';
+import type { LibNode } from '../utils/library';
 import {
   ADVANCED_ONLY_WORD_OPTION_KEYS,
   EXACT_PRIMARY_OPTION_KEYS,
@@ -186,17 +187,17 @@ function LabeledField({
   );
 }
 
-// SpinBox — FuzzyDistance: שדה מספרי 0–30 עם כפתורי −/+ , רוחב 140 כמו בתוכנה
-function DistanceSpinBox({ label, value, onChange, disabled, tooltip }: { label: string; value: number; onChange: (v: number) => void; disabled?: boolean; tooltip: string }) {
+// SpinBox — FuzzyDistance: שדה מספרי עם כפתורי −/+ , רוחב 140 כמו בתוכנה
+function DistanceSpinBox({ label, value, onChange, disabled, tooltip, min = 0, max = 30 }: { label: string; value: number; onChange: (v: number) => void; disabled?: boolean; tooltip: string; min?: number; max?: number }) {
   return (
     <div className="relative w-[140px]" title={tooltip}>
       <div className={cn('flex h-12 items-center rounded-lg border border-outline-variant bg-surface-2', disabled && 'opacity-60')}>
         <button
           type="button"
-          disabled={disabled || value <= 0}
-          onClick={() => onChange(Math.max(0, value - 1))}
+          disabled={disabled || value <= min}
+          onClick={() => onChange(Math.max(min, value - 1))}
           className="flex h-full w-9 shrink-0 items-center justify-center rounded-e-lg text-on-variant hover:bg-surface-3 disabled:opacity-35"
-          aria-label="הפחת מרווח"
+          aria-label="הפחת"
         >
           <Minus size={16} />
         </button>
@@ -206,17 +207,17 @@ function DistanceSpinBox({ label, value, onChange, disabled, tooltip }: { label:
           disabled={disabled}
           onChange={(e) => {
             const v = parseInt(e.target.value.replace(/[^0-9]/g, ''), 10);
-            if (!Number.isNaN(v)) onChange(Math.min(30, Math.max(0, v)));
+            if (!Number.isNaN(v)) onChange(Math.min(max, Math.max(min, v)));
           }}
           aria-label={label}
           className="h-full min-w-0 flex-1 bg-transparent text-center text-sm text-on-surface outline-none"
         />
         <button
           type="button"
-          disabled={disabled || value >= 30}
-          onClick={() => onChange(Math.min(30, value + 1))}
+          disabled={disabled || value >= max}
+          onClick={() => onChange(Math.min(max, value + 1))}
           className="flex h-full w-9 shrink-0 items-center justify-center rounded-s-lg text-on-variant hover:bg-surface-3 disabled:opacity-35"
-          aria-label="הוסף מרווח"
+          aria-label="הוסף"
         >
           <Plus size={16} />
         </button>
@@ -235,7 +236,13 @@ export default function SearchWindow() {
   const [mode, setMode] = useState<SearchMode>('exact');
   const [text, setText] = useState('');
   const [distance, setDistance] = useState(2);
+  const [limit, setLimit] = useState(100);
+  const [sortBy, setSortBy] = useState<'relevance' | 'catalogue'>('relevance');
   const [scope, setScope] = useState<string[]>([]);
+  const [scopeBooks, setScopeBooks] = useState<number[]>([]);
+  const [scopeNav, setScopeNav] = useState<LibNode[]>([]);
+  const [scopeFilter, setScopeFilter] = useState('');
+  const [savedScopes, setSavedScopes] = useState<Array<{ name: string; categories: string[]; bookIds: number[] }>>([]);
   const [scopeMenuOpen, setScopeMenuOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [defaultsOpen, setDefaultsOpen] = useState(false);
@@ -435,21 +442,21 @@ export default function SearchWindow() {
     runComposedSearch(query, {
       mode,
       category: 'all',
-      limit: 100,
-      sortBy: 'relevance',
+      limit,
+      sortBy,
       gematria: false,
       slop: distance,
       proximityScope: 'wordDistance',
       grouping: 'none',
       categories: scope,
-      bookIds: [],
+      bookIds: scopeBooks,
       wordOptions,
       alternativeWords: altWords,
       customSpacing: spacingValues,
       negativeQuery: negativeText.trim(),
       anyOrder: false,
     });
-  }, [text, mode, distance, scope, useGlobal, globalOpts, perWordOpts, words, alternativeWords, useSavedAlts, savedAltsStore, spacingValues, negativeText, runComposedSearch]);
+  }, [text, mode, distance, limit, sortBy, scope, scopeBooks, useGlobal, globalOpts, perWordOpts, words, alternativeWords, useSavedAlts, savedAltsStore, spacingValues, negativeText, runComposedSearch]);
 
   const hasActiveMore = mode === 'advanced' ? negativeText.trim() !== '' : mode === 'exact' ? (EXACT_REMAINING_OPTION_KEYS.some((k) => globalOpts[k]) ) : false;
   const moreExpanded = moreOpen ?? hasActiveMore;
@@ -738,7 +745,15 @@ export default function SearchWindow() {
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() => setScopeMenuOpen((o) => !o)}
+                  onClick={() => {
+                    if (!scopeMenuOpen) {
+                      try {
+                        setSavedScopes(JSON.parse(localStorage.getItem('otzaria-saved-scopes-v1') ?? '[]'));
+                      } catch { setSavedScopes([]); }
+                      setScopeFilter('');
+                    }
+                    setScopeMenuOpen((o) => !o);
+                  }}
                   className={cn(
                     'flex h-12 min-w-[150px] items-center gap-2 rounded-lg border px-3 text-sm transition-colors motion-reduce:transition-none',
                     scope.length ? 'border-primary/50 bg-primary/5 text-primary' : 'border-outline-variant bg-surface-2 text-on-surface hover:bg-surface-3',
@@ -748,42 +763,234 @@ export default function SearchWindow() {
                 >
                   <Bookmark size={18} className="shrink-0 text-on-variant" />
                   <span className="min-w-0 flex-1 truncate text-start">
-                    {scope.length === 0 ? 'כל הספרייה' : scope.join(', ')}
+                    {scope.length === 0 && scopeBooks.length === 0
+                      ? 'כל הספרייה'
+                      : [scope.join(', '), scopeBooks.length > 0 ? `${scopeBooks.length} ספרים` : ''].filter(Boolean).join(' · ')}
                   </span>
                   <ChevronDown size={16} className={cn('shrink-0 transition', scopeMenuOpen && 'rotate-180')} />
                 </button>
                 <span className="absolute right-3 bg-surface-2 px-1 text-xs text-on-variant" style={{ top: -9 }}>היקף החיפוש</span>
                 {scopeMenuOpen && (
-                  <div className="absolute top-[52px] z-20 w-64 max-h-64 overflow-y-auto rounded-lg border border-outline-variant bg-surface shadow-lg" dir="rtl">
+                  <div className="absolute top-[52px] z-20 w-80 max-h-80 overflow-y-auto rounded-lg border border-outline-variant bg-surface shadow-lg" dir="rtl">
+                    {/* עץ היקף — ניווט drill-down כמו SearchScopeMenuButton: קטגוריות ← תתי-קטגוריות ← ספרים */}
+                    <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-outline-variant bg-surface px-3 py-2">
+                      {scopeNav.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setScopeNav((nav) => nav.slice(0, -1))}
+                          className="rounded-lg p-1 text-on-variant hover:bg-surface-2"
+                          aria-label="חזרה"
+                        >
+                          <ChevronRight size={18} />
+                        </button>
+                      )}
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-on-surface">
+                        {scopeNav.length === 0 ? 'כל הספרייה' : scopeNav.map((n) => n.name).join(' › ')}
+                      </span>
+                      {(scope.length > 0 || scopeBooks.length > 0) && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const name = scopeNav.length > 0 ? scopeNav[scopeNav.length - 1].name : 'היקף';
+                              try {
+                                const saved = JSON.parse(localStorage.getItem('otzaria-saved-scopes-v1') ?? '[]') as Array<{ name: string; categories: string[]; bookIds: number[] }>;
+                                saved.push({ name: `${name} (${scope.length + scopeBooks.length})`, categories: scope, bookIds: scopeBooks });
+                                localStorage.setItem('otzaria-saved-scopes-v1', JSON.stringify(saved.slice(-10)));
+                                setSavedScopes(saved.slice(-10));
+                              } catch { /* שמירה נכשלה — מתעלמים */ }
+                            }}
+                            className="rounded-lg p-1 text-on-variant hover:bg-surface-2"
+                            aria-label="שמור היקף"
+                            title="שמור היקף"
+                          >
+                            <Bookmark size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setScope([]);
+                              setScopeBooks([]);
+                            }}
+                            className="rounded-lg p-1 text-on-variant hover:bg-surface-2"
+                            aria-label="נקה היקף"
+                            title="נקה היקף"
+                          >
+                            <X size={16} />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    {/* שדה סינון — type-to-filter כמו בתוכנה */}
+                    <div className="px-3 pt-2">
+                      <input
+                        value={scopeFilter}
+                        onChange={(e) => setScopeFilter(e.target.value)}
+                        placeholder="סינון..."
+                        aria-label="סינון היקף"
+                        className="h-9 w-full rounded-lg border border-outline-variant bg-surface-2 px-3 text-sm text-on-surface outline-none focus:border-primary"
+                      />
+                    </div>
+                    {savedScopes.length > 0 && (
+                      <div className="border-b border-outline-variant pb-1">
+                        <div className="px-3 pt-2 text-xs font-semibold text-on-variant">היקפים שמורים</div>
+                        {savedScopes.map((sv, i) => (
+                          <div key={i} className="flex items-center hover:bg-surface-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setScope(sv.categories);
+                                setScopeBooks(sv.bookIds);
+                                setScopeNav([]);
+                                setScopeMenuOpen(false);
+                              }}
+                              className="min-w-0 flex-1 truncate px-3 py-2 text-start text-sm text-on-surface"
+                            >
+                              {sv.name}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = savedScopes.filter((_, j) => j !== i);
+                                localStorage.setItem('otzaria-saved-scopes-v1', JSON.stringify(next));
+                                setSavedScopes(next);
+                              }}
+                              className="shrink-0 px-2 py-2 text-on-variant hover:text-error"
+                              aria-label={`מחק ${sv.name}`}
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
                         setScope([]);
+                        setScopeBooks([]);
                         setScopeMenuOpen(false);
                       }}
                       className="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-on-surface hover:bg-surface-2"
                     >
-                      <input type="checkbox" checked={scope.length === 0} readOnly className="h-4 w-4 accent-[var(--c-primary)]" />
+                      <input type="checkbox" checked={scope.length === 0 && scopeBooks.length === 0} readOnly className="h-4 w-4 accent-[var(--c-primary)]" />
                       כל הספרייה
                     </button>
-                    {topCats.map((cat) => (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => {
-                          setScope((s) => (s.includes(cat) ? s.filter((c) => c !== cat) : [...s, cat]));
-                        }}
-                        className="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-on-surface hover:bg-surface-2"
-                      >
-                        <input type="checkbox" checked={scope.includes(cat)} readOnly className="h-4 w-4 accent-[var(--c-primary)]" />
-                        {cat}
-                      </button>
-                    ))}
-                    <div className="border-t border-outline-variant">
+                    {(() => {
+                      const q = scopeFilter.trim();
+                      if (q) {
+                        // סינון — רשימה שטוחה של קטגוריות וספרים תואמים
+                        const cats: LibNode[] = [];
+                        const walk = (n: LibNode) => {
+                          for (const c of n.children) {
+                            if (c.name.includes(q)) cats.push(c);
+                            walk(c);
+                          }
+                        };
+                        if (library) walk(library.root);
+                        const books = (library?.books ?? []).filter((b) => b.title.includes(q)).slice(0, 30);
+                        if (cats.length === 0 && books.length === 0) {
+                          return <div className="px-4 py-3 text-sm text-on-variant">אין התאמות</div>;
+                        }
+                        return (
+                          <>
+                            {cats.slice(0, 20).map((c) => (
+                              <div key={c.path} className="flex items-center hover:bg-surface-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setScopeNav([]);
+                                    setScopeFilter('');
+                                    // פתיחה ישירה ברמה של הקטגוריה שנמצאה
+                                    const chain = c.path.split('/').map((seg) => seg.trim());
+                                    const nodes: LibNode[] = [];
+                                    let curN = library?.root;
+                                    for (const seg of chain) {
+                                      const nextN = curN?.children.find((x) => x.name === seg);
+                                      if (!nextN) break;
+                                      nodes.push(nextN);
+                                      curN = nextN;
+                                    }
+                                    setScopeNav(nodes);
+                                  }}
+                                  className="min-w-0 flex-1 truncate px-2 py-2.5 text-start text-sm text-on-surface"
+                                  title={c.path}
+                                >
+                                  <span className="text-on-variant">›</span> {c.name}
+                                  <span className="ms-1 text-xs text-on-variant">({c.count})</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setScope((s) => (s.includes(c.name) ? s.filter((x) => x !== c.name) : [...s, c.name]))}
+                                  className="shrink-0 px-3 py-2.5"
+                                  aria-label={`בחר ${c.name}`}
+                                >
+                                  <input type="checkbox" checked={scope.includes(c.name)} readOnly className="h-4 w-4 accent-[var(--c-primary)]" />
+                                </button>
+                              </div>
+                            ))}
+                            {books.map((bk) => (
+                              <div key={String(bk.id)} className="flex items-center px-4 hover:bg-surface-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setScopeBooks((ids) => (ids.includes(Number(bk.id)) ? ids.filter((x) => x !== Number(bk.id)) : [...ids, Number(bk.id)]))}
+                                  className="min-w-0 flex-1 truncate py-2.5 text-start text-sm text-on-surface"
+                                  title={bk.title}
+                                >
+                                  <input type="checkbox" checked={scopeBooks.includes(Number(bk.id))} readOnly className="me-2 h-4 w-4 accent-[var(--c-primary)]" />
+                                  {bk.title}
+                                </button>
+                              </div>
+                            ))}
+                          </>
+                        );
+                      }
+                      const cur = scopeNav.length ? scopeNav[scopeNav.length - 1] : library?.root;
+                      if (!cur) return null;
+                      return (
+                        <>
+                          {cur.children.map((child) => (
+                            <div key={child.path} className="flex items-center hover:bg-surface-2">
+                              <button
+                                type="button"
+                                onClick={() => setScopeNav((nav) => [...nav, child])}
+                                className="min-w-0 flex-1 truncate px-2 py-2.5 text-start text-sm text-on-surface"
+                                title={child.name}
+                              >
+                                <span className="text-on-variant">›</span> {child.name}
+                                <span className="ms-1 text-xs text-on-variant">({child.count})</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setScope((s) => (s.includes(child.name) ? s.filter((c) => c !== child.name) : [...s, child.name]))}
+                                className="shrink-0 px-3 py-2.5"
+                                aria-label={`בחר ${child.name}`}
+                              >
+                                <input type="checkbox" checked={scope.includes(child.name)} readOnly className="h-4 w-4 accent-[var(--c-primary)]" />
+                              </button>
+                            </div>
+                          ))}
+                          {cur.books.map((bk) => (
+                            <div key={String(bk.id)} className="flex items-center px-4 hover:bg-surface-2">
+                              <button
+                                type="button"
+                                onClick={() => setScopeBooks((ids) => (ids.includes(Number(bk.id)) ? ids.filter((x) => x !== Number(bk.id)) : [...ids, Number(bk.id)]))}
+                                className="min-w-0 flex-1 truncate py-2.5 text-start text-sm text-on-surface"
+                                title={bk.title}
+                              >
+                                <input type="checkbox" checked={scopeBooks.includes(Number(bk.id))} readOnly className="me-2 h-4 w-4 accent-[var(--c-primary)]" />
+                                {bk.title}
+                              </button>
+                            </div>
+                          ))}
+                        </>
+                      );
+                    })()}
+                    <div className="sticky bottom-0 border-t border-outline-variant bg-surface">
                       <button
                         type="button"
                         onClick={() => setScopeMenuOpen(false)}
-                        className="w-full px-4 py-2.5 text-start text-sm text-primary hover:bg-surface-2"
+                        className="w-full px-4 py-2.5 text-start text-sm font-semibold text-primary hover:bg-surface-2"
                       >
                         אישור
                       </button>
@@ -800,6 +1007,28 @@ export default function SearchWindow() {
                   ? 'קובע עד כמה מותר לתוצאה להיות שונה מהמילים שהוקלדו.'
                   : 'קובע כמה מילים יכולות להופיע בין מילות החיפוש. כאשר מוגדרים מרווחים ידניים בין מילים, השדה הזה מושבת.'}
               />
+              {/* NumOfResults — מספר תוצאות (10–10000) כמו בתוכנה */}
+              <DistanceSpinBox
+                label="מספר תוצאות"
+                value={limit}
+                onChange={(v) => setLimit(Math.max(10, v))}
+                min={10}
+                max={10000}
+                tooltip="מספר התוצאות שיוצגו בכל טעינה."
+              />
+              {/* OrderOfResults — מיון לפי רלוונטיות/סדר קטלוגי כמו בתוכנה */}
+              <div className="relative w-[190px]" title="סדר הצגת התוצאות">
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value === 'catalogue' ? 'catalogue' : 'relevance')}
+                  aria-label="מיון"
+                  className="h-12 w-full rounded-lg border border-outline-variant bg-surface-2 px-3 text-sm text-on-surface outline-none focus:border-primary"
+                >
+                  <option value="relevance">מיון לפי רלוונטיות</option>
+                  <option value="catalogue">מיון לפי סדר קטלוגי</option>
+                </select>
+                <span className="absolute right-3 bg-surface-2 px-1 text-xs text-on-variant" style={{ top: -9 }}>מיון</span>
+              </div>
             </div>
           </div>
 

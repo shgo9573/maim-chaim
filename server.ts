@@ -16,6 +16,7 @@ import { getCommentatorEra, getCommentatorPriority, getBookCanonicalScore } from
 import { buildOtzariaCatalogueOrder } from './src/utils/catalogueOrder.js';
 import { createRateLimiter } from './src/services/rateLimiter.js';
 import { hasApprovedFrontend } from './src/services/frontendGuard.js';
+import { rankAramaicEntries, searchAcronyms } from './src/services/dictionaryData.js';
 import { isCompletePdf, isReadableDafPdf, sliceDafPage, startOcrIndex } from './src/services/talmudPages.js';
 
 import {
@@ -903,6 +904,51 @@ app.get('/api/gematria', (req, res) => {
     res.json({ query: rawQ, value: target, results, total, limited: total > results.length });
   } catch (err: any) {
     res.status(500).json({ error: 'Gematria search failed', message: err.message });
+  }
+});
+
+// ─── מילוני כלים (ארמי/ראשי תיבות) — נתונים רשמיים, אינם חלק ממנוע החיפוש ───
+type AramaicDictMap = Record<string, Array<Record<string, string>>>;
+let aramaicDictCache: AramaicDictMap | null = null;
+let acronymsCache: Record<string, string[]> | null = null;
+
+function loadAramaicDictionary(): AramaicDictMap {
+  if (aramaicDictCache) return aramaicDictCache;
+  const file = path.resolve(__dirname, 'assets/dictionaries/dictionary.json');
+  aramaicDictCache = JSON.parse(fs.readFileSync(file, 'utf8')) as AramaicDictMap;
+  return aramaicDictCache;
+}
+
+function loadAcronyms(): Record<string, string[]> {
+  if (acronymsCache) return acronymsCache;
+  const file = path.resolve(__dirname, 'assets/dictionaries/Acronyms.json');
+  acronymsCache = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, string[]>;
+  return acronymsCache;
+}
+
+// מילון ארמי-עברי — דירוג כמו rankAramaicMatches בתוכנה
+app.get('/api/tools/aramaic-dictionary', (req, res) => {
+  try {
+    const rawQ = String(req.query.q ?? '').trim();
+    const limit = Math.min(Math.max(parseInt(String(req.query.limit ?? '100'), 10) || 100, 1), 500);
+    if (!rawQ) return res.json({ query: '', results: [] });
+    const results = rankAramaicEntries(loadAramaicDictionary(), rawQ).slice(0, limit);
+    res.json({ query: rawQ, results });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Aramaic dictionary lookup failed', message: err.message });
+  }
+});
+
+// מילון ראשי תיבות — התאמה מדויקת אחרי נרמול, ואז התאמות חלקיות (מתחיל/מכיל)
+app.get('/api/tools/acronyms', (req, res) => {
+  try {
+    const rawQ = String(req.query.q ?? '').trim();
+    const limit = Math.min(Math.max(parseInt(String(req.query.limit ?? '100'), 10) || 100, 1), 500);
+    if (!rawQ) return res.json({ query: '', results: [] });
+    const results = searchAcronyms(loadAcronyms(), rawQ).slice(0, limit);
+    res.json({ query: rawQ, results });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Acronyms lookup failed', message: err.message });
   }
 });
 
