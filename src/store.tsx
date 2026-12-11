@@ -1108,8 +1108,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (query: string, opts: ComposedSearchOptions) => {
       // החלון נסגר והחיפוש נפתח בלשונית חדשה; הלשונית מריצה אוטומטית את החיפוש
       // עם האפשרויות (ראו SearchTabView — לשונית חדשה עם query רצה מיד).
+      // הכותרת כמו בתוכנה: "חיפוש: <query>"
       setSearchWindowOpen(false);
-      const tab: SearchTab = { id: newTabId(), kind: 'search', title: 'חיפוש', query, searchOpts: opts };
+      const tab: SearchTab = { id: newTabId(), kind: 'search', title: `חיפוש: ${query}`, query, searchOpts: opts };
       setTabs((ts) => [...ts, tab]);
       setActiveTabId(tab.id);
       setScreen('reading');
