@@ -54,6 +54,7 @@ import {
   getDatabaseSchema,
   getDbDiagnosticsReport,
   getBookIdsForCategory,
+  queryAll,
   searchInBookFromDb,
   getAllowedBookIds,
   getExcludedBookIds,
@@ -925,6 +926,41 @@ function loadAcronyms(): Record<string, string[]> {
   acronymsCache = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, string[]>;
   return acronymsCache;
 }
+
+// מיפוי ספר → דור (תורה שבכתב/חז"ל/גאונים/ראשונים/אחרונים/מחברי זמננו) — כמו
+// book_generation במסד הרשמי; משמש לקיבוץ המפרשים בחלונית הצד.
+let bookGenerationsCache: Record<string, string> | null = null;
+function loadBookGenerationsFile(): Record<string, string> {
+  if (!bookGenerationsCache) {
+    try {
+      const file = path.resolve(__dirname, 'assets/dictionaries/bookGenerations.json');
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, string>;
+      bookGenerationsCache = parsed ?? {};
+    } catch {
+      bookGenerationsCache = {};
+    }
+  }
+  return bookGenerationsCache!;
+}
+
+app.get('/api/tools/book-generations', (_req, res) => {
+  try {
+    // המפתח הקנוני: assets/dictionaries/bookGenerations.json (3,300+ כותרות);
+    // טבלאות generation/book_generation ממסד הנתונים מוסיפות וגוברות עליו.
+    const generations: Record<string, string> = { ...loadBookGenerationsFile() };
+    if (isSeforimDbAvailable()) {
+      const rows = queryAll<{ title: string; generation: string }>(
+        'SELECT b.title AS title, g.name AS generation FROM book_generation bg JOIN generation g ON bg.generationId = g.id JOIN book b ON bg.bookId = b.id'
+      );
+      for (const row of rows) {
+        if (row.title && row.generation) generations[row.title] = row.generation;
+      }
+    }
+    res.json({ generations });
+  } catch (err: any) {
+    res.json({ generations: loadBookGenerationsFile(), error: err.message });
+  }
+});
 
 // מילון ארמי-עברי — דירוג כמו rankAramaicMatches בתוכנה
 app.get('/api/tools/aramaic-dictionary', (req, res) => {
