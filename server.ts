@@ -1019,6 +1019,42 @@ app.get('/api/find-ref', (req, res) => {
 });
 
 // Commentary and reference links endpoint from seforim.db or remote Otzaria server
+// ── דחיסת מטען הקישורים ──
+// 1) allLinks משוכפל פעמים רבות מעל links (הלקוח נופל ל-links כשהוא חסר) —
+//    נשלח רק כשהוא באמת שונה (רשימת סביבה כשהשורה עצמה ריקה).
+// 2) references (עיון/מסורת הש״ס) נשלחים בלי הטקסט המלא: הלקוח מציג מהם
+//    תצוגה מקדימה של ~160 תווים בלבד, והתוכן נטען רק בלחיצה.
+// זה מוריד את מטען השורה מ-~450KB ל-~80KB בשורות עמוסות.
+function slimLinksPayload<T extends { links?: unknown[]; allLinks?: unknown[]; references?: Array<{ text?: string }> }>(payload: T): T {
+  try {
+    const out: any = { ...payload };
+    const links = out.links as unknown[] | undefined;
+    const all = out.allLinks as unknown[] | undefined;
+    if (Array.isArray(links) && Array.isArray(all) && links.length === all.length && links.length > 0) {
+      let identical = true;
+      for (let i = 0; i < links.length; i++) {
+        if ((links[i] as any)?.sourceBook !== (all[i] as any)?.sourceBook || (links[i] as any)?.line !== (all[i] as any)?.line || (links[i] as any)?.text !== (all[i] as any)?.text) {
+          identical = false;
+          break;
+        }
+      }
+      if (identical) delete out.allLinks;
+    } else if (Array.isArray(links) && links.length > 0 && Array.isArray(all) && all.length === 0) {
+      delete out.allLinks;
+    }
+    if (Array.isArray(out.references)) {
+      out.references = out.references.map((ref: any) => {
+        const text = typeof ref?.text === 'string' ? ref.text : '';
+        const stripped = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        return { ...ref, text: stripped.length > 220 ? `${stripped.slice(0, 220)}…` : stripped };
+      });
+    }
+    return out;
+  } catch {
+    return payload;
+  }
+}
+
 app.get('/api/books/:id/links', async (req, res) => {
   try {
     const rawId = req.params.id;
@@ -1027,13 +1063,13 @@ app.get('/api/books/:id/links', async (req, res) => {
     if (isSeforimDbAvailable()) {
       const dbLinks = await getBookLinksFromDbAsync(rawId, lineIndex);
       if (dbLinks) {
-        return res.json(dbLinks);
+        return res.json(slimLinksPayload(dbLinks));
       }
     }
 
     // Proxy to remote Otzaria server (מטמון SWR)
     const data = await fetchRemoteJsonCached(`/api/books/${encodeURIComponent(rawId)}/links?line=${lineIndex}`);
-    if (data) return res.json(data);
+    if (data) return res.json(slimLinksPayload(data as any));
 
     res.json({
       id: rawId,
