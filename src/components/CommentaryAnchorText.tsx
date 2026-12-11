@@ -44,6 +44,40 @@ interface CommentaryAnchorTextProps {
   onUnavailable: (message: string) => void;
 }
 
+// ── מטמון משותף לכל הפריטים: בקשת anchors אחת ל-(ספר, שורה) במקום בקשה
+// לכל פריט מפרש שמוצג — בלי זה בחירת שורה מנפצת עשרות בקשות לעשרות ספרים.
+const anchorFetchCache = new Map<string, Promise<{ anchors: ReaderAnchorLink[]; notes: ReaderAnchorNote[]; bookNotes: ContentLineNote[] }>>();
+
+function fetchAnchorDataCached(
+  bookId: number | string,
+  line: number,
+): Promise<{ anchors: ReaderAnchorLink[]; notes: ReaderAnchorNote[]; bookNotes: ContentLineNote[] }> {
+  const key = `${bookId}:${line}`;
+  const cached = anchorFetchCache.get(key);
+  if (cached) return cached;
+  const promise = api.anchors(bookId, line, line)
+    .then(async (anchorResponse) => {
+      const anchors = anchorResponse.anchors ?? [];
+      // רוב שורות המפרשים חסרות סימוני עוגן והערות — בלי בקשת תוכן נוספת.
+      if (!anchors.length) return { anchors, notes: [], bookNotes: [] };
+      const content = await api.content(bookId, line, line);
+      const sourceLine = content.lines?.find((item) => item.lineIndex === line);
+      if (!sourceLine) throw new Error('Commentary source line is unavailable');
+      return {
+        anchors,
+        notes: (sourceLine.notes ?? []).map((note) => ({ charPos: note.charPos, body: note.body })),
+        bookNotes: sourceLine.notes ?? [],
+      };
+    });
+  anchorFetchCache.set(key, promise);
+  promise.catch(() => anchorFetchCache.delete(key));
+  if (anchorFetchCache.size > 400) {
+    const oldest = anchorFetchCache.keys().next().value;
+    if (oldest) anchorFetchCache.delete(oldest);
+  }
+  return promise;
+}
+
 interface AnchorData {
   status: 'loading' | 'ready' | 'error';
   anchors: ReaderAnchorLink[];
@@ -95,46 +129,55 @@ export default function CommentaryAnchorText({
     bookNotes: [],
   });
 
+  // סימונים בטקסט שמצדיקים בכלל בקשת: עוגנים (otzaria:) או הערות שוליים.
+  const scopeRef = useRef<HTMLSpanElement | null>(null);
+  const [nearViewport, setNearViewport] = useState(false);
+  const hasMarkers = html.includes('otzaria:') || html.includes('footnote');
+
+  useEffect(() => {
+    if (!hasMarkers) {
+      setAnchorData({ status: 'ready', anchors: [], notes: [], bookNotes: [] });
+      return;
+    }
+    // טעינה עצלנית: בקשות רק כשהפריט קרוב לתצוגה (רוב הרשימה מתחת לקיפול).
+    const el = scopeRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setNearViewport(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNearViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '800px 0px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMarkers]);
+
   useEffect(() => {
     let cancelled = false;
-    if (!sourceBook || !Number.isSafeInteger(link.line) || link.line < 1) {
-      setAnchorData({ status: 'ready', anchors: [], notes: [], bookNotes: [] });
+    if (!sourceBook || !Number.isSafeInteger(link.line) || link.line < 1 || !nearViewport || !hasMarkers) {
+      if (!sourceBook || !Number.isSafeInteger(link.line) || link.line < 1) {
+        setAnchorData({ status: 'ready', anchors: [], notes: [], bookNotes: [] });
+      }
       return () => { cancelled = true; };
     }
 
     setAnchorData({ status: 'loading', anchors: [], notes: [], bookNotes: [] });
-    void api.anchors(sourceBook.id, link.line, link.line)
-      .then(async (anchorResponse) => {
-        const anchors = anchorResponse.anchors ?? [];
-        // Most commentary lines have neither anchor metadata nor footnotes.
-        // Avoid an extra content request for those lines.
-        if (!anchors.length && !html.includes('footnote')) {
-          if (!cancelled) setAnchorData({ status: 'ready', anchors, notes: [], bookNotes: [] });
-          return;
-        }
-
-        const content = await api.content(sourceBook.id, link.line, link.line);
-        const sourceLine = content.lines?.find((item) => item.lineIndex === link.line);
-        if (!sourceLine) throw new Error('Commentary source line is unavailable');
-        const notes: ReaderAnchorNote[] = (sourceLine.notes ?? []).map((note) => ({
-          charPos: note.charPos,
-          body: note.body,
-        }));
-        if (!cancelled) {
-          setAnchorData({
-            status: 'ready',
-            anchors,
-            notes,
-            bookNotes: sourceLine.notes ?? [],
-          });
-        }
+    void fetchAnchorDataCached(sourceBook.id, link.line)
+      .then((data) => {
+        if (!cancelled) setAnchorData({ status: 'ready', ...data });
       })
       .catch(() => {
         if (!cancelled) setAnchorData({ status: 'error', anchors: [], notes: [], bookNotes: [] });
       });
 
     return () => { cancelled = true; };
-  }, [sourceBook?.id, link.line, html]);
+  }, [sourceBook?.id, link.line, html, nearViewport, hasMarkers]);
 
   const renderedHtml = useMemo(() => {
     if (anchorData.status !== 'ready') return html;
@@ -519,6 +562,7 @@ export default function CommentaryAnchorText({
   return (
     <>
       <span
+        ref={scopeRef}
         data-commentary-anchor-scope="true"
         onPointerOver={handlePointerOver}
         onPointerOut={handlePointerOut}

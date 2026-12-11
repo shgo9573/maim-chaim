@@ -2,12 +2,22 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from 'react-dom';
 import { api, getUid } from '../api';
 import { useApp } from '../store';
-import type { ID, LinksResponse, CommentaryLink, BookItem } from '../types';
+import type { ID, LinksResponse, CommentaryLink, BookItem, ReaderSettings } from '../types';
+
+const COMMENTARY_FONT_OPTIONS = ['NotoRashiHebrew', 'FrankRuhlCLM', 'TaameyDavidCLM', 'KeterYG', 'Shofar', 'Heebo'] as const;
+const FONT_LABELS: Record<string, string> = {
+  NotoRashiHebrew: 'רש״י',
+  FrankRuhlCLM: 'פרנק-ריהל',
+  TaameyDavidCLM: 'טעמי דוד',
+  KeterYG: 'כתר ירושלים',
+  Shofar: 'שופר',
+  Heebo: 'חיביו (מודרני)',
+};
 import { highlight, normalizeHe, processHtml, snippetAround, stripTags, type TextOpts } from '../utils/text';
 import { buildCommentarySearchMatches, commentarySearchResultId, type CommentarySearchMatch } from '../utils/commentarySearch';
 import { Spinner } from './ui';
 import { useDeferredValue } from 'react';
-import { ArrowDown, Book, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, LayoutList, Link2, ListChecks, Maximize2, Minimize2, MoreVertical, PenLine, Scissors, Search, StickyNote, Trash2, X, AlignJustify, ZoomIn, ZoomOut, ArrowUpDown } from 'lucide-react';
+import { ArrowDown, Book, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Settings as SettingsIcon, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, LayoutList, Link2, ListChecks, Maximize2, Minimize2, MoreVertical, PenLine, Scissors, Search, StickyNote, Trash2, X, AlignJustify, ZoomIn, ZoomOut, ArrowUpDown } from 'lucide-react';
 import { fetchBookGenerations, groupByEra, FALLBACK_ERA, type BookGenerations } from '../services/bookGenerations';
 import { findUniqueCommentaryBook, getCommentaryContextMenuActions, hasNikudOrTeamim, removeNikudAndTeamim, type CommentaryContextMenuActionId } from '../utils/commentaryContextMenu';
 import { getPersonalNoteContextMenuActions, type PersonalNoteContextMenuActionId } from '../utils/personalNoteContextMenu';
@@ -153,6 +163,7 @@ export default function CommentaryPanel({
   const [searchOpen, setSearchOpen] = useState(false);
   const [internalSearchMatchId, setInternalSearchMatchId] = useState<string | null>(null);
   const [searchNavIndex, setSearchNavIndex] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [sortOrder, setSortOrder] = useState<'catalog' | 'alphabetic' | 'chronological'>('catalog');
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const [eraFilter, setEraFilter] = useState<string[]>([]);
@@ -1137,9 +1148,9 @@ export default function CommentaryPanel({
     : contextMenuActions;
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-surface">
+    <div className="relative flex h-full min-h-0 flex-col bg-surface">
       {showToolbar && (
-        <div dir="rtl" className="flex h-9 shrink-0 items-center gap-0.5 border-b border-outline-variant bg-surface px-1">
+        <div dir="rtl" className="flex h-9 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-outline-variant bg-surface px-1">
           <button
             type="button"
             onClick={() => setActiveTab('commentators')}
@@ -1252,6 +1263,18 @@ export default function CommentaryPanel({
           >
             <ZoomIn size={16} />
           </button>
+          {activeTab === 'commentators' && (
+            <button
+              type="button"
+              onClick={() => setSettingsOpen((v) => !v)}
+              title="הגדרות תצוגה"
+              aria-label="הגדרות תצוגה"
+              aria-expanded={settingsOpen}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${settingsOpen ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
+            >
+              <SettingsIcon size={16} />
+            </button>
+          )}
           {onClosePane && (
             <button
               type="button"
@@ -1263,6 +1286,97 @@ export default function CommentaryPanel({
               <X size={16} />
             </button>
           )}
+        </div>
+      )}
+
+      {/* הגדרות תצוגה של המפרשים — כמו textDisplayAction בתוכנה */}
+      {showToolbar && activeTab === 'commentators' && settingsOpen && (
+        <div
+          dir="rtl"
+          className="absolute left-2 top-9 z-30 w-72 rounded-xl border border-outline-variant bg-surface p-3 shadow-xl"
+          role="dialog"
+          aria-label="הגדרות תצוגת המפרשים"
+        >
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-sm font-semibold">הגדרות תצוגה</span>
+            <button type="button" onClick={() => setSettingsOpen(false)} aria-label="סגור הגדרות" className="rounded-lg p-1 text-on-variant hover:bg-surface-3">
+              <X size={14} />
+            </button>
+          </div>
+          <label className="mb-2 block">
+            <span className="mb-1 flex items-center justify-between text-xs text-on-variant">
+              גודל גופן מפרשים
+              <span className="tabular-nums">{Math.min(40, Math.max(10, Number(settings.commentaryFontSize) || 17))}px</span>
+            </span>
+            <input
+              type="range"
+              min={10}
+              max={40}
+              step={1}
+              value={Math.min(40, Math.max(10, Number(settings.commentaryFontSize) || 17))}
+              onChange={(e) => updateSettings({ commentaryFontSize: Number(e.target.value) })}
+              className="w-full accent-primary"
+              aria-label="גודל גופן מפרשים"
+            />
+          </label>
+          <label className="mb-2 block">
+            <span className="mb-1 block text-xs text-on-variant">גופן מפרשים</span>
+            <select
+              value={String(settings.commentaryFontFamily || 'NotoRashiHebrew')}
+              onChange={(e) => updateSettings({ commentaryFontFamily: e.target.value })}
+              className="h-8 w-full rounded-lg border border-outline-variant bg-surface-1 px-2 text-xs outline-none focus:border-primary"
+              aria-label="גופן מפרשים"
+            >
+              {COMMENTARY_FONT_OPTIONS.map((f) => (
+                <option key={f} value={f}>{FONT_LABELS[f] ?? f}</option>
+              ))}
+            </select>
+          </label>
+          <label className="mb-2 block">
+            <span className="mb-1 block text-xs text-on-variant">תצוגת ניקוד</span>
+            <select
+              value={String(settings.nikudPolicy || 'all')}
+              onChange={(e) => updateSettings({ nikudPolicy: e.target.value as ReaderSettings['nikudPolicy'] })}
+              className="h-8 w-full rounded-lg border border-outline-variant bg-surface-1 px-2 text-xs outline-none focus:border-primary"
+              aria-label="תצוגת ניקוד"
+            >
+              <option value="all">הצג תמיד</option>
+              <option value="tanakh_only">הצג בתנ״ך</option>
+              <option value="none">אל תציג</option>
+            </select>
+          </label>
+          <div className="flex flex-col gap-1.5">
+            <label className="flex items-center justify-between text-xs">
+              הצגת טעמים
+              <input
+                type="checkbox"
+                checked={settings.showTeamim !== false}
+                onChange={(e) => updateSettings({ showTeamim: e.target.checked })}
+                className="h-4 w-4 accent-primary"
+                aria-label="הצגת טעמים"
+              />
+            </label>
+            <label className="flex items-center justify-between text-xs">
+              הצגת סימני פיסוק
+              <input
+                type="checkbox"
+                checked={settings.showPunctuation !== false}
+                onChange={(e) => updateSettings({ showPunctuation: e.target.checked })}
+                className="h-4 w-4 accent-primary"
+                aria-label="הצגת סימני פיסוק"
+              />
+            </label>
+            <label className="flex items-center justify-between text-xs">
+              דיבור המתחיל
+              <input
+                type="checkbox"
+                checked={settings.showCommentaryMarkers !== false}
+                onChange={(e) => updateSettings({ showCommentaryMarkers: e.target.checked })}
+                className="h-4 w-4 accent-primary"
+                aria-label="דיבור המתחיל"
+              />
+            </label>
+          </div>
         </div>
       )}
 
