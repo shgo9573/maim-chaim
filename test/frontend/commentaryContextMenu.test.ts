@@ -80,3 +80,13 @@ test('פתיחה ברקע פותרת כותרת רק כאשר קיימת התא�
     null,
   );
 });
+
+
+test('דיווח על יעד קישור מוצג רק כשיש הקשר מקור ויעד אמין', () => {
+  const base = { hasSelection: false, hasNikudSelection: false, hasParagraph: true, hasCommentary: true, canOpenInBackground: true };
+  const available = getCommentaryContextMenuActions({ ...base, canReportTarget: true });
+  const unavailable = getCommentaryContextMenuActions({ ...base, canReportTarget: false });
+  assert.equal(available.at(-1)?.id, 'report-link-target');
+  assert.equal(available.at(-1)?.disabled, false);
+  assert.equal(unavailable.some((action) => action.id === 'report-link-target'), false);
+});
