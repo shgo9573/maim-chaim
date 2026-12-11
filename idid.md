@@ -6338,3 +6338,40 @@ Commits חדשים ב־main שנבדקו:
 - נוספה בדיקת יחידה להצגה מותנית של הפעולה. **טרם הורצו בדיקות בפרויקט**: ממשק GitHub Contents אינו סביבת checkout/Node, ולכן יש לאמת ב-CI לאחר ה-commit. לא בוצעה בדיקת דפדפן. אין לייחס לריצה זו הצלחת בדיקות או פריסה.
 - לא שונו מנוע/שירות/חוזה חיפוש, API, Backend, PDF, שרת, DNS או מאגר המקור.
 - המשך: לאמת ב-CI ובדפדפן את זרימת ביטול, שליחה, כשל וניווט בזמן שהדיווח פתוח.
+
+
+## 11 בדצמבר 2026 — משימת שחזור הממשק מהפתיחה ועד הטאבים (ריצה 11)
+
+### אימות נקודת פתיחה
+- ענף היעד אומת כ-`shgo9573/maim-chaim:main`. ה-commit האחרון שנמצא ברשימת commits הוא `980e86531cd8aba67120645f26994fede4d96dcc`; הוא נוגע ל-`server.ts`, `CommentaryAnchorText.tsx` ו-`CommentaryPanel.tsx` (דחיסת payload/מטמון), ולא לשחזור ממשק הפתיחה או הטאבים.
+- `newbugs.md` נקרא: אין כרגע באגי מוצר פתוחים. קיים בו רישום היסטורי של תקלה ב-TypeScript שכבר תוקנה, אך אין להסיק ממנו שהיא עדיין קיימת.
+- `package.json` אומת: בדיקות זמינות הן `npm run lint`, `npm run typecheck:frontend`, `npm run test:frontend`, ו-`npm run build`.
+- GitHub Actions ל-commit `980e86531cd8aba67120645f26994fede4d96dcc`: workflow `Deploy Beta`, ריצה #48797313741, הסתיימה ב-`success`. זו ריצת commit קודם, לא אימות לשינוי שנעשה בריצה זו.
+
+### חקירת המקור לקריאה בלבד
+- נבדקו קובצי מקור ב-`Otzaria/otzaria:dev`: `lib/core/splash_screen.dart`, `lib/app.dart`, `lib/navigation/view/main_window_screen.dart`, `lib/library/view/library_browser.dart`, `lib/tabs/view/split_pane_view.dart`.
+- מסך הפתיחה המקורי הוא שכבת Splash נפרדת בזמן אתחול: סמל 128×128 באטימות 70%, רקע אטום, ערכת צבעי ברירת מחדל light/dark לפני טעינת ההגדרות.
+- מסך המסגרת הראשית מרכיב ניווט, כותרת/סרגל עליון, חלוניות, תצוגות וכרטיסיות; קיימות בו שכבות חלונות וניווט שאינן ניתנות לשחזור באמצעות שינוי צבעים בלבד.
+- הספרייה המקורית בנויה סביב LibraryBrowser, ניווט/פירורי לחם, סרגל פעולות רספונסיבי, תצוגת רשת/רשימה, חלוניות תצוגה מקדימה, בחירה מרובה ותפריטי הקשר.
+- מסך הפיצול המקורי משתמש במבנה CombinedTab ובמפריד גרירה; יש לשחזר התנהגות זו כמודל תצוגה ולא להסתפק בשני אזורי CSS סטטיים.
+- ה-README של המקור מציין רישיון Personal Use License 1.0 לשימוש אישי בלבד. לכן בוצעה חקירת מבנה והתנהגות בלבד; אין להעתיק קוד, נכסים או מימושים מהמאגר המקורי אל האתר ללא הרשאה מתאימה.
+
+### מצב Frontend ב-main שנקרא
+- `src/App.tsx`: קיימים Shell, AppTitleBar, NavRail, LibraryBrowser, ReadingScreen, WorkspaceManager ו-StartupScreen. מסכי ניווט נשמרים mounted כדי לשמר מצב, ומעברי מסך מונפשים.
+- `src/components/StartupScreen.tsx`: כרגע מסך טעינה מינימלי עם סמל האתר 128×128 באטימות 70%; `shouldShowStartupScreen` מכסה טעינת קטלוג ואתחול טאב קריאה ישיר.
+- `src/components/NavRail.tsx`: ניווט צדדי/תחתון רספונסיבי לפי useWindowLayout.
+- `src/components/LibraryBrowser.tsx`: רכיב גדול שכבר כולל רשת, חיפוש, קטגוריות, בחירה, תצוגות מקדימות וניווט; אין להחליפו באופן גורף בלי למפות תחילה את החוזים הפנימיים.
+- `src/components/ReadingScreen.tsx`: קיימים טאבים, גרירה/מיון, מגע, תפריטי טאב, כרטיסיות אנכיות, חלוקה לשתי חלוניות ו-Workspaces. נדרש אימות התנהגות בפועל לפני החלפה או סימון כהשלמה.
+- `src/components/BookViewer.tsx`: קורא הספר והאינטראקציות התלויות בו; לא נערך.
+- הקבצים שנקראו ב-main הם מצב קיים בלבד; לא נבנתה מחדש אף יחידת ממשק בריצה זו.
+
+### תוצאה, מגבלות והחלטת בטיחות
+- לא בוצע שינוי בקוד מוצר ולא נוצר commit קוד. סביבת GitHub Contents מאפשרת קריאה/כתיבה של קבצים אך אינה מספקת checkout, התקנת dependencies, הרצת Node/Vite או דפדפן. אין דרך לאמת יחידת UI לפי דרישת המשתמש (מימוש→הרצה→בדיקה→תיקון) מתוך הסביבה הזמינה.
+- בהתאם לדרישת אי-המצאת תוצאות, נספרו **0 יחידות UI שהושלמו** ו-**0 מחזורי מימוש→הרצה→בדיקה→תיקון**. לא הורצו lint, typecheck, tests או build בריצה זו; אין לייחס לריצת CI הקודמת הצלחה לשינויים חדשים.
+- לא שונו API, backend, אחסון, הרשאות, מנוע/שירות חיפוש, Rust/Tantivy, PDF, שרת, PM2, Nginx, TLS או DNS. מאגר המקור נשאר לקריאה בלבד.
+- לא נגעתי ב-`newbugs.md`, משום שלא שוחזר באג חדש.
+
+### Checkpoint להמשך
+- נקודת הקוד המאומתת: `main`, אחרון שנצפה `980e86531cd8aba67120645f26994fede4d96dcc`; קבצי ה-UI שנקראו: `src/App.tsx`, `src/components/StartupScreen.tsx`, `src/utils/startupScreen.ts`, `src/components/NavRail.tsx`, `src/components/LibraryBrowser.tsx`, `src/components/ReadingScreen.tsx`, `src/components/BookViewer.tsx`.
+- השלב הראשון לביצוע כאשר תהיה סביבת checkout והרצה: לבנות מחדש את יחידת Startup (כולל מצב אתחול, טעינה, כשל/ניסיון חוזר אם קיים בזרימה, light/dark ומעבר למסך הבית), להריץ בדיקות ולתעד תוצאה; אחריה לבנות את מסגרת הבית והניווט, ואז זרימת המעבר והספרייה, ורק לאחר מכן הקורא והטאבים.
+- דרושה סביבת Node עם dependencies וגישה לדפדפן/Playwright שאינה משנה שרת חי, או runner של GitHub Actions שמאפשר להריץ בדיקות UI על branch/commit ייעודי. עד שתהיה סביבת הרצה כזו, אין ליצור commit מוצר לא מאומת.
