@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { api, getUid } from '../api';
 import { useApp } from '../store';
 import type { ID, LinksResponse, CommentaryLink, BookItem } from '../types';
@@ -51,6 +50,9 @@ interface CommentaryContextMenuState {
   selectionEnd?: number;
   sourceBook: string;
   line: number;
+  sourceBookId?: ID;
+  sourceBookTitle?: string;
+  sourceLine?: number;
   itemKey: string;
 }
 
@@ -225,6 +227,9 @@ export default function CommentaryPanel({
       paragraphText: stripTags(processHtml(link.text, opts)).trim(),
       sourceBook,
       line: link.line,
+      sourceBookId: bookId,
+      sourceBookTitle: bookTitle,
+      sourceLine: line,
       itemKey,
     });
     setContextMenuPosition(null);
@@ -541,6 +546,32 @@ export default function CommentaryPanel({
     } else if (action === 'open-commentary-background') {
       closeContextMenu(false);
       openCommentaryInBackground(current.sourceBook, current.line);
+    } else if (action === 'report-link-target') {
+      const details = window.prompt('תאר בקצרה מה שגוי ביעד הקישור:');
+      if (details === null) {
+        closeContextMenu(true);
+        return;
+      }
+      if (!details.trim()) {
+        toast('יש להזין תיאור לפני שליחת הדיווח');
+        closeContextMenu(true);
+        return;
+      }
+      const report = {
+        type: 'reader-link-target',
+        source: { bookId: current.sourceBookId, bookTitle: current.sourceBookTitle, line: current.sourceLine },
+        target: { bookTitle: current.sourceBook, line: current.line },
+        selectedText: current.selectedText.slice(0, 500),
+        commentaryText: current.paragraphText.slice(0, 1000),
+        details: details.trim().slice(0, 1000),
+      };
+      closeContextMenu(false);
+      try {
+        await api.submitFeedback(`דיווח על יעד קישור\\n${JSON.stringify(report, null, 2)}`);
+        toast('הדיווח נשלח. תודה!');
+      } catch (error) {
+        toast(`שליחת הדיווח נכשלה: ${(error as Error).message}`);
+      }
     }
   };
 
@@ -1090,6 +1121,7 @@ export default function CommentaryPanel({
             canOpenInBackground: Boolean(
               library && findUniqueCommentaryBook(library.books, contextMenu.sourceBook),
             ),
+            canReportTarget: Boolean(String(contextMenu.sourceBookId ?? '').trim() && contextMenu.sourceBookTitle?.trim() && contextMenu.sourceBook.trim() && contextMenu.line > 0 && (contextMenu.sourceLine ?? 0) > 0),
           })
     : [];
   const isCommentaryContextMenu = contextMenu?.kind === 'commentary';
