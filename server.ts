@@ -55,6 +55,7 @@ import {
   getDbDiagnosticsReport,
   getBookIdsForCategory,
   queryAll,
+  queryGet,
   searchInBookFromDb,
   getAllowedBookIds,
   getExcludedBookIds,
@@ -315,8 +316,35 @@ async function fetchRemoteOtzaria(path: string, options: RequestInit = {}): Prom
   return fetch(url, {
     ...options,
     headers,
-    signal: options.signal || AbortSignal.timeout(15000)
+    signal: options.signal || AbortSignal.timeout(8000)
   });
+}
+
+// ── מטמון SWR לקריאות נתונים מהשרת המרוחק ──
+// בפריסה ללא מסד מקומי כל קריאת ספר עוברת לשרת המרוחק; בלי מטמון כל
+// ניווט ממתין לרשת. מטמון זיכרון + החזרת ערך ישן במקרה תקלה
+// (stale-while-error) הופכים ניווט חוזר למיידי.
+const remoteJsonCache = new Map<string, { ts: number; data: unknown }>();
+const REMOTE_JSON_TTL = 5 * 60 * 1000;
+
+async function fetchRemoteJsonCached(path: string, ttlMs = REMOTE_JSON_TTL, timeoutMs = 8000): Promise<unknown | null> {
+  const hit = remoteJsonCache.get(path);
+  if (hit && Date.now() - hit.ts < ttlMs) return hit.data;
+  try {
+    const res = await fetchRemoteOtzaria(path, { signal: AbortSignal.timeout(timeoutMs) });
+    if (res.ok) {
+      const data = await res.json();
+      remoteJsonCache.set(path, { ts: Date.now(), data });
+      if (remoteJsonCache.size > 300) {
+        const oldest = remoteJsonCache.keys().next().value;
+        if (oldest) remoteJsonCache.delete(oldest);
+      }
+      return data;
+    }
+  } catch {
+    /* נופל לערך הישן אם קיים */
+  }
+  return hit ? hit.data : null;
 }
 
 function filterBookReferences<T extends { bookId?: number | string; id?: number | string }>(items: T[] | undefined): T[] {
@@ -480,10 +508,9 @@ app.get('/api/library/tree', async (req, res) => {
       return res.json(filterCatalogPayload(remoteLibraryTreeCache));
     }
 
-    // Fetch from remote Otzaria server
-    const remoteRes = await fetchRemoteOtzaria('/api/library/tree');
-    if (remoteRes.ok) {
-      const data = await remoteRes.json();
+    // Fetch from remote Otzaria server (מטמון SWR — עץ הספרייה כמעט סטטי)
+    const data = await fetchRemoteJsonCached('/api/library/tree', 10 * 60 * 1000);
+    if (data) {
       remoteLibraryTreeCache = filterCatalogPayload(data);
       res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
       return res.json(remoteLibraryTreeCache);
@@ -544,9 +571,9 @@ app.get('/api/books/:id/info', async (req, res) => {
     }
 
     if (!remoteLibraryTreeCache) {
-      const remoteRes = await fetchRemoteOtzaria('/api/library/tree');
-      if (remoteRes.ok) {
-        remoteLibraryTreeCache = filterCatalogPayload(await remoteRes.json());
+      const data = await fetchRemoteJsonCached('/api/library/tree', 10 * 60 * 1000);
+      if (data) {
+        remoteLibraryTreeCache = filterCatalogPayload(data);
       } else {
         return res.status(502).json({ error: 'Could not load book information from the catalog server' });
       }
@@ -574,10 +601,9 @@ app.get('/api/books-sorted', async (_req, res) => {
       return res.json(filterBookReferences(remoteBooksSortedCache));
     }
 
-    const remoteRes = await fetchRemoteOtzaria('/api/books-sorted');
-    if (remoteRes.ok) {
-      const data = await remoteRes.json();
-      remoteBooksSortedCache = filterBookReferences(data);
+    const data = await fetchRemoteJsonCached('/api/books-sorted', 10 * 60 * 1000);
+    if (data) {
+      remoteBooksSortedCache = filterBookReferences(data as Array<{ bookId?: number | string; id?: number | string }>);
       res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
       return res.json(remoteBooksSortedCache);
     }
@@ -614,14 +640,11 @@ app.get('/api/books/:id/lines', async (req, res) => {
       return res.status(404).json({ error: 'Book lines not found in local database' });
     }
 
-    // Proxy to remote Otzaria server
-    const remoteRes = await fetchRemoteOtzaria(`/api/books/${encodeURIComponent(rawId)}/lines?start=${startLine}&end=${endLine}`);
-    if (remoteRes.ok) {
-      const data = await remoteRes.json();
-      return res.json(data);
-    }
+    // Proxy to remote Otzaria server (מטמון SWR)
+    const data = await fetchRemoteJsonCached(`/api/books/${encodeURIComponent(rawId)}/lines?start=${startLine}&end=${endLine}`);
+    if (data) return res.json(data);
 
-    res.status(remoteRes.status).json({ error: 'Book lines not found' });
+    res.status(502).json({ error: 'Book lines not found' });
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to load lines', message: err.message });
   }
@@ -653,13 +676,10 @@ app.get('/api/books/:id/content', async (req, res) => {
     if (endLine !== undefined) queryParams.set('end', String(endLine));
     const qs = queryParams.toString() ? `?${queryParams.toString()}` : '';
 
-    const remoteRes = await fetchRemoteOtzaria(`/api/books/${encodeURIComponent(rawId)}/content${qs}`);
-    if (remoteRes.ok) {
-      const data = await remoteRes.json();
-      return res.json(data);
-    }
+    const data = await fetchRemoteJsonCached(`/api/books/${encodeURIComponent(rawId)}/content${qs}`);
+    if (data) return res.json(data);
 
-    res.status(remoteRes.status).json({ error: 'Book content not found' });
+    res.status(502).json({ error: 'Book content not found' });
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to load book content', message: err.message });
   }
@@ -743,12 +763,9 @@ app.get('/api/books/:id/toc', async (req, res) => {
       }
     }
 
-    // Proxy to remote Otzaria server
-    const remoteRes = await fetchRemoteOtzaria(`/api/books/${encodeURIComponent(rawId)}/toc`);
-    if (remoteRes.ok) {
-      const data = await remoteRes.json();
-      return res.json(data);
-    }
+    // Proxy to remote Otzaria server (מטמון SWR — תוכן עניינים סטטי)
+    const data = await fetchRemoteJsonCached(`/api/books/${encodeURIComponent(rawId)}/toc`, 30 * 60 * 1000);
+    if (data) return res.json(data);
 
     res.json({ id: rawId, toc: [] });
   } catch (err: any) {
@@ -1014,12 +1031,9 @@ app.get('/api/books/:id/links', async (req, res) => {
       }
     }
 
-    // Proxy to remote Otzaria server
-    const remoteRes = await fetchRemoteOtzaria(`/api/books/${encodeURIComponent(rawId)}/links?line=${lineIndex}`);
-    if (remoteRes.ok) {
-      const data = await remoteRes.json();
-      return res.json(data);
-    }
+    // Proxy to remote Otzaria server (מטמון SWR)
+    const data = await fetchRemoteJsonCached(`/api/books/${encodeURIComponent(rawId)}/links?line=${lineIndex}`);
+    if (data) return res.json(data);
 
     res.json({
       id: rawId,
@@ -1061,19 +1075,32 @@ app.get('/api/books/:id/commentators', async (req, res) => {
     if (isSeforimDbAvailable()) {
       const commentators = getAllBookCommentatorsFromDb(rawId);
       if (commentators && commentators.length > 0) {
+        // ספירות קישורים לכל מפרש בכל הספר + מספר שורות הספר — לכלל
+        // "מפרשים נדירים" כמו בתוכנה (kRareCommentatorMinLinks=10, >100 שורות)
+        let counts: Record<string, number> = {};
+        let totalLines = 0;
+        try {
+          const countRows = queryAll<{ title: string; cnt: number }>(
+            'SELECT b2.title AS title, COUNT(*) AS cnt FROM link l JOIN book b2 ON b2.id = l.targetBookId WHERE l.bookId = ? GROUP BY b2.title',
+            [Number(rawId)],
+          );
+          for (const row of countRows) counts[row.title] = row.cnt;
+          totalLines = queryGet<{ c: number }>('SELECT COUNT(*) AS c FROM line WHERE bookId = ?', [Number(rawId)])?.c ?? 0;
+        } catch {
+          /* best effort */
+        }
         return res.json({
           bookId: rawId,
-          commentators
+          commentators,
+          counts,
+          totalLines
         });
       }
     }
 
-    // Proxy to remote Otzaria server
-    const remoteRes = await fetchRemoteOtzaria(`/api/books/${encodeURIComponent(rawId)}/commentators`);
-    if (remoteRes.ok) {
-      const data = await remoteRes.json();
-      return res.json(data);
-    }
+    // Proxy to remote Otzaria server (מטמון SWR — רשימת מפרשים סטטית)
+    const data = await fetchRemoteJsonCached(`/api/books/${encodeURIComponent(rawId)}/commentators`, 30 * 60 * 1000);
+    if (data) return res.json(data);
 
     res.json({ bookId: rawId, commentators: [] });
   } catch (err: any) {

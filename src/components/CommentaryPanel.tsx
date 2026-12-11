@@ -7,7 +7,8 @@ import type { ID, LinksResponse, CommentaryLink, BookItem } from '../types';
 import { highlight, normalizeHe, processHtml, snippetAround, stripTags, type TextOpts } from '../utils/text';
 import { buildCommentarySearchMatches, commentarySearchResultId, type CommentarySearchMatch } from '../utils/commentarySearch';
 import { Spinner } from './ui';
-import { ArrowDown, ArrowDownUp, BookOpen, Check, ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, Filter, Link2, ListChecks, ListTree, MoreVertical, PenLine, Scissors, Search, StickyNote, Trash2, X, AlignJustify } from 'lucide-react';
+import { useDeferredValue } from 'react';
+import { ArrowDown, Book, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, LayoutList, Link2, ListChecks, Maximize2, Minimize2, MoreVertical, PenLine, Scissors, Search, StickyNote, Trash2, X, AlignJustify, ZoomIn, ZoomOut, ArrowUpDown } from 'lucide-react';
 import { fetchBookGenerations, groupByEra, FALLBACK_ERA, type BookGenerations } from '../services/bookGenerations';
 import { findUniqueCommentaryBook, getCommentaryContextMenuActions, hasNikudOrTeamim, removeNikudAndTeamim, type CommentaryContextMenuActionId } from '../utils/commentaryContextMenu';
 import { getPersonalNoteContextMenuActions, type PersonalNoteContextMenuActionId } from '../utils/personalNoteContextMenu';
@@ -103,6 +104,7 @@ export default function CommentaryPanel({
   onExpandModeChange,
   showToolbar = true,
   onOpenInNewTab,
+  onClosePane,
   filterPaneOpenSignal,
 }: {
   bookId: ID;
@@ -125,6 +127,8 @@ export default function CommentaryPanel({
   onExpandModeChange?: (mode: Expand) => void;
   showToolbar?: boolean;
   onOpenInNewTab?: () => void;
+  /** סגירת החלונית (כפתור X בשורת הלשוניות, כמו PanelTabHeader בתוכנה). */
+  onClosePane?: () => void;
   /** אות עולה (מונה) לפתיחת חלונית הסינון — "בחר מפרשים מרובים" בתפריט ההקשר של הקורא. */
   filterPaneOpenSignal?: number;
 }) {
@@ -145,9 +149,17 @@ export default function CommentaryPanel({
   // ── מבנה חלונית הצד כמו TabbedCommentaryPanel בתוכנה: מפרשים / קישורים / הערות ──
   const [activeTab, setActiveTab] = useState<'commentators' | 'links' | 'notes'>('commentators');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [sortOrder, setSortOrder] = useState<'catalog' | 'alphabetic'>('catalog');
+  const [internalSearchMatchId, setInternalSearchMatchId] = useState<string | null>(null);
+  const [searchNavIndex, setSearchNavIndex] = useState(0);
+  const [sortOrder, setSortOrder] = useState<'catalog' | 'alphabetic' | 'chronological'>('catalog');
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const [eraFilter, setEraFilter] = useState<string[]>([]);
+  const [typeFilter, setTypeFilter] = useState<string[]>([]);
+  const [selSearchOpen, setSelSearchOpen] = useState(false);
+  const [selSearch, setSelSearch] = useState('');
   const [generations, setGenerations] = useState<BookGenerations | null>(null);
+  // ספירות קישורים למפרש בכל הספר + מספר שורות — לכלל המפרשים הנדירים
+  const [bookStats, setBookStats] = useState<{ counts: Record<string, number>; totalLines: number } | null>(null);
   const [localQ, setLocalQ] = useState('');
   const q = searchQuery ?? localQ;
   const setQ = (value: string) => {
@@ -619,7 +631,11 @@ export default function CommentaryPanel({
     setBookCommentators([]);
     api
       .commentators(bookId)
-      .then((r) => !c && setBookCommentators(r.commentators || []))
+      .then((r) => {
+        if (c) return;
+        setBookCommentators(r.commentators || []);
+        if (r.counts || r.totalLines != null) setBookStats({ counts: r.counts ?? {}, totalLines: r.totalLines ?? 0 });
+      })
       .catch(() => undefined);
     return () => {
       c = true;
@@ -790,7 +806,8 @@ export default function CommentaryPanel({
     return Array.from(s);
   }, [bookCommentators, links, data?.availableCommentators, isTzuratHaDaf]);
 
-  const qn = normalizeHe(q.trim());
+  // defer: הקלדה לא מסננת מיד את כל הרשימה (ביצועים)
+  const qn = normalizeHe(useDeferredValue(q).trim());
   const allowedSet = useMemo(
     () => allowedCommentators == null ? null : new Set(allowedCommentators),
     [allowedCommentators],
@@ -813,31 +830,168 @@ export default function CommentaryPanel({
     return Array.from(groups.entries());
   }, [links, effCat, cat, hidden, allowedSet, allowedCategories, qn]);
 
-  // ── קיבוץ המפרשים לפי דורות (תורה שבכתב, חז"ל, גאונים, ראשונים, אחרונים, מחברי זמננו) ──
-  const eraGroups = useMemo(() => {
-    const grouped = groupByEra(visible.map(([s]) => s), generations);
-    return grouped.map((g) => ({
-      era: g.era,
-      sources: visible.filter(([s]) => g.names.includes(s)) as Array<[string, CommentaryLink[]]>,
+  // ── פאנל הבחירה (CommentatorsSelectionPanel): קבוצות דורות, צ'יפים, מיון,
+  //    'הצג את כל המפרשים' ומפרשים נדירים — כמו בתוכנה הרשמית ──
+  // כלל מפרשים נדירים (kRareCommentatorMinBookLines=100, kRareCommentatorMinLinks=10):
+  // בספרים מעל 100 שורות מפרש עם פחות מ-10 קישורים מוסתר מהבחירה,
+  // אלא אם לשורה הנוכחית יש קישור ממנו.
+  const rareHiddenSources = useMemo(() => {
+    if (!bookStats || bookStats.totalLines <= 100) return new Set<string>();
+    const lineSources = new Set(links.map((l) => l.sourceBook));
+    return new Set(Object.keys(bookStats.counts).filter((t) => (bookStats.counts[t] ?? 0) < 10 && !lineSources.has(t)));
+  }, [bookStats, links]);
+  const selectionSources = useMemo(
+    () => allSources.filter((s) => !rareHiddenSources.has(s)),
+    [allSources, rareHiddenSources],
+  );
+  // קיבוץ המפרשים לפי דורות (buildCommentatorGroups): תורה שבכתב, חז"ל, גאונים,
+  // ראשונים, אחרונים, מחברי זמננו — והשאר ב'שאר מפרשים'
+  const selectionEraGroups = useMemo(() => groupByEra(selectionSources, generations), [selectionSources, generations]);
+  // מיון (BookSortOrder): הסדר הקיים / לפי שם הספר / לפי שנת פטירה.
+  // אין לנו נתוני פטירה — כמו במקור, שנים חסרות שומרות על סדר הקלט.
+  const sortedSelectionGroups = useMemo(() => {
+    if (sortOrder === 'catalog') return selectionEraGroups;
+    const cmp = (a: string, b: string) => {
+      if (sortOrder === 'alphabetic') return normalizeHe(a).localeCompare(normalizeHe(b), 'he');
+      return 0; // chronological: אין שנים — נשאר סדר הקטלוג
+    };
+    return selectionEraGroups.map((g) => ({ era: g.era, names: [...g.names].sort(cmp) }));
+  }, [selectionEraGroups, sortOrder]);
+  // סוגי קישור לפי מפרש — לצ'יפי הסוגים
+  const categoriesBySource = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const l of links) {
+      const arr = m.get(l.sourceBook) ?? [];
+      if (!arr.includes(l.category)) arr.push(l.category);
+      m.set(l.sourceBook, arr);
+    }
+    return m;
+  }, [links]);
+  // 'על <book>': מפרשים ישירים על הספר — 'רשי על בראשית' לבראשית, או מפרש
+  // בלי 'על ...' בשם (תורה שבכתב/תרגום ישיר)
+  const directOnBook = useMemo(() => {
+    const bt = normalizeHe(bookTitle);
+    return new Set(selectionSources.filter((name) => {
+      const n = normalizeHe(name);
+      if (!n.includes(' על ')) return true;
+      const base = n.split(' על ').pop() ?? '';
+      return base === bt || base.startsWith(`${bt} `);
     }));
-  }, [visible, generations]);
-  const [collapsedEras, setCollapsedEras] = useState<Set<string>>(new Set());
-  const eraOpen = (era: string) => !collapsedEras.has(era);
-  const toggleEraOpen = (era: string) => {
-    setCollapsedEras((prev) => {
-      const next = new Set(prev);
-      if (next.has(era)) next.delete(era);
-      else next.add(era);
-      return next;
+  }, [selectionSources, bookTitle]);
+  const selSearchQ = normalizeHe(selSearch.trim());
+  const filteredSelectionGroups = useMemo(() => {
+    return sortedSelectionGroups
+      .map((g) => ({ ...g, names: g.names.filter((name) => {
+        const eraOk = eraFilter.length === 0 || eraFilter.includes(g.era) || (eraFilter.includes(`על ${bookTitle}`) && directOnBook.has(name));
+        const typeOk = typeFilter.length === 0 || (categoriesBySource.get(name)?.some((c) => typeFilter.includes(c)) ?? false);
+        const searchOk = !selSearchQ || normalizeHe(name).includes(selSearchQ);
+        return eraOk && typeOk && searchOk;
+      }) }))
+      .filter((g) => g.names.length > 0);
+  }, [sortedSelectionGroups, eraFilter, typeFilter, selSearchQ, bookTitle, directOnBook, categoriesBySource]);
+  const eraChipItems = useMemo(
+    () => [
+      ...['תורה שבכתב', 'חז"ל', 'גאונים', 'ראשונים', 'אחרונים', 'מחברי זמננו'].filter((era) => selectionEraGroups.some((g) => g.era === era && g.names.length > 0)),
+      `על ${bookTitle}`,
+    ],
+    [selectionEraGroups, bookTitle],
+  );
+  const typeChipItems = useMemo(
+    () => Array.from(new Set(links.map((l) => l.category).filter(Boolean))).map((c) => ({ key: c, label: catLabel(c) })),
+    [links],
+  );
+  const allVisibleSelected = useMemo(
+    () => selectionSources.length > 0 && selectionSources.every((name) => !hidden.has(name)),
+    [selectionSources, hidden],
+  );
+  const setSourceVisible = (name: string, visible: boolean) => {
+    const next = new Set(hidden);
+    if (visible) next.delete(name);
+    else next.add(name);
+    updateBookPreference({ hidden: Array.from(next) });
+  };
+  const toggleAllVisible = (v: boolean) => {
+    if (v) updateBookPreference({ hidden: [] });
+    else updateBookPreference({ hidden: [...selectionSources] });
+  };
+  const eraSelectAllLabel = (era: string) => {
+    switch (era) {
+      case 'תורה שבכתב': return 'הצג את כל התורה שבכתב';
+      case 'חז"ל': return 'הצג את כל חז"ל';
+      case 'גאונים': return 'הצג את כל הגאונים';
+      case 'ראשונים': return 'הצג את כל הראשונים';
+      case 'אחרונים': return 'הצג את כל האחרונים';
+      case 'מחברי זמננו': return 'הצג את כל מחברי זמננו';
+      default: return 'הצג את כל שאר המפרשים';
+    }
+  };
+  const eraAllSelected = (era: string) => {
+    const names = selectionEraGroups.find((g) => g.era === era)?.names ?? [];
+    return names.length > 0 && names.every((n) => !hidden.has(n));
+  };
+  const toggleEraAll = (era: string, v: boolean) => {
+    const names = selectionEraGroups.find((g) => g.era === era)?.names ?? [];
+    const next = new Set(hidden);
+    if (v) for (const n of names) next.delete(n);
+    else for (const n of names) next.add(n);
+    updateBookPreference({ hidden: Array.from(next) });
+  };
+  const toggleEraChip = (chip: string) => {
+    setEraFilter((prev) => (prev.includes(chip) ? prev.filter((c) => c !== chip) : [...prev, chip]));
+  };
+  const toggleTypeChip = (key: string) => {
+    setTypeFilter((prev) => (prev.includes(key) ? prev.filter((c) => c !== key) : [...prev, key]));
+  };
+  const SORT_OPTIONS: Array<{ value: 'catalog' | 'alphabetic' | 'chronological'; label: string }> = [
+    { value: 'catalog', label: 'הסדר הקיים' },
+    { value: 'alphabetic', label: 'לפי שם הספר' },
+    { value: 'chronological', label: 'לפי שנת פטירת המחברים' },
+  ];
+
+  // ── קיפול קבוצות מפרש בתצוגה (expansionStates): כותרת המפרש פותחת/סוגרת,
+  //    כפתור הרחב/כווץ הכל קובע את ברירת המחדל — כמו בתוכנה ──
+  const [groupOpenOverrides, setGroupOpenOverrides] = useState<Map<string, boolean>>(new Map());
+  const [defaultGroupOpen, setDefaultGroupOpen] = useState(true);
+  const allGroupsOpen = visible.every(([src]) => (groupOpenOverrides.has(src) ? groupOpenOverrides.get(src)! : defaultGroupOpen));
+  const toggleAllGroups = useCallback(() => {
+    setDefaultGroupOpen((prev) => {
+      setGroupOpenOverrides(new Map());
+      return !prev;
+    });
+  }, []);
+  const isGroupOpen = (src: string) => (groupOpenOverrides.has(src) ? groupOpenOverrides.get(src)! : defaultGroupOpen);
+  const toggleGroupOpen = (src: string) => {
+    setGroupOpenOverrides((prev) => {
+      const n = new Map(prev);
+      n.set(src, !(groupOpenOverrides.has(src) ? groupOpenOverrides.get(src)! : defaultGroupOpen));
+      return n;
     });
   };
-  // מיון אלפביתי — בתוך כל קבוצת דור (כמו BookSortOrder בתוכנה)
-  const sortedEraGroups = useMemo(
-    () => (sortOrder === 'alphabetic'
-      ? eraGroups.map((g) => ({ ...g, sources: [...g.sources].sort((a, b) => normalizeHe(a[0]).localeCompare(normalizeHe(b[0]), 'he')) }))
-      : eraGroups),
-    [eraGroups, sortOrder],
-  );
+  // 'המפרש הבא': גלילה לכותרת המפרש הבאה מתחת לנקודת הצפייה
+  const scrollToNextCommentator = () => {
+    const container = panelContentRef.current;
+    if (!container) return;
+    const headers = Array.from(container.querySelectorAll<HTMLElement>('[data-commentator-header="true"]'));
+    if (!headers.length) return;
+    const threshold = container.getBoundingClientRect().top + 4;
+    const target = headers.find((h) => h.getBoundingClientRect().top > threshold) ?? headers[0];
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  // ניווט בין תוצאות החיפוש הפנימי (SearchResultNavigator)
+  useEffect(() => {
+    if (!internalSearchMatchId) return;
+    const frame = window.requestAnimationFrame(() => {
+      const target = panelContentRef.current?.querySelector<HTMLElement>(`[data-commentary-search-id="${CSS.escape(internalSearchMatchId)}"]`);
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [internalSearchMatchId]);
+  const navigateSearch = (dir: 1 | -1) => {
+    if (!searchMatches.length) return;
+    const next = (searchNavIndex + dir + searchMatches.length) % searchMatches.length;
+    setSearchNavIndex(next);
+    setInternalSearchMatchId(searchMatches[next].id);
+  };
   // כרטיסיית קישורים — כל הקישורים (פירושים + הפניות/מסורת הש״ס) כרשימה שטוחה
   const linksTabItems = useMemo(() => [...links, ...(data?.references ?? [])], [links, data]);
 
@@ -962,7 +1116,7 @@ export default function CommentaryPanel({
               activeTab === 'commentators' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
             }`}
           >
-            <ListTree size={15} /> מפרשים
+            <Book size={15} /> מפרשים
           </button>
           <button
             type="button"
@@ -987,28 +1141,31 @@ export default function CommentaryPanel({
 
           <div className="flex-1" />
 
+          {/* סרגל הכלים הרשמי (CommentaryPanelToolbar): בחירת מפרשים,
+              הרחב/כווץ את כל המפרשים, פתח כרטיסייה, המפרש הבא, חיפוש.
+              בנוסף: הקטן/הגדל את גודל הטקסט (כמו בלשונית מפרשים בתוכנה). */}
           {activeTab === 'commentators' && (
             <button
               type="button"
               onClick={() => setShowFilter((s) => !s)}
-              title="סינון מפרשים (לכל הספר)"
-              aria-label="סינון מפרשים"
+              title="בחירת מפרשים"
+              aria-label="בחירת מפרשים"
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                showFilter || hidden.size ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
+                showFilter ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
               }`}
             >
-              <Filter size={16} />
+              <LayoutList size={17} />
             </button>
           )}
           {activeTab === 'commentators' && (
             <button
               type="button"
-              onClick={() => setExpand(expand === 'none' ? 'all' : 'none')}
-              title="הרחב/כווץ את כל המפרשים"
-              aria-label="הרחב/כווץ את כל המפרשים"
+              onClick={toggleAllGroups}
+              title={allGroupsOpen ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'}
+              aria-label={allGroupsOpen ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'}
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
             >
-              {expand === 'none' ? <ChevronsUpDown size={16} /> : <ChevronsDownUp size={16} />}
+              {allGroupsOpen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             </button>
           )}
           {onOpenInNewTab && (
@@ -1025,12 +1182,13 @@ export default function CommentaryPanel({
           {activeTab === 'commentators' && (
             <button
               type="button"
-              onClick={() => setSortOrder((o) => (o === 'catalog' ? 'alphabetic' : 'catalog'))}
-              title={sortOrder === 'catalog' ? 'מיון: סדר הופעה (לחץ למיון אלפביתי)' : 'מיון: אלפביתי (לחץ לחזרה לסדר הופעה)'}
-              aria-label="מיון מפרשים"
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${sortOrder === 'alphabetic' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
+              onClick={scrollToNextCommentator}
+              disabled={visible.length === 0}
+              title="המפרש הבא"
+              aria-label="המפרש הבא"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 disabled:pointer-events-none disabled:opacity-40"
             >
-              <ArrowDownUp size={16} />
+              <ArrowDown size={16} />
             </button>
           )}
           {activeTab === 'commentators' && (
@@ -1044,6 +1202,35 @@ export default function CommentaryPanel({
               <Search size={16} />
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => updateSettings({ commentaryFontSize: Math.max(10, Math.round(Number(settings.commentaryFontSize) || 17) - 1) })}
+            title="הקטן את גודל הטקסט"
+            aria-label="הקטן את גודל הטקסט"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
+          >
+            <ZoomOut size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => updateSettings({ commentaryFontSize: Math.min(40, Math.round(Number(settings.commentaryFontSize) || 17) + 1) })}
+            title="הגדל את גודל הטקסט"
+            aria-label="הגדל את גודל הטקסט"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
+          >
+            <ZoomIn size={16} />
+          </button>
+          {onClosePane && (
+            <button
+              type="button"
+              onClick={onClosePane}
+              title="סגור את החלונית"
+              aria-label="סגור את החלונית"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
+            >
+              <X size={16} />
+            </button>
+          )}
         </div>
       )}
 
@@ -1053,58 +1240,179 @@ export default function CommentaryPanel({
             <Search size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-on-variant" />
             <input
               value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-                if (e.target.value && expand === 'all') setExpand('partial');
-              }}
-              placeholder="חיפוש במפרשים המוצגים"
-              className="h-8 w-full rounded-lg border border-outline-variant bg-surface-1 pr-8 pl-7 text-xs outline-none focus:border-primary"
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="חפש בתוך המפרשים המוצגים..."
+              className="h-8 w-full rounded-lg border border-outline-variant bg-surface-1 pr-8 pl-24 text-xs outline-none focus:border-primary"
             />
-            {q && (
-              <button onClick={() => setQ('')} className="absolute left-2 top-1/2 -translate-y-1/2 text-on-variant">
+            <div className="absolute left-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
+              {q.trim() && (
+                <>
+                  <span className="px-1 text-[11px] tabular-nums text-on-variant">{searchMatches.length ? `${Math.min(searchNavIndex + 1, searchMatches.length)}/${searchMatches.length}` : '0/0'}</span>
+                  <button
+                    onClick={() => navigateSearch(-1)}
+                    disabled={!searchMatches.length}
+                    title="התוצאה הקודמת"
+                    aria-label="התוצאה הקודמת"
+                    className="rounded p-0.5 text-on-variant hover:bg-surface-3 disabled:pointer-events-none disabled:opacity-40"
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                  <button
+                    onClick={() => navigateSearch(1)}
+                    disabled={!searchMatches.length}
+                    title="התוצאה הבאה"
+                    aria-label="התוצאה הבאה"
+                    className="rounded p-0.5 text-on-variant hover:bg-surface-3 disabled:pointer-events-none disabled:opacity-40"
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                </>
+              )}
+              <button onClick={() => { setQ(''); setSearchOpen(false); }} title="סגור חיפוש" aria-label="סגור חיפוש" className="rounded p-0.5 text-on-variant hover:bg-surface-3">
                 <X size={14} />
               </button>
-            )}
+            </div>
           </div>
-        </div>
-      )}
-
-      {showToolbar && activeTab === 'commentators' && categories.length > 2 && (
-        <div className="flex gap-1.5 overflow-x-auto border-b border-outline-variant px-3 py-2">
-          {categories.map((c) => (
-            <button
-              key={c}
-              onClick={() => updateBookPreference({ category: c === 'הכל' ? '*' : c })}
-              className={`shrink-0 rounded-lg border px-3 py-1 text-xs transition ${
-                effCat === c ? 'border-transparent bg-sec-container text-on-sec-container' : 'border-outline-variant text-on-variant hover:bg-surface-3'
-              }`}
-            >
-              {catLabel(c)}
-            </button>
-          ))}
         </div>
       )}
 
       {showToolbar && activeTab === 'commentators' && showFilter && (
-        <div className="max-h-48 overflow-y-auto border-b border-outline-variant px-3 py-2">
-          <div className="mb-1.5 flex items-center justify-between text-[11px] text-on-variant">
-            <span>מפרשים בספר זה ({allSources.length}) – הסינון נשמר לספר</span>
-            <span className="flex gap-2">
-              <button onClick={() => updateBookPreference({ hidden: [] })} className="text-primary hover:underline">הצג הכל</button>
-              <button onClick={() => updateBookPreference({ hidden: allSources })} className="text-primary hover:underline">הסתר הכל</button>
-            </span>
+        <div dir="rtl" className="flex min-h-0 flex-1 flex-col border-b border-outline-variant">
+          {/* שורת הצ'יפים: דורות | מפריד | סוגי קישור — שני צירי סינון נפרדים */}
+          <div className="flex items-stretch gap-2 border-b border-outline-variant px-3 py-1.5">
+            <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+              {eraChipItems.map((chip) => (
+                <button
+                  key={chip}
+                  onClick={() => toggleEraChip(chip)}
+                  className={`shrink-0 rounded-lg border px-2.5 py-0.5 text-xs transition ${
+                    eraFilter.includes(chip) ? 'border-transparent bg-sec-container text-on-sec-container' : 'border-outline-variant text-on-variant hover:bg-surface-3'
+                  }`}
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+            <div className="w-px shrink-0 bg-outline-variant" />
+            <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+              {typeChipItems.map((chip) => (
+                <button
+                  key={chip.key}
+                  onClick={() => toggleTypeChip(chip.key)}
+                  className={`shrink-0 rounded-lg border px-2.5 py-0.5 text-xs transition ${
+                    typeFilter.includes(chip.key) ? 'border-transparent bg-sec-container text-on-sec-container' : 'border-outline-variant text-on-variant hover:bg-surface-3'
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {allSources.map((s) => (
+          {/* כותרת 'מפרשים על <book>' + חיפוש נפתח + מיון (NavTreeHeader) */}
+          <div className="flex items-center justify-between border-b border-outline-variant px-3 py-1.5">
+            <span className="text-sm font-semibold">מפרשים על {bookTitle}</span>
+            <div className="relative flex items-center gap-1">
+              {selSearchOpen && (
+                <input
+                  autoFocus
+                  value={selSearch}
+                  onChange={(e) => setSelSearch(e.target.value)}
+                  placeholder="סינון מפרשים..."
+                  className="h-7 w-40 rounded-lg border border-outline-variant bg-surface-1 px-2 text-xs outline-none focus:border-primary"
+                />
+              )}
               <button
-                key={s}
-                onClick={() => toggleSource(s)}
-                className={`rounded-lg border px-2.5 py-0.5 text-xs ${
-                  hidden.has(s) ? 'border-outline-variant text-on-variant line-through opacity-60' : 'border-transparent bg-sec-container text-on-sec-container'
-                }`}
+                type="button"
+                onClick={() => setSelSearchOpen((v) => !v)}
+                title="חיפוש ברשימה"
+                aria-label="חיפוש ברשימה"
+                className={`flex h-7 w-7 items-center justify-center rounded-lg ${selSearchOpen ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
               >
-                {s}
+                <Search size={14} />
               </button>
+              <button
+                type="button"
+                onClick={() => setSortMenuOpen((v) => !v)}
+                title="מיון ספרים ומפרשים"
+                aria-label="מיון ספרים ומפרשים"
+                aria-expanded={sortMenuOpen}
+                className={`flex h-7 w-7 items-center justify-center rounded-lg ${sortOrder !== 'catalog' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
+              >
+                <ArrowUpDown size={14} />
+              </button>
+              {sortMenuOpen && (
+                <div className="absolute left-0 top-8 z-20 w-56 rounded-lg border border-outline-variant bg-surface py-1 shadow-lg">
+                  {SORT_OPTIONS.map((option) => (
+                    <button
+                      key={option.value}
+                      onClick={() => { setSortOrder(option.value); setSortMenuOpen(false); }}
+                      className={`flex w-full items-center justify-between px-3 py-1.5 text-xs hover:bg-surface-3 ${sortOrder === option.value ? 'font-semibold text-primary' : 'text-on-surface'}`}
+                    >
+                      {option.label}
+                      {sortOrder === option.value && <Check size={13} />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          {/* הרשימה: 'הצג את כל המפרשים', כותרות דורות, 'הצג את כל ה<דור>', שורות מפרשים */}
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 py-1.5">
+            {allSources.length === 0 && (
+              <div className="p-6 text-center text-sm text-on-variant">אין מפרשים</div>
+            )}
+            {filteredSelectionGroups.length === 0 && allSources.length > 0 && (
+              <div className="p-6 text-center text-sm text-on-variant">לא נמצאו מפרשים תואמים</div>
+            )}
+            {selectionSources.length > 0 && (
+              <div className="mt-1 flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-surface-3">
+                <button type="button" onClick={() => toggleAllVisible(!allVisibleSelected)} className="min-w-0 flex-1 text-start text-[13px]">
+                  הצג את כל המפרשים
+                </button>
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  onChange={(e) => toggleAllVisible(e.target.checked)}
+                  aria-label="הצג את כל המפרשים"
+                  className="h-4 w-4 shrink-0 accent-primary"
+                />
+              </div>
+            )}
+            {filteredSelectionGroups.map((g) => (
+              <div key={g.era}>
+                <div className="mt-2 px-1.5 text-[11px] font-bold text-on-variant">{g.era}</div>
+                <div className="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-surface-3">
+                  <button type="button" onClick={() => toggleEraAll(g.era, !eraAllSelected(g.era))} className="min-w-0 flex-1 truncate text-start text-[13px]">
+                    {eraSelectAllLabel(g.era)}
+                  </button>
+                  <input
+                    type="checkbox"
+                    checked={eraAllSelected(g.era)}
+                    onChange={(e) => toggleEraAll(g.era, e.target.checked)}
+                    aria-label={eraSelectAllLabel(g.era)}
+                    className="h-4 w-4 shrink-0 accent-primary"
+                  />
+                </div>
+                {g.names.map((name) => (
+                  <div key={name} className="flex items-center justify-between rounded-lg px-4 py-1 hover:bg-surface-3">
+                    <button
+                      type="button"
+                      onClick={() => setSourceVisible(name, hidden.has(name))}
+                      className={`min-w-0 flex-1 truncate text-start text-[13px] ${hidden.has(name) ? 'text-on-variant' : ''}`}
+                      title={name}
+                    >
+                      {name}
+                    </button>
+                    <input
+                      type="checkbox"
+                      checked={!hidden.has(name)}
+                      onChange={(e) => setSourceVisible(name, e.target.checked)}
+                      aria-label={name}
+                      className="h-4 w-4 shrink-0 accent-primary"
+                    />
+                  </div>
+                ))}
+              </div>
             ))}
           </div>
         </div>
@@ -1275,7 +1583,7 @@ export default function CommentaryPanel({
         </>
         )}
 
-        {activeTab === 'commentators' && (
+        {activeTab === 'commentators' && !showFilter && (
         <>
         {loading && !data && <Spinner />}
         {error && <div className="text-sm text-error">{error}</div>}
@@ -1284,31 +1592,34 @@ export default function CommentaryPanel({
         )}
         {usingAll && visible.length > 0 && <div className="mb-2 text-xs text-on-variant">מפרשים בסביבת השורה</div>}
         <div style={{ opacity: loading ? 0.5 : 1 }} className="transition-opacity">
-          {sortedEraGroups.map((group) => (
-            <section key={group.era} className="mb-4">
+          {/* רשימת תצוגה: קבוצות לפי מפרש בלבד (בלי כותרות דורות) —
+              כותרת קבוצה כמו _CommentaryGroupHeader: חץ מתרחב + כותרת מודגשת */}
+          {visible.map(([src, items]) => (
+            <section
+              key={src}
+              className="mb-1"
+              style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 300px' }}
+            >
               <button
-                onClick={() => toggleEraOpen(group.era)}
-                className="mb-1 flex w-full items-center gap-1 rounded-lg text-start"
+                type="button"
+                data-commentator-header="true"
+                onClick={() => toggleGroupOpen(src)}
+                aria-expanded={isGroupOpen(src)}
+                className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-start hover:bg-surface-3/60"
               >
-                {eraOpen(group.era) ? <ChevronUp size={18} className="shrink-0 text-on-variant" /> : <ChevronDown size={18} className="shrink-0 text-on-variant" />}
-                <span className="text-sm font-bold">{group.era}</span>
-                <span className="text-[11px] font-normal text-on-variant">({group.sources.length})</span>
+                {isGroupOpen(src) ? (
+                  <ChevronDown size={20} className="shrink-0 text-on-variant opacity-60" />
+                ) : (
+                  <ChevronLeft size={20} className="shrink-0 text-on-variant opacity-60" />
+                )}
+                <span
+                  className="min-w-0 flex-1 truncate font-bold"
+                  style={{ fontSize: Math.max(12, Math.round(settings.commentaryFontSize * 0.85)), fontFamily: fontStack(settings.commentaryFontFamily) }}
+                >
+                  {src}
+                </span>
               </button>
-              {eraOpen(group.era) && group.sources.map(([src, items]) => (
-            <section key={src} className="mb-5">
-              <button
-                onClick={() => openBookByTitle(src, items[0].line)}
-                onAuxClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
-                  if (event.button !== 1) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  openCommentaryInBackground(src, items[0].line);
-                }}
-                className="mb-1.5 block text-start text-sm font-bold text-primary hover:underline"
-              >
-                {src}
-              </button>
-              {items.map((l, i) => {
+              {isGroupOpen(src) && items.map((l, i) => {
                 const k = itemKey(src, i);
                 return (
                   <div
@@ -1365,7 +1676,7 @@ export default function CommentaryPanel({
                       handleCommentaryLinkClickCapture(event);
                     }}
                     onAuxClickCapture={handleCommentaryLinkAuxClickCapture}
-                    className={`book-text group relative mb-2 border-r-2 border-outline-variant py-0.5 pr-3 pl-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${selectedSearchMatchId === commentarySearchResultId(l, linkIndexes.get(l) ?? i) ? 'rounded-lg bg-sec-container/30 outline outline-1 outline-primary/40' : ''}`}
+                    className={`book-text group relative mb-2 border-r-2 border-outline-variant py-0.5 pr-3 pl-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${i < items.length - 1 ? 'border-b border-outline-variant/50 pb-3 ' : ''}${(selectedSearchMatchId ?? internalSearchMatchId) === commentarySearchResultId(l, linkIndexes.get(l) ?? i) ? 'rounded-lg bg-sec-container/30 outline outline-1 outline-primary/40' : ''}`}
                     style={{ fontFamily: fontStack(settings.commentaryFontFamily), fontSize: settings.commentaryFontSize, lineHeight: 1.55 }}
                   >
                     <button
@@ -1401,8 +1712,6 @@ export default function CommentaryPanel({
                   </div>
                 );
               })}
-            </section>
-              ))}
             </section>
           ))}
         </div>

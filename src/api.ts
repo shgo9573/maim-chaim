@@ -121,7 +121,7 @@ export const api = {
   },
   commentators: (id: ID) => {
     if (isExcludedBook({ id })) return Promise.reject(new Error(EXCLUDED_BOOK_NOTICE));
-    return request<{ commentators: string[] }>(`/books/${enc(id)}/commentators`);
+    return request<{ commentators: string[]; counts?: Record<string, number>; totalLines?: number }>(`/books/${enc(id)}/commentators`);
   },
 
   search: async (params: Record<string, unknown>): Promise<SearchResponse> => {
