@@ -5,6 +5,7 @@ export type CommentaryContextMenuActionId =
   | 'copy-paragraph'
   | 'open-commentary'
   | 'open-commentary-background'
+  | 'report-book-error'
   | 'report-link-target';
 
 export interface CommentaryContextMenuAction {
@@ -19,6 +20,7 @@ export interface CommentaryContextMenuAvailability {
   hasParagraph: boolean;
   hasCommentary: boolean;
   canOpenInBackground: boolean;
+  canReportBookError?: boolean;
   canReportTarget?: boolean;
 }
 
@@ -90,6 +92,16 @@ export function getCommentaryContextMenuActions(
       disabled: !availability.canOpenInBackground,
     },
   );
+
+  if (availability.canReportBookError) {
+    // מקור: lib/text_book/view/commentary_list_base.dart — הפעולה זמינה רק כאשר
+    // יש טקסט מסומן שעליו מדווחים.
+    actions.push({
+      id: 'report-book-error',
+      label: 'דווח על טעות בספר',
+      disabled: !availability.hasSelection,
+    });
+  }
 
   if (availability.canReportTarget) {
     actions.push({ id: 'report-link-target', label: 'דווח על יעד הקישור', disabled: false });

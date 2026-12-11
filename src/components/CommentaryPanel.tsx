@@ -20,6 +20,8 @@ import { useDeferredValue } from 'react';
 import { ArrowDown, Book, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Settings as SettingsIcon, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, LayoutList, Link2, ListChecks, Maximize2, Minimize2, MoreVertical, PenLine, Scissors, Search, StickyNote, Trash2, X, AlignJustify, ZoomIn, ZoomOut, ArrowUpDown } from 'lucide-react';
 import { fetchBookGenerations, groupByEra, FALLBACK_ERA, type BookGenerations } from '../services/bookGenerations';
 import { findUniqueCommentaryBook, getCommentaryContextMenuActions, hasNikudOrTeamim, removeNikudAndTeamim, type CommentaryContextMenuActionId } from '../utils/commentaryContextMenu';
+import ErrorReportDialog from './ErrorReportDialog';
+import type { BookErrorReportContext } from '../utils/errorReport';
 import { getPersonalNoteContextMenuActions, type PersonalNoteContextMenuActionId } from '../utils/personalNoteContextMenu';
 import { getPersonalNoteEditorContextMenuActions, type PersonalNoteEditorContextMenuActionId } from '../utils/personalNoteEditorContextMenu';
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
@@ -190,6 +192,8 @@ export default function CommentaryPanel({
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
   const noteEditorRef = useRef<HTMLTextAreaElement>(null);
   const [contextMenu, setContextMenu] = useState<CommentaryContextMenuState | null>(null);
+  // הקשר דיווח על טעות בספר — קפוא בעת פתיחת הדיאלוג (מקור: ErrorReportHelper.showErrorReportDialog).
+  const [bookErrorReportContext, setBookErrorReportContext] = useState<BookErrorReportContext | null>(null);
   const [contextMenuPosition, setContextMenuPosition] = useState<{ left: number; top: number; maxWidth: number; maxHeight: number } | null>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
   const panelContentRef = useRef<HTMLDivElement>(null);
@@ -583,6 +587,16 @@ export default function CommentaryPanel({
       } catch (error) {
         toast(`שליחת הדיווח נכשלה: ${(error as Error).message}`);
       }
+    } else if (action === 'report-book-error') {
+      // מקור: lib/text_book/view/commentary_list_base.dart — הספר המדווח הוא ספר
+      // המפרש שתוכנו מוצג, שורת הדיווח היא שורת הקישור, והטקסט המסומן נאסף
+      // בעת פתיחת התפריט. ההקשר קפוא ואינו מושפע מניווט מאוחר.
+      setBookErrorReportContext({
+        bookTitle: current.sourceBook,
+        line: current.line,
+        selectedText: current.selectedText,
+      });
+      closeContextMenu(false);
     }
   };
 
@@ -1132,6 +1146,7 @@ export default function CommentaryPanel({
             canOpenInBackground: Boolean(
               library && findUniqueCommentaryBook(library.books, contextMenu.sourceBook),
             ),
+            canReportBookError: Boolean(contextMenu.sourceBook),
             canReportTarget: Boolean(String(contextMenu.sourceBookId ?? '').trim() && contextMenu.sourceBookTitle?.trim() && contextMenu.sourceBook.trim() && contextMenu.line > 0 && (contextMenu.sourceLine ?? 0) > 0),
           })
     : [];
@@ -1967,6 +1982,21 @@ export default function CommentaryPanel({
           ))}
         </div>,
         document.body,
+      )}
+      {bookErrorReportContext && (
+        <ErrorReportDialog
+          context={bookErrorReportContext}
+          onSubmit={async (message) => {
+            try {
+              await api.submitFeedback(message);
+              toast('הדיווח נשלח. תודה!');
+              setBookErrorReportContext(null);
+            } catch (error) {
+              toast(`שליחת הדיווח נכשלה: ${(error as Error).message}`);
+            }
+          }}
+          onClose={() => setBookErrorReportContext(null)}
+        />
       )}
     </div>
   );

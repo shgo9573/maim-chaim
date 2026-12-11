@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlignJustify, ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Filter, Hash, Info, Languages, Link2, MessageSquareText, MoreHorizontal, Navigation, PanelBottom, PanelRight, PanelRightClose, PanelRightOpen, Printer, RotateCcw, ScrollText, Search, TextSearch, TextQuote, X, Copy, ZoomIn, ZoomOut } from 'lucide-react';
+import { AlignJustify, AlertCircle, ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Filter, Hash, Info, Languages, Link2, MessageSquareText, MoreHorizontal, Navigation, PanelBottom, PanelRight, PanelRightClose, PanelRightOpen, Printer, RotateCcw, ScrollText, Search, TextSearch, TextQuote, X, Copy, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import { useWindowLayout } from '../hooks/useWindowLayout';
@@ -7,6 +7,8 @@ import type { BookItem, BookTab, ContentLine, TocEntry } from '../types';
 import { buildDeepLink, highlight, highlightWords, processHtml, stripTags, type TextOpts } from '../utils/text';
 import BookSidebar from './BookSidebar';
 import BookInfoDialog from './BookInfoDialog';
+import ErrorReportDialog from './ErrorReportDialog';
+import type { BookErrorReportContext } from '../utils/errorReport';
 import CommentaryPanel, { catLabel, fontStack } from './CommentaryPanel';
 import { EmptyState, IconBtn, Spinner } from './ui';
 import { hebrewNumber, masechtaForName, parseDafRef } from '../utils/talmud';
@@ -218,6 +220,8 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const [selected, setSelected] = useState<number | null>(null);
   const [selMenu, setSelMenu] = useState<SelMenu | null>(null);
   const [contextMenu, setContextMenu] = useState<ReaderContextMenu | null>(null);
+  // הקשר דיווח על טעות בספר — קפוא בעת פתיחת הדיאלוג (מקור: ErrorReportHelper.showErrorReportDialog).
+  const [bookErrorReportContext, setBookErrorReportContext] = useState<BookErrorReportContext | null>(null);
   const [commentaryMenuExpanded, setCommentaryMenuExpanded] = useState(false);
   const [commentaryMenuStatus, setCommentaryMenuStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
   const [commentaryMenuItems, setCommentaryMenuItems] = useState<ReturnType<typeof groupReaderCommentaryLinks>>([]);
@@ -2683,6 +2687,28 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
               <Bookmark size={18} /> הוסף סימניה לקטע זה
             </button>
 
+            {/* מקור: lib/text_book/view/page_shape/simple_text_viewer.dart — פעולת
+                «דווח על טעות בספר» בתפריט הטקסט הראשי עבור ספר רשמי. ההקשר נאסף
+                ונקפא בעת פתיחת התפריט: ספר המקור, שורת הפסקה ומראה המקום שלה,
+                והטקסט המסומן. */}
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right hover:bg-surface-3 focus:bg-surface-3 focus:outline-none"
+              onClick={() => {
+                const reportedLine = lines.find((item) => item.lineIndex === contextMenu.line);
+                setBookErrorReportContext({
+                  bookTitle: title,
+                  line: contextMenu.line,
+                  heRef: reportedLine?.heRef || undefined,
+                  selectedText: contextMenu.text,
+                });
+                setContextMenu(null);
+              }}
+            >
+              <AlertCircle size={18} /> דווח על טעות בספר
+            </button>
+
             <button
               ref={commentaryMenuTriggerRef}
               type="button"
@@ -3252,6 +3278,22 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       )}
 
       {infoBook && <BookInfoDialog book={infoBook} onClose={() => setInfoBook(null)} />}
+
+      {bookErrorReportContext && (
+        <ErrorReportDialog
+          context={bookErrorReportContext}
+          onSubmit={async (message) => {
+            try {
+              await api.submitFeedback(message);
+              toast('הדיווח נשלח. תודה!');
+              setBookErrorReportContext(null);
+            } catch (error) {
+              toast(`שליחת הדיווח נכשלה: ${(error as Error).message}`);
+            }
+          }}
+          onClose={() => setBookErrorReportContext(null)}
+        />
+      )}
     </div>
   );
 }
