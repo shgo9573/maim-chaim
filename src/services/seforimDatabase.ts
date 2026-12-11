@@ -199,6 +199,8 @@ function getDatabase() {
     const db = new Database(dbPath, { readonly: true });
     try {
       db.pragma('cache_size = -65536'); // 64MB cache
+      db.pragma('mmap_size = 268435456'); // 256MB mmap — טעינה קרה מהירה יותר
+      db.pragma('temp_store = MEMORY');
       db.pragma('query_only = ON');
     } catch (pe: any) {
       console.warn('[SQLite] Pragma notice:', pe.message);
@@ -290,7 +292,7 @@ export function queryAll<T = any>(sql: string, params: any[] = []): T[] {
 /**
  * Execute SQL query returning single row
  */
-function queryGet<T = any>(sql: string, params: any[] = []): T | null {
+export function queryGet<T = any>(sql: string, params: any[] = []): T | null {
   const db = getDatabase();
   if (!db) return null;
 
