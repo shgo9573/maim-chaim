@@ -274,7 +274,7 @@ export function getDbDiagnosticsReport(): Record<string, any> {
 /**
  * Execute SQL query returning array of rows
  */
-function queryAll<T = any>(sql: string, params: any[] = []): T[] {
+export function queryAll<T = any>(sql: string, params: any[] = []): T[] {
   const db = getDatabase();
   if (!db || !db.prepare) return [];
 
@@ -1271,7 +1271,7 @@ export function getBookLinksFromDb(
       }>([
         'SELECT l.id, ' + connectionTypeExpr + ' AS connectionType, b.id AS targetBookId, ' + linkStartExpr + ' AS linkStart, ' + linkEndExpr + ' AS linkEnd,',
         '       b.title AS targetBookTitle, ' + lineTextExpr('tl') + ' AS targetText,',
-        '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex',
+        '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex AS orderIndex',
         'FROM link l',
         connectionTypeJoin,
         'JOIN book b ON l.targetBookId = b.id',
@@ -1281,7 +1281,7 @@ export function getBookLinksFromDb(
         'UNION ALL',
         'SELECT l.id, ' + connectionTypeExpr + ' AS connectionType, b.id AS targetBookId, ' + linkStartExpr + ' AS linkStart, ' + linkEndExpr + ' AS linkEnd,',
         '       b.title AS targetBookTitle, ' + lineTextExpr('tl') + ' AS targetText,',
-        '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex',
+        '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex AS orderIndex',
         'FROM link l',
         connectionTypeJoin,
         'JOIN book b ON l.sourceBookId = b.id',
@@ -1310,7 +1310,7 @@ export function getBookLinksFromDb(
       }>([
         'SELECT l.id, ' + legacyConnectionTypeExpr + ' AS connectionType,',
         '       b.title AS targetBookTitle, ' + lineTextExpr('tl') + ' AS targetText,',
-        '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex',
+        '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex AS orderIndex',
         'FROM link l',
         'JOIN book b ON b.id = l.sourceBookId',
         'JOIN line tl ON tl.bookId = l.sourceBookId AND tl.lineIndex = l.sourceLineIndex',
@@ -1319,7 +1319,7 @@ export function getBookLinksFromDb(
         'UNION ALL',
         'SELECT l.id, ' + legacyConnectionTypeExpr + ' AS connectionType,',
         '       b.title AS targetBookTitle, ' + lineTextExpr('tl') + ' AS targetText,',
-        '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex',
+        '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex AS orderIndex',
         'FROM link l',
         'JOIN book b ON b.id = l.targetBookId',
         'JOIN line tl ON tl.bookId = l.targetBookId AND tl.lineIndex = l.targetLineIndex',
