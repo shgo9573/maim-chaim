@@ -6494,3 +6494,39 @@ Commits חדשים ב־main שנבדקו:
 - ראש קוד שנצפה ב-main: `7c2ce68857c63c8e33aec91f4f399f87934a3773`; ה-commit האחרון הבא ברצף שנבדק הוא `d179821eda26ba8a9c6d619221ef400817941cc7`. אין commit חדש מהריצה הזו.
 - קבצי המסלול שכבר אומתו סטטית: `StartupScreen.tsx`/`startupScreen.ts`, `App.tsx`, `LibraryBrowser.tsx`, `NavRail.tsx`, `AppTitleBar.tsx`, `ReadingScreen.tsx`, `BookViewer.tsx`, `WorkspaceManager.tsx`.
 - המשך נדרש: להשיג סביבת checkout והרצת Node/Playwright (או runner בדיקות UI מורשה) ואז להתחיל במחזורי מימוש מאומתים. סדר העבודה נשאר: פתיחה → בית/ספרייה → זרימת מעבר → קריאה → טאבים. אין לספור את הסקירה הזו כיחידת בנייה.
+
+
+## 13 בדצמבר 2026 — קיצור מקלדת לדיווח טעות מחלונית המפרשים + בדיקת זרימת מפרשי-על
+
+### נקודת פתיחה ואימות
+- נקראו `idid.md` (הרשומות האחרונות ו«המשך מתועד») ו-`newbugs.md` — אין באגי מוצר פתוחים.
+- המפתח החדש נשמר ב-`/home/z/my-project/.secrets/github_token` (מחוץ למאגר, הרשאות 600) והרשאת הכתיבה אומתה בשיטת ה-probe: יצירת ref זמני `_perm-check-tmp` החזירה 201 ומחיקתו 204.
+- `git fetch origin`: origin/main התקדם ל-`6b7fe63` (מיזוג PR #16). שלושת ה-commits הישנים (a4858aa, cc3ac67, 77ef64e) אינם בהיסטוריית origin אך תוכנם כבר מומש שם (למשל febbb29 — מילון ראשי תיבות) — אין commits מקומיים שלא נדחפו ואין מה לשחזר. הענף המקומי קודם ב-fast-forward ל-`6b7fe63`.
+- CI ב-main לפני השינוי: Deploy Beta על `6b7fe63`, ריצה 49002587317 — success.
+- סביבת הרצה מלאה זמינה: node_modules הותקן מחדש, מסד `seforim.db` מינימלי (בראשית, רש״י על בראשית, ספר החינוך על התורה), שרת production מקומי על פורט 3000 (REMOTE_OTZARIA_URL מנותק) ודפדפן אמיתי (agent-browser).
+
+### איתור הפער והמימוש
+שני פריטים מ-«המשך מתועד» של 12.12, שניהם בתחום המועדף (תפריטי הקשר/מפרשים/קישורים):
+1. קיצור מקלדת ל«דווח על טעות בספר» מחלונית המפרשים (מקור: `lib/shortcuts/shortcut_validator.dart` — reportErrorKey ברירת מחדל ctrl+shift+r; `lib/text_book/view/page_shape/simple_text_viewer.dart` `_handleCommentaryKeyEvent` → CommentaryKeyAction.reportError). עד היום הפעולה הייתה זמינה רק דרך תפריט ההקשר.
+   - `src/utils/commentaryContextMenu.ts`: נוספו `COMMENTARY_REPORT_ERROR_SHORTCUT`, `matchesCommentaryReportShortcut` ו-`resolveCommentaryReportShortcutAction` — הכרעה טהורה: פועל רק עם בחירה לא ריקה בפריט מפרש, שורה תקינה, ספר מדווח יחיד בקטלוג, בלי דיאלוג/תפריט פתוח ובלי מוקד בשדה עריכה.
+   - `src/components/CommentaryPanel.tsx`: לפריטי המפרש נוספו `data-commentary-book` ו-`data-commentary-line`; נוסף מאזין keydown ברמת המסמך שמזהה בחירה בתוך פריט מפרש (selection anchor → `closest('[data-commentary-item]')`), מקפיא את ההקשר ופותח את `ErrorReportDialog` — אותו נתיב כמו תפריט ההקשר. באתר האירוע אינו נבלע כשהפעולה אינה פועלת — קיצור הרענון של הדפדפן נשמר (התאמה מכוונת לפלטפורמת web; במקור האירוע נבלע תמיד).
+2. בדיקת רכיב לזרימת מפרשי-על (checkpoint 3 מ-9.12, עדיין לא בוצע): הלוגיקה האסינכרונית חולצה מהאפקט לפונקציה טהורה `src/utils/superCommentaryFlow.ts` — `runSuperCommentaryFlow`: פתרון הורה יחיד בקטלוג (הורה כפול/חסר מדולג), בניית בקשות לשורות המפרש, Promise.allSettled + `partitionSuperRequestOutcomes`, הרכבה וגזירת כפילויות, ובדיקת ביטול (`isCancelled`) אחרי השלמת הבקשות כך שתשובה מתיישנת לא תוחל על שורה חדשה. `CommentaryPanel.tsx` קורא עכשיו לפונקציה — האפקט קטן וההתנהגות נשמר (setSuperLinks רק כשיש תוצאות; הודעת כשל אחת לכל ספר:שורה).
+- לא שונו: API/payload, backend, מנוע/שירות/חוזה חיפוש, Rust/Tantivy, PDF, שרת, DNS. Otzaria נשאר לקריאה בלבד (עותק lib/ המקומי לבדיקת תנאי הצגה בלבד).
+
+### בדיקות
+- נוסף `test/frontend/superCommentaryFlow.test.ts` (8 בדיקות): הורה מזוהה יחיד — שליפה לכל שורות המפרש והרכבה מלאה; הורה לא חד-משמעי/חסר מדולג ללא בקשות; כשל חלקי (המצליחות נשמרות, failed=1); כשל מלא; שינוי שורה בזמן בקשות פעילות (הבקשות נשלחות, התוצאה נזנחת status=cancelled); קישורים שאינם תלויי-טקסט אינם יוצרים שרשרת; הספר הראשי והמפרש עצמו נשללים מזיהוי מפרש-על; קישור מהורכב שכבר קיים ישירות אינו מתווסף.
+- הורחב `test/frontend/commentaryContextMenu.test.ts` (+3): ברירת המחדל ctrl+shift+r כמו במקור; התאמת הקיצור (r/R, ctrl/meta, השוואת נגד shift חסר, מקש אחר); הכרעת הפעולה ב-11 מצבים (בחירה, פריט, שורה לא תקינה, ספר זר/כפול/קטלוג null, דיאלוג פתוח, שדה עריכה, אין תוכן, אירוע לא תואם).
+- `npm run lint` — עבר. `npm run typecheck:frontend` — עבר. `npm run test:frontend` — 627 עברו, 0 נכשלו. `vite build` — עבר.
+- אימות בדפדפן אמיתי (agent-browser + שרת מקומי על פורט 3000 + seforim.db מינימלי, REMOTE_OTZARIA_URL מנותק):
+  - בראשית נפתח בקורא; פריט רש״י מרונדר עם `data-commentary-book=«רש"י על בראשית»` ו-`data-commentary-line=1`.
+  - בחירת טקסט בפריט המפרש ולחיצת ctrl+shift+r אמיתית — הדיאלוג נפתח עם ההקשר הקפוא: ספר «רש"י על בראשית», מיקום «שורה 1», קטע מצוטט מתוך הבחירה; כפתור השליחה מושבת עד הזנת תיאור.
+  - Escape סוגר את הדיאלוג.
+  - ללא בחירה: אירוע keydown מדומה (document.dispatchEvent) לא פותח דיאלוג ולא נבלע (defaultPrevented=false) — קיצור הרענון של הדפדפן נשמר כמתועד.
+  - לא נצפו שגיאות קונסולה הקשורות בשינוי.
+
+### המשך מתועד
+1. Round-trip בדפדפן של העתקת טקסט כקישור ב-/beta וב-/new, כולל בחירה עם טקסט חוזר באותה שורה, פתיחה ישירה, רענון ו-back/forward (checkpoint 3 מ-12.12).
+2. אימות דפדפן שנותר: Preview, History (סינון שולחן העבודה), Workspaces.
+3. `CommentatorsTabView` (כרטיסיית מפרשים עצמאית) אינו מציע כלל דיווח על טעות בספר — לשקול חיבור בהמשך בהתאם למקור.
+4. טווחי קישורים (index1End/index2End) וספריות user/attached — חסומים עד שינוי חוזה API/תשתית.
+5. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.
