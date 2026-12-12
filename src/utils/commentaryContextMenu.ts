@@ -109,3 +109,11 @@ export function getCommentaryContextMenuActions(
 
   return actions;
 }
+
+/** דיווח על טעות בספר מותר רק לספר קטלוג יחיד ומזוהה; כותרת עמומה או חסרה אינה יעד אמין. */
+export function canReportCommentaryBookError<T extends CommentaryBookRef>(
+  books: readonly T[] | null | undefined,
+  title: string,
+): boolean {
+  return Boolean(books && findUniqueCommentaryBook(books, title));
+}
