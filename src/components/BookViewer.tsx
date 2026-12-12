@@ -1,10 +1,10 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlignJustify, AlertCircle, ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Filter, Hash, Info, Languages, Link2, MessageSquareText, MoreHorizontal, Navigation, PanelBottom, PanelRight, PanelRightClose, PanelRightOpen, Printer, RotateCcw, ScrollText, Search, TextSearch, TextQuote, X, Copy, ZoomIn, ZoomOut } from 'lucide-react';
+import { AlignJustify, AlertCircle, ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, ChevronsLeft, ChevronsRight, ChevronsUp, Download, Filter, Hash, Info, Languages, Link2, MessageSquareText, MoreHorizontal, Navigation, PanelBottom, PanelRight, PanelRightClose, PanelRightOpen, Printer, RotateCcw, ScrollText, Search, TextSearch, TextQuote, X, Copy, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import { useWindowLayout } from '../hooks/useWindowLayout';
 import type { BookItem, BookTab, ContentLine, TocEntry } from '../types';
-import { buildDeepLink, highlight, highlightWords, processHtml, stripTags, type TextOpts } from '../utils/text';
+import { buildDeepLink, highlight, highlightWords, processHtml, stripTags, effectiveHolyName, type TextOpts } from '../utils/text';
 import BookSidebar from './BookSidebar';
 import BookInfoDialog from './BookInfoDialog';
 import ErrorReportDialog from './ErrorReportDialog';
@@ -435,9 +435,9 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                 : settings.showNikud;
             const noteTextOptions: TextOpts = {
               nikud: noteNikud,
-              teamim: settings.showTeamim && noteNikud,
+              teamim: settings.teamimFollowNikud !== false ? noteNikud : settings.showTeamim !== false,
               punctuation: settings.showPunctuation,
-              holyName: settings.holyNameReplacement,
+              holyName: effectiveHolyName(settings),
             };
             let previewHtml = processHtml(noteHtml, noteTextOptions);
             if (databaseNoteIndex !== null) {
@@ -579,6 +579,9 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const bookLayout = settings.perBookSettingsEnabled ? settings.perBookLayoutSettings?.[String(tab.bookId)] : undefined;
   const [commentOpen, setCommentOpen] = useState(() => bookLayout?.commentaryOpen ?? settings.commentaryOpenByDefault ?? settings.commentaryViewMode !== 'inline');
   const [commentWidth, setCommentWidth] = useState(() => bookLayout?.commentaryPanelWidth ?? settings.commentaryPanelWidth ?? 40); // Area(weight: 0.4) במקור
+  // התוכן נשאר בעץ בזמן אנימציית הסגירה (animPanelSlide 300ms) — כמו AdaptiveSidePane
+  const [commentaryRendered, setCommentaryRendered] = useState(commentOpen);
+  const [panelHandleHover, setPanelHandleHover] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(() => bookLayout?.navigationPanelWidth ?? settings.navigationPanelWidth ?? 16);
   const [bodyWidth, setBodyWidth] = useState(0);
   const sidebarLayout = useMemo(() => resolveReaderSidebarLayout(bodyWidth, sidebarWidth), [bodyWidth, sidebarWidth]);
@@ -784,8 +787,10 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
 
   const opts: TextOpts = useMemo(() => {
     const nikud = settings.nikudPolicy === 'none' ? false : settings.nikudPolicy === 'tanakh_only' ? isTanakh && settings.showNikud : settings.showNikud;
-    return { nikud, teamim: settings.showTeamim && nikud, punctuation: settings.showPunctuation, holyName: settings.holyNameReplacement };
-  }, [settings.nikudPolicy, settings.showNikud, settings.showTeamim, settings.showPunctuation, settings.holyNameReplacement, isTanakh]);
+    // טעמי המקרא: "כמו הניקוד" (ברירת המחדל) — נגלים עם הניקוד; אחרת בנפרד
+    const teamim = settings.teamimFollowNikud !== false ? nikud : settings.showTeamim !== false;
+    return { nikud, teamim, punctuation: settings.showPunctuation, holyName: effectiveHolyName(settings) };
+  }, [settings.nikudPolicy, settings.showNikud, settings.teamimFollowNikud, settings.showTeamim, settings.showPunctuation, settings.holyNameReplacement, settings.holyNamesShown, isTanakh]);
   const optsKey = JSON.stringify(opts);
 
   // ---- initial / jump load ----
@@ -1735,6 +1740,15 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   useEffect(() => {
     if (!commentOpen) setCommentatorsFilterSignal(0);
   }, [commentOpen]);
+  // החזקת התוכן 320ms אחרי הסגירה — אנימציית ההחלקה החוצה נראית עד הסוף.
+  useEffect(() => {
+    if (commentOpen) {
+      setCommentaryRendered(true);
+      return;
+    }
+    const t = window.setTimeout(() => setCommentaryRendered(false), 320);
+    return () => window.clearTimeout(t);
+  }, [commentOpen]);
 
   const toggleReaderCommentaryMenu = () => {
     if (!contextMenu) return;
@@ -2013,6 +2027,24 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     closeMenus();
   };
 
+  // ייצוא הספר (reader_export_actions בתוכנה): הורדת כל הטקסט כקובץ
+  const exportBookAsText = useCallback(async () => {
+    try {
+      const data = await api.bookContent(tab.bookId);
+      const body = (data.lines || []).map((l) => stripTags(l.content)).join('\n');
+      const blob = new Blob([`${title}\n\n${body}\n`], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${title}.txt`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast('הספר הורד כקובץ טקסט');
+    } catch {
+      toast('ייצוא הספר נכשל');
+    }
+  }, [tab.bookId, title, toast]);
+
   // ניווט פרקים/קטעים סביב הכותרת (ReaderNavCenter: הדף/פרק הקודם-הבא, הקטע הקודם-הבא)
   const flatToc = useMemo(() => (toc ? [...toc].sort((a, b) => a.index - b.index) : []), [toc]);
   const navToToc = useCallback(
@@ -2287,7 +2319,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           {moreMenuOpen && (
             <>
               <div className="fixed inset-0 z-20" onClick={() => setMoreMenuOpen(false)} />
-              <div className="absolute end-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-lg border border-outline-variant bg-surface-3 py-1 shadow-[0_3px_8px_rgba(0,0,0,0.16)]">
+              <div className="menu-panel absolute end-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-lg border border-outline-variant bg-surface-3 py-1 shadow-[0_3px_8px_rgba(0,0,0,0.16)]">
                 {!navLayout.arrowsInBar && (
                   <>
                     <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); navToToc(-1); }} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3">
@@ -2316,6 +2348,24 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                   className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
                 >
                   <Printer size={17} className="text-on-variant" /> הדפסה
+                </button>
+                <button
+                  onClick={() => { setMoreMenuOpen(false); void exportBookAsText(); }}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                >
+                  <Download size={17} className="text-on-variant" /> ייצוא הספר
+                </button>
+                <button
+                  onClick={() => { setMoreMenuOpen(false); goTo(1); }}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                >
+                  <ChevronsUp size={17} className="text-on-variant" /> תחילת הספר
+                </button>
+                <button
+                  onClick={() => { setMoreMenuOpen(false); goTo(totalRef.current || 999999); }}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                >
+                  <ChevronsDown size={17} className="text-on-variant" /> סוף הספר
                 </button>
                 <button
                   onClick={() => { setMoreMenuOpen(false); setInfoBook({ id: tab.bookId, title, categoryPath: tab.category || '' }); }}
@@ -2403,23 +2453,27 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           </>
         )}
 
-        {commentOpen && !blocked && !waitingForCatalogue && (
+        {commentaryRendered && !blocked && !waitingForCatalogue && (
           <>
             <div
               className={
                 viewMode === 'below'
-                  ? 'absolute inset-x-0 bottom-0 z-10 h-[50%] border-t border-outline-variant shadow-[0_-4px_16px_rgba(0,0,0,0.15)]'
-                  : 'absolute inset-y-0 left-0 z-10 w-[min(360px,88vw)] shadow-xl md:static md:z-auto md:w-[var(--cw)] md:shrink-0 md:shadow-none'
+                  ? `commentary-pane commentary-pane--below absolute inset-x-0 bottom-0 z-10 border-t border-outline-variant shadow-[0_-4px_16px_rgba(0,0,0,0.15)] ${commentOpen ? '' : 'pointer-events-none'}`
+                  : `commentary-pane commentary-pane--side absolute inset-y-0 left-0 z-10 w-[min(360px,88vw)] overflow-hidden shadow-xl md:static md:z-auto md:shrink-0 md:shadow-none ${commentOpen ? '' : 'pointer-events-none'}`
               }
-              style={viewMode === 'below' ? undefined : { ['--cw' as string]: `${commentWidth}%`, order: 3 }}
+              style={
+                viewMode === 'below'
+                  ? { ['--pane-h' as string]: commentOpen ? '50%' : '0px', ['--pane-o' as string]: commentOpen ? 1 : 0 }
+                  : { ['--cw' as string]: `${commentWidth}%`, order: 3, ['--pane-w' as string]: commentOpen ? 'var(--cw)' : '0px', ['--pane-o' as string]: commentOpen ? 1 : 0 }
+              }
             >
-              <CommentaryPanel bookId={tab.bookId} bookTitle={title} line={commentLine} heRef={lines.find((l) => l.lineIndex === commentLine)?.heRef} opts={opts} filterPaneOpenSignal={commentatorsFilterSignal} onOpenInNewTab={() => openCommentatorsInNewTab({ id: tab.bookId, title, categoryPath: tab.category }, commentLine)} />
+              <CommentaryPanel bookId={tab.bookId} bookTitle={title} line={commentLine} heRef={lines.find((l) => l.lineIndex === commentLine)?.heRef} opts={opts} filterPaneOpenSignal={commentatorsFilterSignal} onOpenInNewTab={() => openCommentatorsInNewTab({ id: tab.bookId, title, categoryPath: tab.category }, commentLine)} onClosePane={toggleCommentary} />
             </div>
             {/* מפריד MultiSplitView: אזור גרירה 8px, קו 1.5px במרכז (primary בגרירה) */}
             {viewMode === 'side' && (
               <div
                 onMouseDown={startDrag}
-                className="hidden w-2 shrink-0 cursor-col-resize items-center justify-center md:flex"
+                className={`hidden w-2 shrink-0 cursor-col-resize items-center justify-center transition-opacity duration-200 md:flex ${commentOpen ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
                 style={{ order: 2 }}
                 title="גרור לשינוי רוחב המפרשים"
               >
@@ -2430,23 +2484,24 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
         )}
 
         <div className="relative min-w-0 flex-1" style={{ order: 1 }}>
-          {/* כפתור פתיחה צף של המפרשים (SplitedViewScreen: navigation בצד הסוגריים,
-              36×36, עיגול-20, רקע surface/90 וצל) — מופיע כשהצד סגור בתצוגת מפרשים בצד */}
-          {viewMode === 'side' && !commentOpen && !blocked && !waitingForCatalogue && (
-            <div
-              className="absolute top-2 z-10 rounded-[20px] border border-outline-variant/50 bg-surface/90 shadow-[0_2px_4px_rgba(0,0,0,0.2)]"
-              style={{ left: 8 }}
+          {/* ידית "הצג מפרשים" בשולי המסך (PanelOpenHandle בתוכנה): רצועה 20×80
+              בצד שמאל בעשירית הגובה, מתרחבת ל-48 בריחוף (animPanelOpacity 200ms easeOut),
+              חץ לכיוון התוכן, tooltip 'הצג מפרשים' — מופיעה כשהחלונית סגורה */}
+          {!commentOpen && !blocked && !waitingForCatalogue && (
+            <button
+              type="button"
+              onClick={() => openCommentaryInView(viewMode === 'below' ? 'below' : 'side')}
+              onMouseEnter={() => setPanelHandleHover(true)}
+              onMouseLeave={() => setPanelHandleHover(false)}
+              title="הצג מפרשים"
+              aria-label="הצג מפרשים"
+              className="panel-open-handle absolute z-10 flex h-20 items-center justify-center rounded-r-[40px] border border-outline-variant/50 bg-surface shadow-[0_2px_8px_rgba(0,0,0,0.2)]"
+              style={{ left: 0, top: '10%', width: panelHandleHover ? 48 : 20 }}
             >
-              <button
-                type="button"
-                onClick={() => openCommentaryInView('side')}
-                title="הצג מפרשים בצד"
-                aria-label="הצג מפרשים בצד"
-                className="flex h-9 w-9 items-center justify-center rounded-[20px] text-on-surface hover:bg-hover"
-              >
-                <Navigation size={18} />
-              </button>
-            </div>
+              <span className="flex items-center justify-center">
+                <ChevronRight size={panelHandleHover ? 24 : 18} className="text-on-surface" />
+              </span>
+            </button>
           )}
           <div
             ref={scRef}
@@ -2654,7 +2709,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
             <ReaderCopyAsMenu
               text={contextMenu.text}
               base={opts}
-              replacement={settings.holyNameReplacement === 'יהוה' ? 'קוק' : settings.holyNameReplacement}
+              replacement={effectiveHolyName(settings) === 'יהוה' ? 'קוק' : effectiveHolyName(settings)}
               onCopy={(value, message) => void copy(value, message)}
             />
 

@@ -89,6 +89,16 @@ export interface TextOpts {
 
 const HOLY_RE = /י[\u0591-\u05C7]*ה[\u0591-\u05C7]*ו[\u0591-\u05C7]*ה[\u0591-\u05C7]*/g;
 
+/**
+ * הנוסח האפקטיבי של שמות הקודש בהצגה — כמו בתוכנה (TextDisplayProfileEditor):
+ * המתג המשותף "שמות הקודש" מציג ככתבו ('יהוה'), או מחליף בנוסח המועדף
+ * (הבחירה בהגדרות; 'יקוק' כברירת מחדל כשההעדפה עצמה ככתבו).
+ */
+export function effectiveHolyName(s: { holyNameReplacement: string; holyNamesShown?: boolean }): string {
+  if (s.holyNamesShown !== false) return s.holyNameReplacement || 'יהוה';
+  return s.holyNameReplacement && s.holyNameReplacement !== 'יהוה' ? s.holyNameReplacement : 'יקוק';
+}
+
 export function processHtml(html: string, o: TextOpts): string {
   let out = sanitize(html);
   const needs = !o.nikud || !o.teamim || !o.punctuation || o.holyName !== 'יהוה';

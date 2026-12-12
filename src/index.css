@@ -10,6 +10,9 @@
 @source "./components/AdminStats.tsx";
 @source "./components/BookSidebar.tsx";
 @source "./components/BookViewer.tsx";
+@source "./components/BookInfoDialog.tsx";
+@source "./components/CategoryInfoDialog.tsx";
+@source "./components/TikkunKorim.tsx";
 @source "./components/ReaderNotePreview.tsx";
 @source "./components/ReaderInlineLinkPreview.tsx";
 @source "./components/ReaderContextIconRow.tsx";
@@ -231,6 +234,47 @@ mark.hl {
   to { opacity: 1; transform: none; }
 }
 .fade-in { animation: fadeIn 0.18s ease-out; }
+
+/* ── גופני כתב אשורית (תיקון קוראים) — מהתוכנה: OtzariaAshurit מ־otzaria-ashurit ── */
+@font-face {
+  font-family: 'OtzariaAshurit';
+  src: url('./assets/fonts/OtzariaAshurit-Regular.otf') format('opentype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ── אפקטי פתיחה של חלוניות ודיאלוגים — כמו בתוכנה:
+   showDialog של Flutter: דהיית רקע 150ms + קנה מידה 0.95→1 של הכרטיס (AppMotion.animFast) ── */
+.dialog-backdrop { animation: backdrop-in 150ms ease-out both; }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+.dialog-card { animation: dialog-in 200ms cubic-bezier(0, 0, 0.2, 1) both; }
+@keyframes dialog-in {
+  from { opacity: 0; scale: 0.95; }
+  to   { opacity: 1; scale: 1; }
+}
+
+/* חלונית המפרשים: החלקה (AnimatedSlide animPanelSlide 300ms easeInOut)
+   ודהייה (animPanelOpacity 200ms) — כמו AdaptiveSidePane בתוכנה */
+.commentary-pane {
+  transition:
+    width 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    height 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.commentary-pane--below { height: var(--pane-h, 50%); opacity: var(--pane-o, 1); }
+.commentary-pane--side { opacity: var(--pane-o, 1); }
+@media (min-width: 768px) {
+  .commentary-pane--side { width: var(--pane-w, var(--cw)); }
+}
+/* ידית "הצג מפרשים" בשולי המסך (PanelOpenHandle): התרחבות 20→48 בריחוף,
+   animPanelOpacity 200ms easeOut */
+.panel-open-handle { transition: width 200ms cubic-bezier(0, 0, 0.2, 1); }
+.panel-open-handle span { opacity: 0.6; transition: opacity 150ms ease-out; }
+.panel-open-handle:hover span, .panel-open-handle:focus-visible span { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .dialog-backdrop, .dialog-card, .panel-open-handle, .panel-open-handle span, .commentary-pane { animation: none; transition: none; }
+}
 
 @keyframes readerBookmarkTarget {
   0%, 100% { background-color: transparent; box-shadow: none; }

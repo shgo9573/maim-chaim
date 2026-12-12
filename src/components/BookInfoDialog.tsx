@@ -52,7 +52,9 @@ export default function BookInfoDialog({
     { label: 'תיאור', value: merged.heDesc || '' },
     { label: 'קטגוריה', value: merged.categoryPath || merged.heCategories || '' },
     { label: 'תקופה', value: merged.heEra || '' },
-    { label: 'שנת פרסום', value: merged.pubDate || '' },
+    { label: 'תאריך חיבור', value: merged.compDate || '' },
+    { label: 'מקום חיבור', value: merged.compPlace || '' },
+    { label: 'תאריך פרסום', value: merged.pubDate || '' },
     { label: 'מקום פרסום', value: merged.pubPlace || '' },
     { label: 'סוג קובץ', value: merged.fileType || '' },
     { label: 'מספר ספר בקטלוג', value: String(merged.id) },
@@ -61,10 +63,10 @@ export default function BookInfoDialog({
   ].filter((field) => field.value.trim().length > 0);
 
   return (
-    <div className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/45 p-3 sm:p-5" role="presentation"
+    <div className="dialog-backdrop fixed inset-0 z-[12000] flex items-center justify-center bg-black/45 p-3 sm:p-5" role="presentation"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="book-info-title" dir="rtl"
-        className="flex max-h-[85dvh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface shadow-2xl">
+        className="dialog-card flex max-h-[85dvh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface shadow-2xl">
         <header className="flex shrink-0 items-start gap-3 border-b border-outline-variant px-4 py-3.5 sm:px-5">
           <div className="mt-0.5 rounded-lg bg-primary-container p-2 text-on-primary-container"><BookOpen size={21} /></div>
           <div className="min-w-0 flex-1">

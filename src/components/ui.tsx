@@ -23,10 +23,10 @@ export function Modal({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/25 p-4 pt-[10vh]"
+      className="dialog-backdrop fixed inset-0 z-50 flex items-start justify-center bg-black/25 p-4 pt-[10vh]"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className={`fade-in w-full ${width} overflow-hidden rounded-[28px] bg-surface-2 text-on-surface shadow-2xl`}>
+      <div className={`dialog-card w-full ${width} overflow-hidden rounded-[28px] bg-surface-2 text-on-surface shadow-2xl`}>
         {title && (
           <div className="flex items-center justify-between px-6 pt-5 pb-2">
             <h2 className="text-xl font-medium">{title}</h2>
