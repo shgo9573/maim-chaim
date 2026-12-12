@@ -219,7 +219,8 @@ def main():
     CREATE TABLE category (id INTEGER PRIMARY KEY, parentId INTEGER, title TEXT NOT NULL, orderIndex INTEGER);
     CREATE TABLE source (id INTEGER PRIMARY KEY, name TEXT);
     CREATE TABLE book (id INTEGER PRIMARY KEY, categoryId INTEGER, title TEXT NOT NULL,
-                       orderIndex INTEGER, heShortDesc TEXT, pubDate TEXT, pubPlace TEXT);
+                       orderIndex INTEGER, heShortDesc TEXT, heDesc TEXT, pubDate TEXT, pubPlace TEXT,
+                       compDate TEXT, compPlace TEXT);
     CREATE TABLE author (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
     CREATE TABLE book_author (bookId INTEGER NOT NULL, authorId INTEGER NOT NULL);
     CREATE TABLE line (id INTEGER PRIMARY KEY, bookId INTEGER NOT NULL,
@@ -279,8 +280,8 @@ def main():
                 cur.execute('INSERT INTO author (id, name) VALUES (?,?)', (aid, author))
                 next_author_id += 1
         cur.execute(
-            'INSERT INTO book (id, categoryId, title, orderIndex, heShortDesc, pubDate, pubPlace) VALUES (?,?,?,?,?,?,?)',
-            (book_id, cat_id, title, book_id, m.get('heShortDesc'), m.get('pubDate'), m.get('pubPlace')))
+            'INSERT INTO book (id, categoryId, title, orderIndex, heShortDesc, heDesc, pubDate, pubPlace, compDate, compPlace) VALUES (?,?,?,?,?,?,?,?,?,?)',
+            (book_id, cat_id, title, book_id, m.get('heShortDesc'), m.get('heDesc'), m.get('pubDate'), m.get('pubPlace'), m.get('compDate'), m.get('compPlace')))
         if aid:
             cur.execute('INSERT INTO book_author (bookId, authorId) VALUES (?,?)', (book_id, aid))
         gen = generations.get(title)

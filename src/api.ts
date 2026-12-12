@@ -102,6 +102,11 @@ export const api = {
     if (isExcludedBook({ id })) return Promise.reject(new Error(EXCLUDED_BOOK_NOTICE));
     return request<ContentResponse>(`/books/${enc(id)}/content?start=${start}&end=${end}`);
   },
+  /** הספר המלא — לייצוא (ייצוא הספר בתוכנה) */
+  bookContent: (id: ID): Promise<ContentResponse> => {
+    if (isExcludedBook({ id })) return Promise.reject(new Error(EXCLUDED_BOOK_NOTICE));
+    return request<ContentResponse>(`/books/${enc(id)}/content`);
+  },
   findRef: async (q: string): Promise<FindRefResult[]> => {
     const r = await request<{ results: FindRefResult[] }>(`/find-ref?q=${encodeURIComponent(q)}`);
     return r.results;

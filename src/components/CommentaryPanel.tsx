@@ -5,7 +5,7 @@ import { useApp } from '../store';
 import type { ID, LinksResponse, CommentaryLink, BookItem } from '../types';
 
 // ── סמלי א׳ עם סימנים — העתקה של אייקוני OtzariaIcons (alef_niqqud וכו') ──
-function AlefMarkIcon({ variant, size = 16, className }: { variant: 'nikud' | 'taamim' | 'punctuation' | 'plain'; size?: number; className?: string }) {
+function AlefMarkIcon({ variant, size = 16, className }: { variant: 'nikud' | 'taamim' | 'punctuation' | 'crown' | 'plain'; size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <text x="12" y="15" textAnchor="middle" fontSize="16" fontWeight="600" fill="currentColor" fontFamily="'Noto Rashi Hebrew', 'Frank Ruhl Libre', serif">א</text>
@@ -23,14 +23,22 @@ function AlefMarkIcon({ variant, size = 16, className }: { variant: 'nikud' | 't
           <circle cx="15" cy="19.2" r="1.3" fill="currentColor" />
         </>
       )}
+      {/* alef_crown_24_filled — תגין על ראש הא׳ (שמות הקודש) */}
+      {variant === 'crown' && (
+        <>
+          <path d="M8.1 6.6 7.3 3.9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" fill="none" />
+          <path d="M12 6.1V3.4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" fill="none" />
+          <path d="M15.9 6.6 16.7 3.9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" fill="none" />
+        </>
+      )}
     </svg>
   );
 }
-import { highlight, normalizeHe, processHtml, snippetAround, stripTags, type TextOpts } from '../utils/text';
+import { highlight, normalizeHe, processHtml, snippetAround, stripTags, effectiveHolyName, type TextOpts } from '../utils/text';
 import { buildCommentarySearchMatches, commentarySearchResultId, type CommentarySearchMatch } from '../utils/commentarySearch';
-import { Spinner } from './ui';
+import { Spinner, Switch } from './ui';
 import { useDeferredValue } from 'react';
-import { ArrowDown, Book, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, LayoutList, Link2, ListChecks, Maximize2, Minimize2, MoreVertical, PenLine, Scissors, Search, StickyNote, Trash2, X, AlignJustify, ZoomIn, ZoomOut, ArrowUpDown } from 'lucide-react';
+import { ArrowDown, Book, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, Info, LayoutList, Link2, ListChecks, Maximize2, Minimize2, MoreVertical, PenLine, RotateCcw, Scissors, Search, StickyNote, Trash2, X, AlignJustify, ZoomIn, ZoomOut, ArrowUpDown } from 'lucide-react';
 import { fetchBookGenerations, groupByEra, FALLBACK_ERA, type BookGenerations } from '../services/bookGenerations';
 import { canReportCommentaryBookError, findUniqueCommentaryBook, getCommentaryContextMenuActions, hasNikudOrTeamim, removeNikudAndTeamim, type CommentaryContextMenuActionId } from '../utils/commentaryContextMenu';
 import ErrorReportDialog from './ErrorReportDialog';
@@ -180,6 +188,15 @@ export default function CommentaryPanel({
   const [searchNavIndex, setSearchNavIndex] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sortOrder, setSortOrder] = useState<'catalog' | 'alphabetic' | 'chronological'>('catalog');
+  // Esc סוגר את חלונית תצוגת הטקסט — כמו בתוכנה (TextDisplayPopupPanel)
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') setSettingsOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [settingsOpen]);
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const [eraFilter, setEraFilter] = useState<string[]>([]);
   const [typeFilter, setTypeFilter] = useState<string[]>([]);
@@ -1310,65 +1327,77 @@ export default function CommentaryPanel({
             <AlefMarkIcon variant="nikud" size={18} />
           </button>
 
-          {/* פאנל תצוגת הטקסט (TextDisplayPopupPanel) — האפשרויות שבתוכנה:
-              ניקוד, טעמי המקרא, סימני פיסוק, ציוני המפרשים */}
+          {/* פאנל תצוגת הטקסט (TextDisplayPopupPanel, רוחב 300) — השורות שבתוכנה:
+              ניקוד, טעמי המקרא (כמו הניקוד), סימני פיסוק, ציוני המפרשים, שמות הקודש;
+              Esc סוגר, ושורת הסבר עם איפוס בתחתית */}
           {settingsOpen && (
             <div
               dir="rtl"
-              className="absolute left-2 top-9 z-30 w-72 rounded-xl border border-outline-variant bg-surface p-3 shadow-xl"
+              className="menu-panel absolute left-2 top-9 z-30 w-[300px] rounded-xl border border-outline-variant bg-surface shadow-xl"
               role="dialog"
               aria-label="תצוגת הטקסט"
             >
-              <div className="mb-1 text-[15px] font-bold text-primary">תצוגת הטקסט</div>
-              <div className="mb-2 text-xs text-on-variant">מפרשים</div>
-              <div className="border-t border-outline-variant pt-2" />
-              <div className="flex items-center gap-2 py-1.5">
-                <span className="text-on-variant"><AlefMarkIcon variant="nikud" size={17} /></span>
-                <span className="min-w-0 flex-1 text-[13px]">ניקוד</span>
-                <input
-                  type="checkbox"
-                  checked={(settings.nikudPolicy || 'all') !== 'none'}
-                  onChange={(e) => updateSettings({ nikudPolicy: e.target.checked ? 'all' : 'none' })}
-                  className="h-4 w-4 accent-primary"
-                  aria-label="ניקוד"
-                />
+              <div className="px-3 pb-2 pt-3">
+                <div className="text-[18px] font-bold text-primary">תצוגת הטקסט</div>
+                <div className="mt-0.5 text-xs text-on-variant">מפרשים</div>
               </div>
-              <div className="flex items-center gap-2 py-1.5">
-                <span className="text-on-variant"><AlefMarkIcon variant="taamim" size={17} /></span>
-                <span className="min-w-0 flex-1 text-[13px]">טעמי המקרא</span>
-                <input
-                  type="checkbox"
-                  checked={settings.showTeamim !== false}
-                  onChange={(e) => updateSettings({ showTeamim: e.target.checked })}
-                  className="h-4 w-4 accent-primary"
-                  aria-label="טעמי המקרא"
-                />
+              <div className="border-t border-outline-variant" />
+              <div className="px-2 py-1.5">
+                <div className="flex items-center gap-2 py-1">
+                  <span className="shrink-0 text-on-variant"><AlefMarkIcon variant="nikud" size={17} /></span>
+                  <span className="min-w-0 flex-1 text-[13px]">ניקוד</span>
+                  <Switch checked={(settings.nikudPolicy || 'all') !== 'none'} onChange={(v) => updateSettings({ nikudPolicy: v ? 'all' : 'none' })} />
+                </div>
+                <div className="flex items-center gap-2 py-1">
+                  <span className="shrink-0 text-on-variant"><AlefMarkIcon variant="taamim" size={17} /></span>
+                  <span className="min-w-0 flex-1 text-[13px]">טעמי המקרא</span>
+                  <button
+                    type="button"
+                    onClick={() => updateSettings({ teamimFollowNikud: settings.teamimFollowNikud === false })}
+                    aria-pressed={settings.teamimFollowNikud !== false}
+                    className={`h-7 shrink-0 rounded-full px-3 text-xs transition-colors ${
+                      settings.teamimFollowNikud !== false
+                        ? 'border-[1.5px] border-primary bg-sec-container font-semibold text-primary'
+                        : 'border border-outline-variant text-on-variant hover:bg-surface-3'
+                    }`}
+                  >
+                    כמו הניקוד
+                  </button>
+                  <Switch
+                    checked={settings.teamimFollowNikud !== false ? (settings.nikudPolicy || 'all') !== 'none' : settings.showTeamim !== false}
+                    onChange={(v) => updateSettings({ showTeamim: v, teamimFollowNikud: false })}
+                  />
+                </div>
+                <div className="flex items-center gap-2 py-1">
+                  <span className="shrink-0 text-on-variant"><AlefMarkIcon variant="punctuation" size={17} /></span>
+                  <span className="min-w-0 flex-1 text-[13px]">סימני פיסוק</span>
+                  <Switch checked={settings.showPunctuation !== false} onChange={(v) => updateSettings({ showPunctuation: v })} />
+                </div>
+                <div className="flex items-center gap-2 py-1">
+                  <span className="shrink-0 text-on-variant"><AlefMarkIcon variant="plain" size={17} /></span>
+                  <span className="min-w-0 flex-1 text-[13px]">ציוני המפרשים</span>
+                  <Switch checked={settings.showCommentaryMarkers !== false} onChange={(v) => updateSettings({ showCommentaryMarkers: v })} />
+                </div>
+                <div className="flex items-center gap-2 py-1">
+                  <span className="shrink-0 text-on-variant"><AlefMarkIcon variant="crown" size={17} /></span>
+                  <span className="min-w-0 flex-1 text-[13px]">שמות הקודש</span>
+                  <Switch checked={settings.holyNamesShown !== false} onChange={(v) => updateSettings({ holyNamesShown: v })} />
+                </div>
               </div>
-              <div className="flex items-center gap-2 py-1.5">
-                <span className="text-on-variant"><AlefMarkIcon variant="punctuation" size={17} /></span>
-                <span className="min-w-0 flex-1 text-[13px]">סימני פיסוק</span>
-                <input
-                  type="checkbox"
-                  checked={settings.showPunctuation !== false}
-                  onChange={(e) => updateSettings({ showPunctuation: e.target.checked })}
-                  className="h-4 w-4 accent-primary"
-                  aria-label="סימני פיסוק"
-                />
-              </div>
-              <div className="flex items-center gap-2 py-1.5">
-                <span className="text-on-variant"><AlefMarkIcon variant="plain" size={17} /></span>
-                <span className="min-w-0 flex-1 text-[13px]">ציוני המפרשים</span>
-                <input
-                  type="checkbox"
-                  checked={settings.showCommentaryMarkers !== false}
-                  onChange={(e) => updateSettings({ showCommentaryMarkers: e.target.checked })}
-                  className="h-4 w-4 accent-primary"
-                  aria-label="ציוני המפרשים"
-                />
-              </div>
-              <div className="mt-2 flex items-center gap-2 border-t border-outline-variant pt-2 text-[11px] text-on-variant">
-                <span className="shrink-0">ℹ</span>
-                <span>השינויים נשמרים בהגדרות שלך</span>
+              <div className="border-t border-outline-variant" />
+              <div className="flex items-center gap-2 px-3 py-2 text-[11px] text-on-variant">
+                <Info size={13} className="shrink-0" />
+                <span className="flex-1">השינויים נשמרים בהגדרות שלך</span>
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ nikudPolicy: 'all', showTeamim: true, teamimFollowNikud: true, showPunctuation: true, showCommentaryMarkers: true, holyNamesShown: true })}
+                  className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-on-variant hover:bg-surface-3"
+                  title="איפוס"
+                  aria-label="איפוס תצוגת הטקסט"
+                >
+                  <RotateCcw size={13} />
+                  איפוס
+                </button>
               </div>
             </div>
           )}
@@ -1919,7 +1948,7 @@ export default function CommentaryPanel({
             <ReaderCopyAsMenu
               text={contextMenu.selectedText}
               base={opts}
-              replacement={settings.holyNameReplacement === 'יהוה' ? 'קוק' : settings.holyNameReplacement}
+              replacement={effectiveHolyName(settings) === 'יהוה' ? 'קוק' : effectiveHolyName(settings)}
               onCopy={copyContextText}
             />
           )}

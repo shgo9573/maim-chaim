@@ -441,20 +441,33 @@ export function getCatalogFromDb(): CatalogData | null {
     const bookTitleCol = bookCols.find(c => /title|name/i.test(c)) || 'title';
     const bookOrderCol = bookCols.find(c => /order/i.test(c)) || bookIdCol;
     const bookDescCol = bookCols.find(c => /desc|short/i.test(c));
+    const bookFullDescCol = bookCols.find(c => /^he_?desc$/i.test(c) && c !== bookDescCol);
     const bookPubDateCol = bookCols.find(c => /(pub|publish|publication).*(date|year)|(date|year).*(pub|publish|publication)/i.test(c));
     const bookPubPlaceCol = bookCols.find(c => /(pub|publish|publication).*(place|location|city)|(place|location|city).*(pub|publish|publication)/i.test(c));
+    const bookCompDateCol = bookCols.find(c => /comp.*date|date.*comp/i.test(c));
+    const bookCompPlaceCol = bookCols.find(c => /comp.*place|place.*comp/i.test(c));
 
     const selectDesc = bookDescCol ? `b."${bookDescCol}" AS heShortDesc,` : '';
+    const selectFullDesc = bookFullDescCol ? `b."${bookFullDescCol}" AS heDescFull,` : '';
     const selectPubDate = bookPubDateCol ? `b."${bookPubDateCol}" AS pubDate,` : '';
     const selectPubPlace = bookPubPlaceCol ? `b."${bookPubPlaceCol}" AS pubPlace,` : '';
+    const selectCompDate = bookCompDateCol ? `b."${bookCompDateCol}" AS compDate,` : '';
+    const selectCompPlace = bookCompPlaceCol ? `b."${bookCompPlaceCol}" AS compPlace,` : '';
+    // תקופת הספר (heEra) — מה-generation שממנו המחבר (כמו bookGenerations בתוכנה)
+    const selectEra = getTableColumns('book_generation').length > 0 && getTableColumns('generation').length > 0
+      ? `(SELECT g.name FROM book_generation bg JOIN generation g ON g.id = bg.generationId WHERE bg.bookId = b."${bookIdCol}" LIMIT 1) AS generationName,`
+      : '';
 
     let booksRows: Array<{
       id: number;
       categoryId: number;
       title: string;
       heShortDesc?: string | null;
+      heDescFull?: string | null;
       pubDate?: string | null;
       pubPlace?: string | null;
+      compDate?: string | null;
+      compPlace?: string | null;
       orderIndex?: number;
       author?: string | null;
       generationName?: string | null;
@@ -466,7 +479,7 @@ export function getCatalogFromDb(): CatalogData | null {
       try {
         booksRows = queryAll(`
           SELECT b."${bookIdCol}" AS id, b."${bookCatCol}" AS categoryId, b."${bookTitleCol}" AS title,
-                 ${selectDesc} ${selectPubDate} ${selectPubPlace} b."${bookOrderCol}" AS orderIndex,
+                 ${selectDesc} ${selectFullDesc} ${selectPubDate} ${selectPubPlace} ${selectCompDate} ${selectCompPlace} ${selectEra} b."${bookOrderCol}" AS orderIndex,
                  a.name AS author
           FROM book b
           LEFT JOIN book_author ba ON b."${bookIdCol}" = ba.bookId
@@ -481,7 +494,7 @@ export function getCatalogFromDb(): CatalogData | null {
     if (booksRows.length === 0) {
       booksRows = queryAll(`
         SELECT b."${bookIdCol}" AS id, b."${bookCatCol}" AS categoryId, b."${bookTitleCol}" AS title,
-               ${selectDesc} ${selectPubDate} ${selectPubPlace} b."${bookOrderCol}" AS orderIndex
+               ${selectDesc} ${selectFullDesc} ${selectPubDate} ${selectPubPlace} ${selectCompDate} ${selectCompPlace} ${selectEra} b."${bookOrderCol}" AS orderIndex
         FROM book b
         ORDER BY b."${bookOrderCol}" ASC, b."${bookTitleCol}" ASC
       `);
@@ -506,9 +519,11 @@ export function getCatalogFromDb(): CatalogData | null {
         order: b.orderIndex || 1,
         hasToc: true,
         hasLinks: true,
-        heDesc: b.heShortDesc || '',
+        heDesc: (b.heDescFull || b.heShortDesc || '') as string,
         pubDate: b.pubDate || undefined,
-        pubPlace: b.pubPlace || undefined
+        pubPlace: b.pubPlace || undefined,
+        compDate: b.compDate || undefined,
+        compPlace: b.compPlace || undefined
       };
     });
 

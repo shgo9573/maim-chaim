@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { BookItem, ContentLine, TocEntry } from '../types';
-import { processHtml } from '../utils/text';
+import { processHtml, effectiveHolyName } from '../utils/text';
 import { fontStack } from './CommentaryPanel';
 import { Spinner } from './ui';
 
@@ -76,8 +76,10 @@ export default function TikkunKorim() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookId, entryIndex, toc.length]);
 
-  const textOptsRead = { nikud: true, teamim: true, punctuation: true, holyName: settings.holyNameReplacement };
-  const textOptsPractice = { nikud: false, teamim: false, punctuation: false, holyName: settings.holyNameReplacement };
+  const textOptsRead = { nikud: true, teamim: true, punctuation: true, holyName: effectiveHolyName(settings) };
+  // טור הסת"ם — כמו בתוקנים: אותיות בלבד, בלי ניקוד וטעמים, בכתב אשורית (אוצריא אשורית)
+  const textOptsStam = { nikud: false, teamim: false, punctuation: false, holyName: effectiveHolyName(settings) };
+  const ashuritFont = "'OtzariaAshurit', 'Frank Ruhl Libre', serif";
   const font = fontStack(settings.fontFamily);
 
   return (
@@ -149,17 +151,18 @@ export default function TikkunKorim() {
           <div className="mx-auto max-w-[1100px]">
             {lines.map((line) => (
               <div key={line.lineIndex} className="tikkun-row mb-3 grid grid-cols-2 gap-3 rounded-lg">
+                {/* טור הסת"ם — כתב אשורית (בצד אחד), כמו בתיקון המודפס ובתוכנה */}
                 <div
                   className="book-text rounded-lg bg-surface px-3 py-2 leading-[1.9] text-on-surface"
-                  style={{ fontFamily: font, fontSize }}
+                  style={{ fontFamily: ashuritFont, fontSize }}
                   dir="rtl"
-                  dangerouslySetInnerHTML={{ __html: processHtml(line.content, textOptsRead) }}
+                  dangerouslySetInnerHTML={{ __html: processHtml(line.content, textOptsStam) }}
                 />
                 <div
                   className="book-text rounded-lg border border-outline-variant/60 bg-surface px-3 py-2 leading-[1.9] text-on-surface"
                   style={{ fontFamily: font, fontSize }}
                   dir="rtl"
-                  dangerouslySetInnerHTML={{ __html: processHtml(line.content, textOptsPractice) }}
+                  dangerouslySetInnerHTML={{ __html: processHtml(line.content, textOptsRead) }}
                 />
               </div>
             ))}

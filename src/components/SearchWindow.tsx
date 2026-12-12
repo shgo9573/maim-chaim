@@ -602,7 +602,7 @@ export default function SearchWindow() {
 
   return (
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/45 p-3 backdrop-blur-[2px]"
+      className="dialog-backdrop fixed inset-0 z-[130] flex items-center justify-center bg-black/45 p-3 backdrop-blur-[2px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) closeSearchWindow();
       }}
@@ -612,7 +612,7 @@ export default function SearchWindow() {
         aria-modal="true"
         aria-labelledby="search-window-title"
         dir="rtl"
-        className="fade-in flex w-full max-w-[720px] flex-col overflow-hidden rounded-2xl border border-outline-variant bg-surface text-on-surface shadow-2xl motion-reduce:animate-none"
+        className="dialog-card flex w-full max-w-[720px] flex-col overflow-hidden rounded-2xl border border-outline-variant bg-surface text-on-surface shadow-2xl motion-reduce:animate-none"
         style={{ height: 'clamp(500px, 84vh, 720px)' }}
       >
         {/* כותרת — AppDialogHeader: תג אייקון, כותרת ומשנה, איקס סגירה */}

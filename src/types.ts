@@ -39,6 +39,8 @@ export interface BookItem {
   heDesc?: string;
   pubDate?: string;
   pubPlace?: string;
+  compDate?: string;
+  compPlace?: string;
 }
 
 export interface CategoryNode {
@@ -229,7 +231,11 @@ export interface ReaderSettings {
   showNikud: boolean;
   nikudPolicy: 'all' | 'none' | 'tanakh_only';
   showTeamim: boolean;
+  /** טעמי המקרא "כמו הניקוד" (TeamimVisibility.followNikud בתוכנה) */
+  teamimFollowNikud: boolean;
   showPunctuation: boolean;
+  /** שמות הקודש — מתג משותף לשם הוי״ה ולשאר השמות (popupTiles) */
+  holyNamesShown: boolean;
   holyNameReplacement: string;
   showCommentaryMarkers: boolean;
   commentaryViewMode: 'auto' | 'side_panel' | 'inline';
@@ -319,7 +325,9 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   showNikud: true,
   nikudPolicy: 'all',
   showTeamim: true,
+  teamimFollowNikud: true,
   showPunctuation: true,
+  holyNamesShown: true,
   holyNameReplacement: 'יהוה',
   showCommentaryMarkers: true,
   commentaryViewMode: 'auto',
