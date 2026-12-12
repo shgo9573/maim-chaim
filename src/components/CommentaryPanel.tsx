@@ -40,7 +40,7 @@ import { Spinner, Switch } from './ui';
 import { useDeferredValue } from 'react';
 import { ArrowDown, Book, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, Info, LayoutList, Link2, ListChecks, Maximize2, Minimize2, MoreVertical, PenLine, RotateCcw, Scissors, Search, StickyNote, Trash2, X, AlignJustify, ZoomIn, ZoomOut, ArrowUpDown } from 'lucide-react';
 import { fetchBookGenerations, groupByEra, FALLBACK_ERA, type BookGenerations } from '../services/bookGenerations';
-import { canReportCommentaryBookError, findUniqueCommentaryBook, getCommentaryContextMenuActions, hasNikudOrTeamim, removeNikudAndTeamim, type CommentaryContextMenuActionId } from '../utils/commentaryContextMenu';
+import { canReportCommentaryBookError, findUniqueCommentaryBook, getCommentaryContextMenuActions, hasNikudOrTeamim, matchesCommentaryReportShortcut, removeNikudAndTeamim, resolveCommentaryReportShortcutAction, type CommentaryContextMenuActionId } from '../utils/commentaryContextMenu';
 import ErrorReportDialog from './ErrorReportDialog';
 import type { BookErrorReportContext } from '../utils/errorReport';
 import { getPersonalNoteContextMenuActions, type PersonalNoteContextMenuActionId } from '../utils/personalNoteContextMenu';
@@ -50,17 +50,13 @@ import { planReaderLinkOpen } from '../utils/readerLinkOpen';
 import { runSingleFlight } from '../utils/readerLinkRequest';
 import { findReaderLinkTocLine, readerAnchorMatches, readerLinkCanOpenInBackground, readerLinkUsesBackgroundTabGesture } from '../utils/readerLinks';
 import { parseReaderAnchorHref } from '../utils/readerAnchors';
-import { isReaderDependentTextLink } from '../utils/readerReferenceContextMenu';
 import {
-  composeSuperCommentaryGroups,
-  dedupeSuperCommentaryLinks,
   isComposedSuperCommentaryLink,
-  parentLinesForCommentary,
-  partitionSuperRequestOutcomes,
   superCommentatorParentsFromLinks,
   type ComposedSuperCommentaryLink,
   type SuperCommentatorInfo,
 } from '../utils/superCommentaryLinks';
+import { runSuperCommentaryFlow } from '../utils/superCommentaryFlow';
 import ReaderCopyAsMenu from './ReaderCopyAsMenu';
 import ReaderActionIcon from './ReaderActionIcon';
 import CommentaryAnchorText from './CommentaryAnchorText';
@@ -798,51 +794,19 @@ export default function CommentaryPanel({
       ...loadedLinks.map((link) => link.sourceBook),
       ...(data?.availableCommentators ?? []),
     ]));
-    // הורי השרשרת: כל ספר מפרש ישיר בשורה שניתן ליישב לספר יחיד בקטלוג.
-    const parents = new Map<string, { bookId: ID; lines: Set<number> }>();
-    for (const link of loadedLinks) {
-      if (!isReaderDependentTextLink(link.category)) continue;
-      const title = link.sourceBook.trim();
-      if (!title || parents.has(title)) continue;
-      const book = findUniqueCommentaryBook(library.books, title);
-      if (!book) continue;
-      parents.set(title, { bookId: book.id, lines: new Set() });
-    }
-    const requests: Array<Promise<{ parentTitle: string; response: LinksResponse }>> = [];
-    for (const [parentTitle, entry] of parents) {
-      for (const parentLine of parentLinesForCommentary(loadedLinks, parentTitle)) {
-        entry.lines.add(parentLine);
-        requests.push(
-          api.links(entry.bookId, parentLine).then((response) => ({ parentTitle, response })),
-        );
-      }
-    }
-    if (requests.length === 0) return;
-    void Promise.allSettled(requests).then((settled) => {
-      if (cancelled) return;
-      // התוצאות שהצליחו נשמרות ומוצגות גם כשחלק מהבקשות נכשלות; הכשלים
-      // מדווחים בהודעה אחת לכל שורה במקום השתקה שקטה.
-      const { fulfilled, failed } = partitionSuperRequestOutcomes(settled);
-      const responsesByParent = new Map<string, LinksResponse[]>();
-      for (const { parentTitle, response } of fulfilled) {
-        const list = responsesByParent.get(parentTitle) ?? [];
-        list.push(response);
-        responsesByParent.set(parentTitle, list);
-      }
-      const groups = composeSuperCommentaryGroups({
-        mainLine: line,
-        mainLinks: loadedLinks,
-        responsesByParent,
-        mainBookTitle: bookTitle,
-        directCommentators,
-      });
-      const composed = dedupeSuperCommentaryLinks(
-        groups.flatMap((group) => group.links),
-        loadedLinks,
-      );
-      if (cancelled) return;
-      if (composed.length > 0) setSuperLinks(composed);
-      if (failed > 0 && !superFailuresNotifiedRef.current.has(`${bookId}:${line}`)) {
+    void runSuperCommentaryFlow({
+      mainLine: line,
+      mainBookTitle: bookTitle,
+      mainLinks: loadedLinks,
+      directCommentators,
+      // הורי השרשרת: כל ספר מפרש ישיר בשורה שניתן ליישב לספר יחיד בקטלוג.
+      resolveBook: (title) => findUniqueCommentaryBook(library.books, title),
+      fetchParentLinks: (bookId, parentLine) => api.links(bookId, parentLine),
+      isCancelled: () => cancelled,
+    }).then((result) => {
+      if (result.status !== 'completed') return;
+      if (result.composed.length > 0) setSuperLinks(result.composed);
+      if (result.failed > 0 && !superFailuresNotifiedRef.current.has(`${bookId}:${line}`)) {
         superFailuresNotifiedRef.current.add(`${bookId}:${line}`);
         toast('חלק מקישורי מפרשי-העל לא נטענו');
       }
@@ -851,6 +815,43 @@ export default function CommentaryPanel({
       cancelled = true;
     };
   }, [library, loadedLinks, line, bookTitle, bookCommentators, data]);
+
+  // מקור: lib/shortcuts/shortcut_validator.dart (reportErrorKey ← ctrl+shift+r) ו-
+  // lib/text_book/view/page_shape/simple_text_viewer.dart (_handleCommentaryKeyEvent →
+  // CommentaryKeyAction.reportError): קיצור המקשים לדיווח על טעות בספר פועל מחלונית
+  // המפרשים כשיש טקסט מסומן בפריט מפרש והספר המדווח מזוהה יחיד בקטלוג. באתר,
+  // בניגוד ליישום שולחני, האירוע אינו נבלע כשהפעולה אינה פועלת — קיצור הרענון
+  // של הדפדפן נשמר למשתמש בכל שאר המקרים.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!matchesCommentaryReportShortcut(event)) return;
+      const targetEl = event.target instanceof Element ? event.target : null;
+      const anchorNode = window.getSelection()?.anchorNode ?? null;
+      const anchorElement = anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement ?? null;
+      const item = anchorElement?.closest<HTMLElement>('[data-commentary-item]') ?? null;
+      const sourceBook = item ? (item.getAttribute('data-commentary-book') || '').trim() : '';
+      const reportLine = item ? Number(item.getAttribute('data-commentary-line')) : Number.NaN;
+      const selectedText = window.getSelection()?.toString() ?? '';
+      const action = resolveCommentaryReportShortcutAction({
+        matches: true,
+        inEditableTarget: Boolean(targetEl?.closest('input, textarea, select, [contenteditable="true"], [data-commentary-context-control]')),
+        dialogOpen: Boolean(contextMenu) || Boolean(bookErrorReportContext) || settingsOpen,
+        hasContainer: Boolean(panelContentRef.current),
+        hasSelection: Boolean(selectedText.trim()),
+        item: item ? { sourceBook, line: reportLine } : null,
+      }, library?.books);
+      if (action !== 'report' || !item) return;
+      // ההקשר קפוא בזמן הקיצור, במקביל לנתיב תפריט ההקשר.
+      event.preventDefault();
+      setBookErrorReportContext({
+        bookTitle: sourceBook,
+        line: reportLine,
+        selectedText,
+      });
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [contextMenu, bookErrorReportContext, settingsOpen, library]);
   // Rashi and Tosafot remain available in the normal text reader but are intentionally
   // omitted from Tzurat HaDaf's separate commentator panel.
   const links: CommentaryLink[] = useMemo(
@@ -1795,6 +1796,8 @@ export default function CommentaryPanel({
                   <div
                     key={i}
                     data-commentary-item="true"
+                    data-commentary-book={src}
+                    data-commentary-line={l.line}
                     data-commentary-search-id={commentarySearchResultId(l, linkIndexes.get(l) ?? i)}
                     role="group"
                     tabIndex={0}

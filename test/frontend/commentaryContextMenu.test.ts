@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   canReportCommentaryBookError,
+  COMMENTARY_REPORT_ERROR_SHORTCUT,
   findUniqueCommentaryBook,
   getCommentaryContextMenuActions,
   hasNikudOrTeamim,
+  matchesCommentaryReportShortcut,
   removeNikudAndTeamim,
+  resolveCommentaryReportShortcutAction,
 } from '../../src/utils/commentaryContextMenu';
 
 test('תפריט מפרש משבית חיפוש והעתקה ללא בחירה, ומשאיר פעולות פסקה/פתיחה', () => {
@@ -102,4 +105,53 @@ test('דיווח טעות בספר זמין רק לספר מפרש יחיד בק
   assert.equal(canReportCommentaryBookError(books, 'רש״י'), false);
   assert.equal(canReportCommentaryBookError([...books, { id: 3, title: 'רש״י על בראשית' }], 'רש״י על בראשית'), false);
   assert.equal(canReportCommentaryBookError(null, 'רש״י על בראשית'), false);
+});
+
+test('קיצור הדיווח מחלונית המפרשים תואם לברירת המחדל של המקור ctrl+shift+r', () => {
+  // מקור: lib/shortcuts/shortcut_validator.dart — reportErrorKey ברירת מחדל.
+  assert.equal(COMMENTARY_REPORT_ERROR_SHORTCUT, 'ctrl+shift+r');
+});
+
+test('התאמת קיצור הדיווח: ctrl/meta + shift + r בלבד', () => {
+  assert.equal(matchesCommentaryReportShortcut({ key: 'r', ctrlKey: true, metaKey: false, shiftKey: true }), true);
+  assert.equal(matchesCommentaryReportShortcut({ key: 'R', ctrlKey: true, metaKey: false, shiftKey: true }), true);
+  assert.equal(matchesCommentaryReportShortcut({ key: 'r', ctrlKey: false, metaKey: true, shiftKey: true }), true);
+  assert.equal(matchesCommentaryReportShortcut({ key: 'r', ctrlKey: true, metaKey: false, shiftKey: false }), false);
+  assert.equal(matchesCommentaryReportShortcut({ key: 'r', ctrlKey: false, metaKey: false, shiftKey: true }), false);
+  assert.equal(matchesCommentaryReportShortcut({ key: 't', ctrlKey: true, metaKey: false, shiftKey: true }), false);
+});
+
+test('הכרעת קיצור הדיווח: פועל רק עם בחירה בפריט מפרש וספר קטלוג יחיד', () => {
+  const books = [
+    { id: 1, title: 'רש״י על בראשית', categoryPath: 'מפרשים' },
+    { id: 2, title: 'תוספות על בראשית', categoryPath: 'מפרשים' },
+  ];
+  const base = {
+    matches: true,
+    inEditableTarget: false,
+    dialogOpen: false,
+    hasContainer: true,
+    hasSelection: true,
+    item: { sourceBook: 'רש״י על בראשית', line: 4 },
+  };
+  assert.equal(resolveCommentaryReportShortcutAction(base, books), 'report');
+  // ללא בחירה — נחסם (מקביל ל-hasSelection במקור).
+  assert.equal(resolveCommentaryReportShortcutAction({ ...base, hasSelection: false }, books), 'blocked');
+  // אין פריט מפרש שאליו מכוונת הבחירה.
+  assert.equal(resolveCommentaryReportShortcutAction({ ...base, item: null }, books), 'blocked');
+  // שורה לא תקינה — נחסם.
+  assert.equal(resolveCommentaryReportShortcutAction({ ...base, item: { sourceBook: 'רש״י על בראשית', line: 0 } }, books), 'blocked');
+  assert.equal(resolveCommentaryReportShortcutAction({ ...base, item: { sourceBook: 'רש״י על בראשית', line: Number.NaN } }, books), 'blocked');
+  // ספר שאינו בקטלוג / כפילות כותרות — נחסם (מקביל ל-isOfficialLibraryBook במקור).
+  assert.equal(resolveCommentaryReportShortcutAction(base, books.slice(1)), 'blocked');
+  assert.equal(resolveCommentaryReportShortcutAction({ ...base, item: { sourceBook: 'תוספות על בראשית', line: 4 } }, books), 'report');
+  assert.equal(resolveCommentaryReportShortcutAction({ ...base, item: { sourceBook: 'ספר זר', line: 4 } }, books), 'blocked');
+  assert.equal(resolveCommentaryReportShortcutAction(base, null), 'blocked');
+  // דיאלוג פתוח או מוקד בשדה עריכה — נחסם.
+  assert.equal(resolveCommentaryReportShortcutAction({ ...base, dialogOpen: true }, books), 'blocked');
+  assert.equal(resolveCommentaryReportShortcutAction({ ...base, inEditableTarget: true }, books), 'blocked');
+  // אין תוכן חלונית — נחסם.
+  assert.equal(resolveCommentaryReportShortcutAction({ ...base, hasContainer: false }, books), 'blocked');
+  // אירוע שאינו תואם לקיצור — נחסם.
+  assert.equal(resolveCommentaryReportShortcutAction({ ...base, matches: false }, books), 'blocked');
 });

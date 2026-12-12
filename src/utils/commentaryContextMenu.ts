@@ -117,3 +117,68 @@ export function canReportCommentaryBookError<T extends CommentaryBookRef>(
 ): boolean {
   return Boolean(books && findUniqueCommentaryBook(books, title));
 }
+
+/**
+ * קיצור המקשים לדיווח על טעות בספר מחלונית המפרשים.
+ * מקור: lib/shortcuts/shortcut_validator.dart — reportErrorKey ברירת מחדל
+ * 'ctrl+shift+r' (ובמק מקביל עם meta).
+ */
+export const COMMENTARY_REPORT_ERROR_SHORTCUT = 'ctrl+shift+r';
+
+/** פריט מפרש שממנו ייפתח דיווח בקיצור המקשים. */
+export interface CommentaryReportItem {
+  sourceBook: string;
+  line: number;
+}
+
+export interface CommentaryReportShortcutEvent {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+}
+
+/** התאמת קיצור הדיווח: ctrl/meta + shift + r (מקביל ל-ShortcutHelper.matchesShortcut). */
+export function matchesCommentaryReportShortcut(event: CommentaryReportShortcutEvent): boolean {
+  if (!event.shiftKey) return false;
+  if (!(event.ctrlKey || event.metaKey)) return false;
+  return event.key.toLowerCase() === 'r';
+}
+
+export interface CommentaryReportShortcutContext {
+  /** האירוע מתאים לקיצור הדיווח. */
+  matches: boolean;
+  /** המוקד בשדה קלט/עריכה — שם הקיצור אינו פועל. */
+  inEditableTarget: boolean;
+  /** תפריט הקשר, דיאלוג דיווח או דיאלוג אחר פתוחים כרגע. */
+  dialogOpen: boolean;
+  /** קיים תוכן חלונית לחיפוש בו בחירה. */
+  hasContainer: boolean;
+  /** קיים טקסט מסומן לא ריק. */
+  hasSelection: boolean;
+  /** פריט המפרש שאליו מכוונת הבחירה, אם זוהה. */
+  item: CommentaryReportItem | null;
+}
+
+export type CommentaryReportShortcutAction = 'report' | 'blocked';
+
+/**
+ * הכרעת קיצור הדיווח מחלונית המפרשים.
+ * מקור: lib/text_book/view/page_shape/simple_text_viewer.dart (_handleCommentaryKeyEvent →
+ * CommentaryKeyAction.reportError) — הפעולה פועלת רק כשיש טקסט מסומן בחלונית
+ * הפעילה והספר המדווח רשמי; כשהדיווח אינו זמין הקיצור אינו פועל.
+ */
+export function resolveCommentaryReportShortcutAction(
+  context: CommentaryReportShortcutContext,
+  books: readonly CommentaryBookRef[] | null | undefined,
+): CommentaryReportShortcutAction {
+  if (!context.matches || context.dialogOpen || context.inEditableTarget) return 'blocked';
+  if (!context.hasContainer || !context.hasSelection) return 'blocked';
+  const item = context.item;
+  if (!item) return 'blocked';
+  const sourceBook = item.sourceBook.trim();
+  if (!sourceBook) return 'blocked';
+  if (!Number.isSafeInteger(item.line) || item.line <= 0) return 'blocked';
+  if (!canReportCommentaryBookError(books, sourceBook)) return 'blocked';
+  return 'report';
+}
