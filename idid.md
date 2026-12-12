@@ -6411,3 +6411,50 @@ Commits חדשים ב־main שנבדקו:
 3. אימות דפדפן שנותר: Preview, History (סינון שולחן העבודה אחרי התיקון), Workspaces.
 4. טווחי קישורים (index1End/index2End) — חסום בהיעדר שדות טווח בחוזה ה-API; לבצע רק אם יאושר שינוי חוזה בשרת.
 5. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.
+
+
+## 12 בדצמבר 2026 — ביקורת מקיפה נוספת למערכת הקישורים (המשך עדיפות ראשונה)
+
+### נקודת פתיחה וגרסאות מאומתות
+- shgo9573/maim-chaim:main אומת בראש b8f238eaf81f9b7a9a3fd2d87f773cb431a418ce (ה-commit האחרון: חיבור דיווח על טעות בספר לתפריטי ההקשר של הקורא והמפרשים).
+- Otzaria/otzaria:dev אומת בראש 2a289d37cf822250d8898cdb5f972d303f8df77f מ-11.12.2026.
+- newbugs.md נקרא: אין כרגע באגי מוצר פתוחים. נשאר רישום היסטורי של BUG-CI שכבר תוקן; אין לפתוח אותו מחדש בלי שחזור.
+- נבדקו 14 ענפי arena בנוסף ל-main, כולל ראשי הענפים וה-commit האחרון בכל אחד. ענף arena/992c66bd-maim-chaim שכותרת ה-commit האחרון שלו מציינת תיקוני קישורים נמצא מאחור ב-13 commits מול main (ahead_by=0), ולכן אין בו מימוש ייחודי שטרם הגיע ל-main. הענפים האחרים מציגים עבודות UI, חיפוש, מפרשים וקיצורי דרך; לא הועתק מהם קוד לריצה זו.
+
+### השוואת שרשרת הקישורים — מקור מול main
+נבדקו קובצי המקור והיעד הבאים בקריאה בלבד:
+
+| סוג קישור / זרימה | מקור Otzaria/dev | מימוש main | מצב מאומת / פער |
+|---|---|---|---|
+| קישור ספר לפי שם book:// | lib/utils/text/html_link_handler.dart | src/utils/readerLinks.ts, readerLinkOpen.ts, BookViewer.tsx, CommentaryPanel.tsx | פענוח שם, פתרון חד-משמעי, פתיחה בטאב חדש; כותרות היררכיות נפתרות דרך TOC. יעד חסר/עמום מקבל הודעה. |
+| קישור ספר inline otzaria://inline-link?path&index&ref | lib/text_book/utils/note_inline_render.dart, lib/text_book/utils/link_preview_utils.dart, lib/utils/text/html_link_handler.dart | readerLinks.ts, readerInlineLinkPreview.ts, ReaderInlineLinkPreview.tsx | ה-index הוא 1-based; preview בריחוף/מגע, פתיחת יעד ושמירת מראה המקום. בדיקות parser/preview קיימות. |
+| קישור ישיר לפי מזהה otzaria://open/book/<id> | lib/utils/book_link_builder.dart, lib/utils/text/html_link_handler.dart | readerLinks.ts, readerLinkOpen.ts, BookViewer.tsx | index המקורי 0-based מומר לשורת Web 1-based; line נשאר alias ישן 1-based. מזהה רשמי, הדגשת טקסט/שורה ופתיחה ברקע נתמכים. |
+| קישור לספר אישי / מסד מצורף | book_link_builder.dart + docs/deep_links.md | readerLinkOpen.ts | האתר דוחה במפורש source=user ו-source=db:<slug>; אין תמיכה במרחבי מסדי נתונים אישיים באתר. הדחייה מונעת פתיחה שגויה של מזהה מתנגש. נותר פער מוצר, לא ניתן לפתור בלי תשתית ספריות אישיות. |
+| עוגן HTML / כותרת באותו ספר | html_link_handler.dart (#id ו-#heading#subheading) | readerLinks.ts, readerAnchors.ts, BookViewer.tsx | מזהה בטוח, התאמת id/name, נתיב כותרות היררכי וגלילה באותו ספר. |
+| עוגני קישור בין ספרים | lib/text_book/view/page_shape/utils/commentary_anchor_links.dart ו-lib/services/target_line_links_service.dart | readerAnchors.ts, BookViewer.tsx | קישור עוגן נפתר לפי שורה/אינדקס/צד, נבדק מול הספרייה ונפתח ביעד; יעד חסר מקבל toast. |
+| הערות אישיות otzaria://note?line&id | lib/text_book/utils/note_inline_render.dart | readerPersonalNotes.ts, BookViewer.tsx | parser ייעודי, מזהי הערות, תמיכה בקישור legacy ללא ids ובחירת ההערות לשורה. |
+| הערות שוליים otzaria://book-note ומספרי הערה otzaria://note-marker | lib/text_book/utils/inline_notes_utils.dart, lib/text_book/utils/numbered_note_markers.dart, lib/text_book/utils/link_preview_utils.dart | readerLinks.ts, readerBookNotes.ts, readerInlineLinkPreview.ts, ReaderNotePreview.tsx | פענוח zero-based, התאמה לשורת המקור, מיזוג הערות HTML ומסד, preview ומניעת פתיחה כשאין יעד. |
+| קישורים חיצוניים | html_link_handler.dart + otzaria_markup.dart | readerLinks.ts, text.ts | מקור ויעד מאפשרים http/https/mailto; היעד מסמן HTTP(S) לפתיחה בטאב חיצוני עם noopener noreferrer. סכמות מסוכנות/לא נתמכות נדחות. |
+| סוגי הפניות ומפרשים | lib/models/link_types.dart, lib/models/links.dart | readerReferenceContextMenu.ts, CommentaryPanel.tsx, BookViewer.tsx | סיווג תלויי-טקסט מול הפניות, תוויות עבריות, קבוצות מפרשים, פתיחת יעד ותפריטי הקשר. מכוסים גם ציטוט, מקור, עין משפט, מסורת הש״ס, משנה בתלמוד, אזכור, הלכה, תפילה, מאמר, סיכום וספרי מצוות. |
+| מפרש-על | lib/text_book/view/page_shape/utils/super_commentary_links.dart | superCommentaryLinks.ts, CommentaryPanel.tsx | הרכבת שרשרת ראשי→מפרש→מפרש-על קיימת; בדיקת race/שינוי שורה וכשלי parent נשארה פתוחה. |
+| קישורי טווח ועוגני תווים | Link.index1End/index2End/start/end/anchorSpans ב-lib/models/links.dart | src/types.ts וה-payload הקיים | חסום: שדות הטווח/עוגנים אינם נשלחים בתשובת API. אין לשנות את חוזה ה-API במשימה זו ואין לייצר טווחים מלאכותיים. |
+| העתקת טקסט כקישור | lib/utils/book_link_builder.dart | readerDirectLinkMenu.ts, ReaderDirectLinkMenu.tsx, text.ts, deepLink.test.ts | שלוש פעולות: קישור למקטע, הדגשת מקטע, הדגשת בחירה; builder/parser round-trip שומר נתיב פריסה (/beta או /new), ספר, שורה, טווח מילים וטקסט עברי. אין להסיר. |
+| ניווט והיסטוריה | lib/history/history_repository.dart, lib/tabs/models/reading_tab_history.dart | readerNavigationHistory.ts, BookViewer.tsx | back/forward מוגבלים ל-20 קפיצות מפורשות; גלילה רגילה לא נרשמת. בדיקות יחידה קיימות; אימות שילוב עם Workspaces בדפדפן עדיין נדרש. |
+| פתיחה ברקע/מחווה/כפילויות | html_link_handler.dart (middle click ו-openLinkInBackground) | readerLinkRequest.ts, BookViewer.tsx, CommentaryPanel.tsx | runSingleFlight מונע בקשות כפולות ושומר על user activation; Ctrl/Cmd-click ולחיצה אמצעית מטופלים בנתיבים נפרדים. |
+| PDF | otzaria://open/pdf/<id> | בכוונה לא ממומש | מוחרג במפורש מהאתר ומהמשימה; אין להוסיף תמיכת PDF. |
+
+### תוצאות אימות בסבב זה
+- קריאת קוד סטטית הושלמה לקבצים המפורטים במטריצה; לא נמצא פער חדש עצמאי שמצדיק שינוי קוד בטוח בלי סביבת הרצה.
+- newbugs.md נשאר ללא באגי מוצר פתוחים.
+- CI לראש main שנבדק לפני עדכון היומן: Deploy Beta, ריצה #397 (ID 48866147645) על commit b8f238eaf81f9b7a9a3fd2d87f773cb431a418ce, הסתיימה success. זהו אימות ל-commit הקודם בלבד, לא לשינוי היומן הנוכחי.
+- בסבב זה לא הייתה סביבת checkout/Node/Playwright זמינה דרך כלי GitHub Contents; לא הורצו lint, typecheck, test:frontend, build או בדיקת דפדפן חדשה. לא נוצר שינוי קוד מוצר. לא בוצעו שינויים במנוע החיפוש, שירות החיפוש, חוזה API, PDF, שרת, DNS או במאגר המקור.
+- אין להכריז על כיסוי מלא: קיימות זרימות שמימושן אומת סטטית אך נדרשת להן בדיקת אינטגרציה בפועל, וכן חסמים מפורשים במטריצה.
+
+### Checkpoint מדויק להמשך — להמשיך בקישורים לפני כל תחום אחר
+1. להשיג סביבת checkout והרצת Node/Playwright שאינה Vercel ואינה משנה שרת חי; לבצע npm run lint, npm run typecheck:frontend, npm run test:frontend, npm run build.
+2. להשלים בדיקת רכיב/דפדפן למפרשי-על: הורה יחיד/לא חד-משמעי, הצלחה, כשל חלקי/מלא, שינוי שורת קורא בזמן בקשות פעילות, והתעלמות מתשובה ישנה.
+3. לבצע round-trip בדפדפן של העתקת טקסט כקישור ב-/beta וב-/new, כולל בחירה עם טקסט חוזר באותה שורה, פתיחה ישירה, רענון, back/forward.
+4. לבדוק אינטגרציה של קישורים עם טאבים, Workspaces, חלוניות מפרשים, היסטוריה ופתיחה ברקע; לכלול RTL, Android/touch, מקלדת, Ctrl/Cmd-click ולחיצה אמצעית.
+5. לבדוק preview של inline-link, book-note, note-marker, personal-note ו-anchor כאשר היעד חסר/הספר סגור/החלונית נסגרת.
+6. טווחים (index1End/index2End ו-start/end) נשארים חסומים כל עוד ה-API אינו מספק אותם; ספריות user/attached נשארות unsupported עד שיש לאתר מנגנון ספריות כזה.
+7. כתיבה רק ל-shgo9573/maim-chaim:main; עדכוני מטריצה/checkpoint רק ב-idid.md; Otzaria/otzaria:dev לקריאה בלבד.
