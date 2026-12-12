@@ -6469,3 +6469,28 @@ Commits חדשים ב־main שנבדקו:
 - נוספה בדיקה ב-`test/frontend/commentaryContextMenu.test.ts` לחמשת המצבים: התאמה יחידה, ספר חסר, כותרת חלקית, כפילות וקטלוג לא זמין.
 - בדיקות מקומיות לא ניתן להריץ דרך GitHub Contents; לאחר ה-commit נבדקה ריצת CI/Deploy Beta של אותו commit. תוצאתה תתועד לאחר קבלת הסטטוס.
 - לא שונו API/payload, backend, מנוע או שירות חיפוש, PDF, שרת, DNS או מאגר המקור. כתיבה בוצעה ל-`main` בלבד.
+
+## 12 בדצמבר 2026 — ריצת ערב: חסם סביבת הרצה למסלול בנייה מחדש
+
+### בקרת מצב
+- נקראו `idid.md`, `newbugs.md`, `package.json), קובצי הממשק המרכזיים וה-commits האחרונים ב-`shgo9573/maim-chaim:main`.
+- `newbugs.md`: אין כרגע באגי מוצר פתוחים; נשארה רשומת CI היסטורית בלבד.
+- ה-commits האחרונים שנשלפו כוללים את מיזוג PR #15, `7c2ce68857c63c8e33aec91f4f399f87934a3773`, ואת מימוש סרגל המפרשים `d179821eda26ba8a9c6d619221ef400817941cc7`. לא שוכפלו.
+- GitHub Actions Deploy Beta עבור `7c2ce68857c63c8e33aec91f4f399f87934a3773`, ריצה `48997532495`, הסתיימה `completed / success`. זו הצלחה של ה-commit הקיים בלבד, לא של שינוי חדש בריצה זו.
+
+### חקירת מסלול הפתיחה והמסכים
+- מקור Otzaria נשאר לקריאה בלבד. נבדקו `lib/core/splash_screen.dart`, `lib/navigation/view/main_window_screen.dart`, `lib/navigation/view/custom_title_bar.dart`, `lib/library/view/library_browser.dart`, `lib/empty_library/empty_library_screen.dart` ו-`lib/navigation/view/reading_tab_strip.dart`.
+- ביעד נבדקו `src/App.tsx`, `src/components/StartupScreen.tsx`, `src/utils/startupScreen.ts`, `src/components/LibraryBrowser.tsx`, `src/components/NavRail.tsx`, `src/components/AppTitleBar.tsx`, `src/components/ReadingScreen.tsx`, `src/components/BookViewer.tsx`, `src/components/WorkspaceManager.tsx` ו-`src/index.css`.
+- מסקנת מניעת כפילות: מסך הפתיחה באתר כבר משתמש באותו נכס מותג, גודל 128×128 ואטימות 70% כמו `SplashIcon` במקור; לא בוצע שכתוב כפול שלו. מסך הבית באתר הוא `LibraryBrowser`, והספרייה/הקורא/הטאבים כבר כוללים מימושים נרחבים שתועדו ביחידות קודמות. נדרש להמשיך מהפערים המבניים שנותרו, לא להחליף רכיבים שכבר נבנו ואומתו.
+- במקור ספרייה ריקה אינה splash: היא מציגה EmptyState בתוך כרום הספרייה עם פעולת הגדרת/בחירת ספרייה. ב-Web אין מסלול מקביל לבחירת נתיב מקומי; אין להמציא מסך ביניים או פעולת התקנה שלא קיימים בחוזה ובמוצר Web.
+
+### תוצאת ביצוע בריצה זו
+- ניסיתי להשיג checkout של `shgo9573/maim-chaim` כדי להריץ את סביבת React/Vite ולבצע מחזורי מימוש→הרצה→בדיקה. ניסיון `git ls-remote` נכשל בשגיאה המדויקת: `fatal: unable to access 'https://github.com/shgo9573/maim-chaim.git/': Could not resolve host: github.com`.
+- GitHub Contents API זמין לקריאה, אך אינו מספק סביבת Node, התקנת dependencies, הרצת Playwright או דפדפן. אין runner זמין להפעלת workflow push/dispatch דרך הכלים הנוכחיים.
+- לכן לא בוצע שינוי קוד מוצר, לא נוצר commit קוד, ולא הושלמה אף יחידת UI בריצה זו: **0 יחידות מאומתות, 0 מחזורי מימוש→הרצה→בדיקה→תיקון**. לא הורצו lint, typecheck, tests, build או בדיקת RTL/touch/דפדפן חדשה. לא הומצאו תוצאות.
+- לא שונו `newbugs.md`, API, backend, אחסון, הרשאות, מנוע/שירות/חוזה חיפוש, Rust/Tantivy, PDF, שרת, PM2, Nginx, TLS, DNS או מאגר המקור.
+
+### Checkpoint להמשך
+- ראש קוד שנצפה ב-main: `7c2ce68857c63c8e33aec91f4f399f87934a3773`; ה-commit האחרון הבא ברצף שנבדק הוא `d179821eda26ba8a9c6d619221ef400817941cc7`. אין commit חדש מהריצה הזו.
+- קבצי המסלול שכבר אומתו סטטית: `StartupScreen.tsx`/`startupScreen.ts`, `App.tsx`, `LibraryBrowser.tsx`, `NavRail.tsx`, `AppTitleBar.tsx`, `ReadingScreen.tsx`, `BookViewer.tsx`, `WorkspaceManager.tsx`.
+- המשך נדרש: להשיג סביבת checkout והרצת Node/Playwright (או runner בדיקות UI מורשה) ואז להתחיל במחזורי מימוש מאומתים. סדר העבודה נשאר: פתיחה → בית/ספרייה → זרימת מעבר → קריאה → טאבים. אין לספור את הסקירה הזו כיחידת בנייה.
