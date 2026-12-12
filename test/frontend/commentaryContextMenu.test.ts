@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  canReportCommentaryBookError,
   findUniqueCommentaryBook,
   getCommentaryContextMenuActions,
   hasNikudOrTeamim,
@@ -89,4 +90,16 @@ test('דיווח על יעד קישור מוצג רק כשיש הקשר מקור
   assert.equal(available.at(-1)?.id, 'report-link-target');
   assert.equal(available.at(-1)?.disabled, false);
   assert.equal(unavailable.some((action) => action.id === 'report-link-target'), false);
+});
+
+test('דיווח טעות בספר זמין רק לספר מפרש יחיד בקטלוג', () => {
+  const books = [
+    { id: 1, title: 'רש״י על בראשית', categoryPath: 'מפרשים/רש״י' },
+    { id: 2, title: 'תוספות על בראשית', categoryPath: 'מפרשים/תוספות' },
+  ];
+  assert.equal(canReportCommentaryBookError(books, 'רש״י על בראשית'), true);
+  assert.equal(canReportCommentaryBookError(books, 'ספר שאינו בקטלוג'), false);
+  assert.equal(canReportCommentaryBookError(books, 'רש״י'), false);
+  assert.equal(canReportCommentaryBookError([...books, { id: 3, title: 'רש״י על בראשית' }], 'רש״י על בראשית'), false);
+  assert.equal(canReportCommentaryBookError(null, 'רש״י על בראשית'), false);
 });
