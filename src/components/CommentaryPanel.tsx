@@ -19,7 +19,7 @@ import { Spinner } from './ui';
 import { useDeferredValue } from 'react';
 import { ArrowDown, Book, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Settings as SettingsIcon, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, LayoutList, Link2, ListChecks, Maximize2, Minimize2, MoreVertical, PenLine, Scissors, Search, StickyNote, Trash2, X, AlignJustify, ZoomIn, ZoomOut, ArrowUpDown } from 'lucide-react';
 import { fetchBookGenerations, groupByEra, FALLBACK_ERA, type BookGenerations } from '../services/bookGenerations';
-import { findUniqueCommentaryBook, getCommentaryContextMenuActions, hasNikudOrTeamim, removeNikudAndTeamim, type CommentaryContextMenuActionId } from '../utils/commentaryContextMenu';
+import { canReportCommentaryBookError, findUniqueCommentaryBook, getCommentaryContextMenuActions, hasNikudOrTeamim, removeNikudAndTeamim, type CommentaryContextMenuActionId } from '../utils/commentaryContextMenu';
 import ErrorReportDialog from './ErrorReportDialog';
 import type { BookErrorReportContext } from '../utils/errorReport';
 import { getPersonalNoteContextMenuActions, type PersonalNoteContextMenuActionId } from '../utils/personalNoteContextMenu';
@@ -1146,7 +1146,7 @@ export default function CommentaryPanel({
             canOpenInBackground: Boolean(
               library && findUniqueCommentaryBook(library.books, contextMenu.sourceBook),
             ),
-            canReportBookError: Boolean(contextMenu.sourceBook),
+            canReportBookError: canReportCommentaryBookError(library?.books, contextMenu.sourceBook),
             canReportTarget: Boolean(String(contextMenu.sourceBookId ?? '').trim() && contextMenu.sourceBookTitle?.trim() && contextMenu.sourceBook.trim() && contextMenu.line > 0 && (contextMenu.sourceLine ?? 0) > 0),
           })
     : [];
