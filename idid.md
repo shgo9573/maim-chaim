@@ -6458,3 +6458,14 @@ Commits חדשים ב־main שנבדקו:
 5. לבדוק preview של inline-link, book-note, note-marker, personal-note ו-anchor כאשר היעד חסר/הספר סגור/החלונית נסגרת.
 6. טווחים (index1End/index2End ו-start/end) נשארים חסומים כל עוד ה-API אינו מספק אותם; ספריות user/attached נשארות unsupported עד שיש לאתר מנגנון ספריות כזה.
 7. כתיבה רק ל-shgo9573/maim-chaim:main; עדכוני מטריצה/checkpoint רק ב-idid.md; Otzaria/otzaria:dev לקריאה בלבד.
+
+
+## 12 בדצמבר 2026 — הגבלת דיווח טעות בספר ליעד מפרש מזוהה
+
+- נבדק מחדש מקור `Otzaria/otzaria:dev` ב-`lib/utils/ui/context_menu_utils.dart` וב-`lib/text_book/view/commentary_list_base.dart`: פעולת הדיווח בקיצורי המקשים ובתפריט המפרש פועלת רק כאשר קיימת בחירת טקסט וקישור לספר רשמי; המקור מזהה זאת דרך `link.targetSource.isOfficial`.
+- בבדיקת `main` נמצא שהאתר מציג את הפעולה לכל `sourceBook` לא ריק, גם כאשר הכותרת אינה קיימת בקטלוג או אינה חד-משמעית. במודל `CommentaryLink` של האתר אין שדה `targetSource`, ולכן אין להמציא סיווג מקור; הקטלוג הרשמי הוא גבול הזיהוי הזמין.
+- נוסף `canReportCommentaryBookError` ב-`src/utils/commentaryContextMenu.ts`. הפעולה זמינה רק כאשר הספר נמצא בקטלוג בהתאמה מדויקת יחידה. ספר חסר, כותרת חלקית או כפילות אינם מוצגים כיעד דיווח אמין.
+- `src/components/CommentaryPanel.tsx` משתמש כעת בבדיקת הזמינות לפני בניית תפריט הפעולות. יתר זרימת הדיווח, הטקסט שנבחר וה-API נשארו ללא שינוי.
+- נוספה בדיקה ב-`test/frontend/commentaryContextMenu.test.ts` לחמשת המצבים: התאמה יחידה, ספר חסר, כותרת חלקית, כפילות וקטלוג לא זמין.
+- בדיקות מקומיות לא ניתן להריץ דרך GitHub Contents; לאחר ה-commit נבדקה ריצת CI/Deploy Beta של אותו commit. תוצאתה תתועד לאחר קבלת הסטטוס.
+- לא שונו API/payload, backend, מנוע או שירות חיפוש, PDF, שרת, DNS או מאגר המקור. כתיבה בוצעה ל-`main` בלבד.
