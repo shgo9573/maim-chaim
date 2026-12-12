@@ -2,22 +2,35 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from 'react-dom';
 import { api, getUid } from '../api';
 import { useApp } from '../store';
-import type { ID, LinksResponse, CommentaryLink, BookItem, ReaderSettings } from '../types';
+import type { ID, LinksResponse, CommentaryLink, BookItem } from '../types';
 
-const COMMENTARY_FONT_OPTIONS = ['NotoRashiHebrew', 'FrankRuhlCLM', 'TaameyDavidCLM', 'KeterYG', 'Shofar', 'Heebo'] as const;
-const FONT_LABELS: Record<string, string> = {
-  NotoRashiHebrew: 'רש״י',
-  FrankRuhlCLM: 'פרנק-ריהל',
-  TaameyDavidCLM: 'טעמי דוד',
-  KeterYG: 'כתר ירושלים',
-  Shofar: 'שופר',
-  Heebo: 'חיביו (מודרני)',
-};
+// ── סמלי א׳ עם סימנים — העתקה של אייקוני OtzariaIcons (alef_niqqud וכו') ──
+function AlefMarkIcon({ variant, size = 16, className }: { variant: 'nikud' | 'taamim' | 'punctuation' | 'plain'; size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <text x="12" y="15" textAnchor="middle" fontSize="16" fontWeight="600" fill="currentColor" fontFamily="'Noto Rashi Hebrew', 'Frank Ruhl Libre', serif">א</text>
+      {variant === 'nikud' && <circle cx="12" cy="19" r="1.5" fill="currentColor" />}
+      {variant === 'taamim' && (
+        <>
+          <circle cx="12" cy="18.8" r="1.4" fill="currentColor" />
+          <rect x="7.5" y="20.4" width="9" height="1.3" rx="0.65" fill="currentColor" />
+        </>
+      )}
+      {variant === 'punctuation' && (
+        <>
+          <circle cx="9" cy="19.2" r="1.3" fill="currentColor" />
+          <circle cx="12" cy="19.2" r="1.3" fill="currentColor" />
+          <circle cx="15" cy="19.2" r="1.3" fill="currentColor" />
+        </>
+      )}
+    </svg>
+  );
+}
 import { highlight, normalizeHe, processHtml, snippetAround, stripTags, type TextOpts } from '../utils/text';
 import { buildCommentarySearchMatches, commentarySearchResultId, type CommentarySearchMatch } from '../utils/commentarySearch';
 import { Spinner } from './ui';
 import { useDeferredValue } from 'react';
-import { ArrowDown, Book, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Settings as SettingsIcon, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, LayoutList, Link2, ListChecks, Maximize2, Minimize2, MoreVertical, PenLine, Scissors, Search, StickyNote, Trash2, X, AlignJustify, ZoomIn, ZoomOut, ArrowUpDown } from 'lucide-react';
+import { ArrowDown, Book, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, LayoutList, Link2, ListChecks, Maximize2, Minimize2, MoreVertical, PenLine, Scissors, Search, StickyNote, Trash2, X, AlignJustify, ZoomIn, ZoomOut, ArrowUpDown } from 'lucide-react';
 import { fetchBookGenerations, groupByEra, FALLBACK_ERA, type BookGenerations } from '../services/bookGenerations';
 import { canReportCommentaryBookError, findUniqueCommentaryBook, getCommentaryContextMenuActions, hasNikudOrTeamim, removeNikudAndTeamim, type CommentaryContextMenuActionId } from '../utils/commentaryContextMenu';
 import ErrorReportDialog from './ErrorReportDialog';
@@ -1165,7 +1178,8 @@ export default function CommentaryPanel({
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-surface">
       {showToolbar && (
-        <div dir="rtl" className="flex h-9 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-outline-variant bg-surface px-1">
+        // שורת הלשוניות (PanelTabHeader): מפרשים / קישורים / הערות + סגירה
+        <div dir="rtl" className="flex h-9 shrink-0 items-center gap-0.5 border-b border-outline-variant bg-surface px-1">
           <button
             type="button"
             onClick={() => setActiveTab('commentators')}
@@ -1196,36 +1210,46 @@ export default function CommentaryPanel({
           >
             <StickyNote size={15} /> הערות
           </button>
-
           <div className="flex-1" />
-
-          {/* סרגל הכלים הרשמי (CommentaryPanelToolbar): בחירת מפרשים,
-              הרחב/כווץ את כל המפרשים, פתח כרטיסייה, המפרש הבא, חיפוש.
-              בנוסף: הקטן/הגדל את גודל הטקסט (כמו בלשונית מפרשים בתוכנה). */}
-          {activeTab === 'commentators' && (
+          {onClosePane && (
             <button
               type="button"
-              onClick={() => setShowFilter((s) => !s)}
-              title="בחירת מפרשים"
-              aria-label="בחירת מפרשים"
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                showFilter ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
-              }`}
-            >
-              <LayoutList size={17} />
-            </button>
-          )}
-          {activeTab === 'commentators' && (
-            <button
-              type="button"
-              onClick={toggleAllGroups}
-              title={allGroupsOpen ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'}
-              aria-label={allGroupsOpen ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'}
+              onClick={onClosePane}
+              title="סגור את החלונית"
+              aria-label="סגור את החלונית"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
             >
-              {allGroupsOpen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+              <X size={16} />
             </button>
           )}
+        </div>
+      )}
+
+      {showToolbar && activeTab === 'commentators' && (
+        // סרגל הכלים (CommentaryPanelToolbar) מתחת ללשוניות — כמו בתוכנה:
+        // בחירת מפרשים, הרחב/כווץ את כל המפרשים, פתח כרטיסייה, המפרש הבא,
+        // חיפוש, הקטן/הגדל גודל, תצוגת הטקסט (א׳ עם ניקוד).
+        <div dir="rtl" className="relative flex h-9 shrink-0 items-center gap-0.5 border-b border-outline-variant bg-surface px-1">
+          <button
+            type="button"
+            onClick={() => setShowFilter((s) => !s)}
+            title="בחירת מפרשים"
+            aria-label="בחירת מפרשים"
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+              showFilter ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
+            }`}
+          >
+            <LayoutList size={17} />
+          </button>
+          <button
+            type="button"
+            onClick={toggleAllGroups}
+            title={allGroupsOpen ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'}
+            aria-label={allGroupsOpen ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
+          >
+            {allGroupsOpen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          </button>
           {onOpenInNewTab && (
             <button
               type="button"
@@ -1237,29 +1261,26 @@ export default function CommentaryPanel({
               <ExternalLink size={16} />
             </button>
           )}
-          {activeTab === 'commentators' && (
-            <button
-              type="button"
-              onClick={scrollToNextCommentator}
-              disabled={visible.length === 0}
-              title="המפרש הבא"
-              aria-label="המפרש הבא"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 disabled:pointer-events-none disabled:opacity-40"
-            >
-              <ArrowDown size={16} />
-            </button>
-          )}
-          {activeTab === 'commentators' && (
-            <button
-              type="button"
-              onClick={() => setSearchOpen((s) => !s)}
-              title="חיפוש"
-              aria-label="חיפוש במפרשים"
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${searchOpen ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
-            >
-              <Search size={16} />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={scrollToNextCommentator}
+            disabled={visible.length === 0}
+            title="המפרש הבא"
+            aria-label="המפרש הבא"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 disabled:pointer-events-none disabled:opacity-40"
+          >
+            <ArrowDown size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setSearchOpen((s) => !s)}
+            title="חיפוש"
+            aria-label="חיפוש במפרשים"
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${searchOpen ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
+          >
+            <Search size={16} />
+          </button>
+          <div className="flex-1" />
           <button
             type="button"
             onClick={() => updateSettings({ commentaryFontSize: Math.max(10, Math.round(Number(settings.commentaryFontSize) || 17) - 1) })}
@@ -1278,120 +1299,79 @@ export default function CommentaryPanel({
           >
             <ZoomIn size={16} />
           </button>
-          {activeTab === 'commentators' && (
-            <button
-              type="button"
-              onClick={() => setSettingsOpen((v) => !v)}
-              title="הגדרות תצוגה"
-              aria-label="הגדרות תצוגה"
-              aria-expanded={settingsOpen}
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${settingsOpen ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
-            >
-              <SettingsIcon size={16} />
-            </button>
-          )}
-          {onClosePane && (
-            <button
-              type="button"
-              onClick={onClosePane}
-              title="סגור את החלונית"
-              aria-label="סגור את החלונית"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
-      )}
+          <button
+            type="button"
+            onClick={() => setSettingsOpen((v) => !v)}
+            title="תצוגת הטקסט: ניקוד, טעמים, פיסוק, ציוני מפרשים ושמות הקודש"
+            aria-label="תצוגת הטקסט"
+            aria-expanded={settingsOpen}
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${settingsOpen ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
+          >
+            <AlefMarkIcon variant="nikud" size={18} />
+          </button>
 
-      {/* הגדרות תצוגה של המפרשים — כמו textDisplayAction בתוכנה */}
-      {showToolbar && activeTab === 'commentators' && settingsOpen && (
-        <div
-          dir="rtl"
-          className="absolute left-2 top-9 z-30 w-72 rounded-xl border border-outline-variant bg-surface p-3 shadow-xl"
-          role="dialog"
-          aria-label="הגדרות תצוגת המפרשים"
-        >
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-sm font-semibold">הגדרות תצוגה</span>
-            <button type="button" onClick={() => setSettingsOpen(false)} aria-label="סגור הגדרות" className="rounded-lg p-1 text-on-variant hover:bg-surface-3">
-              <X size={14} />
-            </button>
-          </div>
-          <label className="mb-2 block">
-            <span className="mb-1 flex items-center justify-between text-xs text-on-variant">
-              גודל גופן מפרשים
-              <span className="tabular-nums">{Math.min(40, Math.max(10, Number(settings.commentaryFontSize) || 17))}px</span>
-            </span>
-            <input
-              type="range"
-              min={10}
-              max={40}
-              step={1}
-              value={Math.min(40, Math.max(10, Number(settings.commentaryFontSize) || 17))}
-              onChange={(e) => updateSettings({ commentaryFontSize: Number(e.target.value) })}
-              className="w-full accent-primary"
-              aria-label="גודל גופן מפרשים"
-            />
-          </label>
-          <label className="mb-2 block">
-            <span className="mb-1 block text-xs text-on-variant">גופן מפרשים</span>
-            <select
-              value={String(settings.commentaryFontFamily || 'NotoRashiHebrew')}
-              onChange={(e) => updateSettings({ commentaryFontFamily: e.target.value })}
-              className="h-8 w-full rounded-lg border border-outline-variant bg-surface-1 px-2 text-xs outline-none focus:border-primary"
-              aria-label="גופן מפרשים"
+          {/* פאנל תצוגת הטקסט (TextDisplayPopupPanel) — האפשרויות שבתוכנה:
+              ניקוד, טעמי המקרא, סימני פיסוק, ציוני המפרשים */}
+          {settingsOpen && (
+            <div
+              dir="rtl"
+              className="absolute left-2 top-9 z-30 w-72 rounded-xl border border-outline-variant bg-surface p-3 shadow-xl"
+              role="dialog"
+              aria-label="תצוגת הטקסט"
             >
-              {COMMENTARY_FONT_OPTIONS.map((f) => (
-                <option key={f} value={f}>{FONT_LABELS[f] ?? f}</option>
-              ))}
-            </select>
-          </label>
-          <label className="mb-2 block">
-            <span className="mb-1 block text-xs text-on-variant">תצוגת ניקוד</span>
-            <select
-              value={String(settings.nikudPolicy || 'all')}
-              onChange={(e) => updateSettings({ nikudPolicy: e.target.value as ReaderSettings['nikudPolicy'] })}
-              className="h-8 w-full rounded-lg border border-outline-variant bg-surface-1 px-2 text-xs outline-none focus:border-primary"
-              aria-label="תצוגת ניקוד"
-            >
-              <option value="all">הצג תמיד</option>
-              <option value="tanakh_only">הצג בתנ״ך</option>
-              <option value="none">אל תציג</option>
-            </select>
-          </label>
-          <div className="flex flex-col gap-1.5">
-            <label className="flex items-center justify-between text-xs">
-              הצגת טעמים
-              <input
-                type="checkbox"
-                checked={settings.showTeamim !== false}
-                onChange={(e) => updateSettings({ showTeamim: e.target.checked })}
-                className="h-4 w-4 accent-primary"
-                aria-label="הצגת טעמים"
-              />
-            </label>
-            <label className="flex items-center justify-between text-xs">
-              הצגת סימני פיסוק
-              <input
-                type="checkbox"
-                checked={settings.showPunctuation !== false}
-                onChange={(e) => updateSettings({ showPunctuation: e.target.checked })}
-                className="h-4 w-4 accent-primary"
-                aria-label="הצגת סימני פיסוק"
-              />
-            </label>
-            <label className="flex items-center justify-between text-xs">
-              דיבור המתחיל
-              <input
-                type="checkbox"
-                checked={settings.showCommentaryMarkers !== false}
-                onChange={(e) => updateSettings({ showCommentaryMarkers: e.target.checked })}
-                className="h-4 w-4 accent-primary"
-                aria-label="דיבור המתחיל"
-              />
-            </label>
-          </div>
+              <div className="mb-1 text-[15px] font-bold text-primary">תצוגת הטקסט</div>
+              <div className="mb-2 text-xs text-on-variant">מפרשים</div>
+              <div className="border-t border-outline-variant pt-2" />
+              <div className="flex items-center gap-2 py-1.5">
+                <span className="text-on-variant"><AlefMarkIcon variant="nikud" size={17} /></span>
+                <span className="min-w-0 flex-1 text-[13px]">ניקוד</span>
+                <input
+                  type="checkbox"
+                  checked={(settings.nikudPolicy || 'all') !== 'none'}
+                  onChange={(e) => updateSettings({ nikudPolicy: e.target.checked ? 'all' : 'none' })}
+                  className="h-4 w-4 accent-primary"
+                  aria-label="ניקוד"
+                />
+              </div>
+              <div className="flex items-center gap-2 py-1.5">
+                <span className="text-on-variant"><AlefMarkIcon variant="taamim" size={17} /></span>
+                <span className="min-w-0 flex-1 text-[13px]">טעמי המקרא</span>
+                <input
+                  type="checkbox"
+                  checked={settings.showTeamim !== false}
+                  onChange={(e) => updateSettings({ showTeamim: e.target.checked })}
+                  className="h-4 w-4 accent-primary"
+                  aria-label="טעמי המקרא"
+                />
+              </div>
+              <div className="flex items-center gap-2 py-1.5">
+                <span className="text-on-variant"><AlefMarkIcon variant="punctuation" size={17} /></span>
+                <span className="min-w-0 flex-1 text-[13px]">סימני פיסוק</span>
+                <input
+                  type="checkbox"
+                  checked={settings.showPunctuation !== false}
+                  onChange={(e) => updateSettings({ showPunctuation: e.target.checked })}
+                  className="h-4 w-4 accent-primary"
+                  aria-label="סימני פיסוק"
+                />
+              </div>
+              <div className="flex items-center gap-2 py-1.5">
+                <span className="text-on-variant"><AlefMarkIcon variant="plain" size={17} /></span>
+                <span className="min-w-0 flex-1 text-[13px]">ציוני המפרשים</span>
+                <input
+                  type="checkbox"
+                  checked={settings.showCommentaryMarkers !== false}
+                  onChange={(e) => updateSettings({ showCommentaryMarkers: e.target.checked })}
+                  className="h-4 w-4 accent-primary"
+                  aria-label="ציוני המפרשים"
+                />
+              </div>
+              <div className="mt-2 flex items-center gap-2 border-t border-outline-variant pt-2 text-[11px] text-on-variant">
+                <span className="shrink-0">ℹ</span>
+                <span>השינויים נשמרים בהגדרות שלך</span>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
