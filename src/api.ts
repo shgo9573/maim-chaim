@@ -7,6 +7,7 @@ import type {
   ContentResponse,
   ID,
   LinksResponse,
+  LinksRangeResponse,
   ReadingHistoryItem,
   ReaderSettings,
   SearchResponse,
@@ -119,6 +120,13 @@ export const api = {
   links: (id: ID, line: number) => {
     if (isExcludedBook({ id })) return Promise.reject(new Error(EXCLUDED_BOOK_NOTICE));
     return request<LinksResponse>(`/books/${enc(id)}/links?line=${line}`);
+  },
+  linksRange: (id: ID, start: number, end: number) => {
+    if (isExcludedBook({ id })) return Promise.reject(new Error(EXCLUDED_BOOK_NOTICE));
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < start || end - start > 199) {
+      return Promise.reject(new Error('טווח שורות לא תקין'));
+    }
+    return request<LinksRangeResponse>(`/books/${enc(id)}/links-range?start=${start}&end=${end}`);
   },
   anchors: (id: ID, start: number, end: number) => {
     if (isExcludedBook({ id })) return Promise.reject(new Error(EXCLUDED_BOOK_NOTICE));
