@@ -6578,3 +6578,45 @@ Commits חדשים ב־main שנבדקו:
 - נוספו בדיקות parser לטווח רב-שורות, לטווח באותה שורה, ולפרמטרים חסרים/שליליים/הפוכים/לא מספריים.
 - מגבלה שנותרה: שכבת הצגת הטקסט עדיין משתמשת בהדגשת phrase הקיימת; רינדור מדויק של תת-מחרוזת לפי grapheme offsets (במיוחד טווח רב-שורות, ניקוד וטעמים) דורש התאמת renderer ובדיקות DOM/דפדפן. הטווח נשמר בנתוני הניווט אך אינו מוצג עדיין כבחירה מדויקת.
 - לא הורצו בדיקות מקומיות: אין checkout זמין בסביבה זו. יש להמתין ל-CI של ה-commit ולוודא `npm run lint`, `npm run typecheck:frontend`, `npm run test:frontend` ו-`npm run build` לפני פריסה.
+
+## 14 בדצמבר 2026 — רינדור מדויק של טווחי grapheme בקישורי טקסט native
+
+### נקודת הפתיחה ואימות התשתית
+- נקראו `idid.md` (הרשומות האחרונות ו«המשך מתועד») ו-`newbugs.md` — אין באגי מוצר פתוחים.
+- המפתח ב-`.secrets/github_token` (600) אומת בשיטת ה-probe: יצירת ref זמני `_perm-check-tmp` החזירה 201 ומחיקתו 204.
+- `git fetch origin`: אין commits מקומיים שלא נדחפו; הענף המקומי קודם ב-fast-forward ל-`ee81bf4` (מיזוג PR #20). Deploy Beta על `ee81bf4` — success (ריצה 49134186818).
+- הפער שנבחר מ«המשך מתועד» של 13.12 (פריט 1, תחום קישורים פנימיים): הטווח נשמר ב-parser וב-`Highlight` אך לא הוצג בפועל — שכבת התצוגה עדיין השתמשה בהדגשת phrase בלבד.
+
+### החוזה שאומת מול המקור (Otzaria/otzaria:dev, קריאה בלבד)
+- `lib/utils/text/text_highlight_range.dart`: `startLine/endLine` אפס-בסיסיים; `startOffset/endOffset` בגבולות grapheme על טקסט המקור של השורה, הסוף בלעדי; `isValid` מתיר כל `endOffset > 0` בטווח רב-שורות.
+- `lib/text_book/utils/text_mark_selection.dart`: ההיסטים ממופים חזרה מהטקסט המוצג אל `sourceRange` — כלומר הם יחסיים לטקסט המקור של השורה (לפני הסרת ניקוד/טעמים ולפני החלפת שמות קודש).
+
+### מימוש
+- קובץ חדש `src/utils/graphemeHighlight.ts`:
+  - `splitGraphemes` (Intl.Segmenter, fallback לנקודות קוד), `lineGraphemeCount` על צמתי טקסט בלבד.
+  - `resolveLineGraphemeSlice` — חיתוך הטווח לשורה בודדת: שורת התחלה/אמצעית/סיום, clamp לגבולות השורה, fail-closed לקלט פגום.
+  - `mapGraphemeOffsetsToDisplay` — תרגום היסטי מקור אל טקסט תצוגה, מראה את `processHtml` במדויק (הסרת טעמים → ניקוד → החלפת שמות קודש → פיסוק, על אותם חלקים ובאותו סדר); שם קודש ממופה כיחידת החלפה אחת; מיפוי שנכשל מחזיר null.
+  - `highlightGraphemeRangeInHtml` — עטיפת המקטעים המדויקים ב-`<mark class="hl">` על צמתי טקסט, באותו אופן כמו `highlightWords`.
+- `src/components/BookViewer.tsx`: כשה-`Highlight` נושא `graphemeRange` והשורה בטווח — המקטע המדויק נעטף ב-mark במקום הדגשת phrase; במיפוי שנכשל (היסטים מחוץ לטווח / בחירה שנעלמה בהגדרות התצוגה) חוזרת שרשרת ההדגשה הקיימת מבלי לשנותה.
+- `src/utils/readerLinks.ts`: תיקון ולידציית הטווח לפי החוזה של המקור — ראו `fixbugs.md` BUG-2026-12-14-01.
+- לא שונו API/payload, backend, מנוע/שירות/חוזה חיפוש, Rust/Tantivy, PDF, שרת, DNS. Otzaria נשאר לקריאה בלבד.
+
+### בדיקות
+- `test/frontend/graphemeHighlight.test.ts` (10 בדיקות): חלוקת clusters עם ניקוד/טעמים; מנייה על צמתי טקסט; חיתוך שורת-התחלה/אמצע/סיום, קלט פגום ו-clamp; זהות בהגדרות מלאות; שמירת גבולות על פני תגיות; שמירת גבולות בהסרת ניקוד/טעמים; הסטה בהסרת פיסוק וכשל על בחירה שנעלמה; מיפוי שמות קודש כיחידה (כולל נוסח באורך שונה); שילוב תגיות+פיסוק+שמות קודש; fail-closed לטווחים חוץ-תחומיים.
+- `test/frontend/readerLinks.test.ts`: המקרה הרב-שורות עם `endOffset < startOffset` עבר לבדיקת הצלחה; נוסף `endOffset=0` לכישלון.
+- `npm run lint` — עבר. `npm run typecheck:frontend` — עבר (הותקנו תלויות שנוספו ב-main: `@fluentui/react-icons`). `npm run test:frontend` — 641 עברו, 0 נכשלו. `npx vite build` — עבר.
+- אימות בדפדפן אמיתי (agent-browser + שרת production מקומי על פורט 3000 + `seforim.db` מינימלי, REMOTE_OTZARIA_URL מנותק), על בראשית שורה א («בראשית ברא אלהים את השמים ואת הארץ», 34 clusters):
+  - קישור `index=0&endIndex=0&startOffset=0&endOffset=6` — נפתח טאב חדש וה-mark מכיל בדיוק «בראשית».
+  - `startOffset=7&endOffset=10` — mark בדיוק «ברא» (תת-מחרוזת אמצעית).
+  - `index=0&endIndex=1&startOffset=30&endOffset=2` — שני marks: «הארץ» בסוף שורה א ו«וה» בתחילת שורה ב (טווח חוצה-שורות, כולל המקרה שהיה נפסל לפני התיקון).
+  - `startOffset=900&endOffset=905` (חוץ-תחומי) — מיפוי נכשל בשקט וההדגשה חזרה ל-phrase (marks לפי `m`).
+  - קישור בלי טווח (`index=1&m=תהו`) — הדגשת phrase רגילה כמקודם (רגרסיה תקינה).
+  - לא נצפו שגיאות או אזהרות קונסולה הקשורות בשינוי.
+
+### המשך מתועד
+1. בניית טווחי grapheme בצד השולח: תפריט הקישור הישיר באתר (`readerDirectLinkMenu`) בונעדי קישורי מילים (from/to) ולא otzaria:// עם `startOffset/endOffset` — שקול להוסיף פריט «קישור מדויק» שמחשב טווח grapheme על טקסט השורה, לround-trip מלא אתר↪תוכנה.
+2. אימות דפדפן שנותר מ-13.12: round-trip של העתקת טקסט כקישור ב-/beta וב-/new כולל בחירה עם טקסט חוזר באותה שורה, פתיחה ישירה, רענון ו-back/forward; Preview, Workspaces.
+3. `CommentatorsTabView` אינו מציע דיווח על טעות בספר — לשקול חיבור בהתאם למקור.
+4. טווחי index1End/index2End וספריות user/attached — חסומים עד חוזה API/תשתית תואם.
+5. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.
+6. בדיקות Android/touch, RTL מקלדת, Ctrl/Cmd-click ו-middle-click על קישורי הטווח המדויקים.

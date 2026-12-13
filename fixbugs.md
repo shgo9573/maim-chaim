@@ -42,3 +42,14 @@
 - **בדיקות:** `npm run lint` עבר; `npm run typecheck:frontend` עבר; `npm run test:frontend` — 588 עברו, 0 נכשלו; `vite build` עבר (dist/index.html 3,662.68 kB). ניסיון שחזור לאחר התיקון: הבדיקה הכושלת עוברת והוספה בדיקת קצה לכיסוי המלא.
 - **אימות CI:** Deploy Beta ריצה #380 עבור `6a6d1f9` — status completed, conclusion success (typecheck, בדיקות, בנייה ופריסה אוטומטית ל-Beta).
 - **תאריך האימות:** 10 בדצמבר 2026. **מניעת הישנות:** אימות CI על כל commit קוד עוד באותו סבב (נרשם כנוהל קבוע), ובדיקות רגרסיה לכל סינון חדש שנוסף.
+
+### BUG-2026-12-14-01 — ה-parser דחה טווחי grapheme רב-שורות חוקיים ואיבד את ההדגשה המדויקת
+
+- **תאריך הדיווח:** 14 בדצמבר 2026 (התגלה בסבב היומי בעת מימוש הרינדור של טווחי grapheme, מול `TextHighlightRange.isValid` של המקור).
+- **שלבי השחזור:** לנתח קישור native `otzaria://open/book/{id}?index=8&m=…&endIndex=10&startOffset=7&endOffset=2` — טווח שמתחיל בהיסט 7 בשורה 8 ומסתיים בהיסט 2 בשורה 10.
+- **תוצאה צפויה:** לפי המקור (`lib/utils/text/text_highlight_range.dart`), בטווח רב-שורות מספיק ש-`endOffset > 0`; הטווח תקין ונשמר.
+- **תוצאה בפועל לפני התיקון:** ה-parser דרש `endOffset > startOffset` גם לטווחים רב-שורות, דחה את הטווח והקישור נפל בחזרה להדגשת טקסט גנרית בלבד.
+- **סיבת השורש שאומתה:** תנאי ה-ולידציה ב-`parseReaderLinkTarget` היה מחמיר מהחוזה של `TextHighlightRange.isValid` במקור.
+- **התיקון וקבצי היעד:** `src/utils/readerLinks.ts` — הוולידציה מותאמת למקור: `endOffset > 0` חובה, ו-`endOffset > startOffset` נדרש רק כש-`endLine === startLine`.
+- **בדיקות:** `test/frontend/readerLinks.test.ts` — המקרה הרב-שורות עבר מרשימת הכישלון אל בדיקת הצלחה מפורשת; נוסף מקרה `endOffset=0` לרשימת הכישלון. כל 34 בדיקות הקובץ עברו; `npm run test:frontend` — 641 עברו, 0 נכשלו.
+- **תאריך האימות:** 14 בדצמבר 2026. **מניעת הישנות:** ולידציות עתידיות של פרמטרי קישור native תיבדכנה מול קובצי המקור המדויקים ולא מול הנחות.
