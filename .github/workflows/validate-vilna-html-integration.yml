@@ -66,7 +66,7 @@ jobs:
             ['word selection message exists', html.includes('type:"select-word"')],
             ['parent highlight message exists', html.includes('highlight-word')],
             ['viewer has HTML mode', source.includes('/vilna-html/index.html?embed=1')],
-            ['HTML iframe has current cache bust and passes admin display settings', source.includes('v=20261105-html-reader4') && source.includes('brackets=${htmlBracketMode}') && source.includes('wordRecognition=${htmlWordRecognition}')],
+            ['HTML iframe has current cache bust and passes admin display settings', source.includes('v=20261213-html-reader5') && source.includes('brackets=${htmlBracketMode}') && source.includes('wordRecognition=${htmlWordRecognition}')],
             ['HTML zoom controls are relayed to the iframe', source.includes("type: 'set-zoom'") && html.includes('event.data?.type === "set-zoom"') && html.includes('html.style.zoom')],
             ['HTML bracket orientation has an admin-controlled swap mode', html.includes('const BRACKET_MODE') && html.includes('BRACKET_SWAP') && html.includes('esc(displayText(w.text))') && admin.includes('htmlBracketMode')],
             ['HTML word-recognition sensitivity is adjustable and reaches the reader', html.includes('const WORD_RECOGNITION') && html.includes('presets[WORD_RECOGNITION]') && admin.includes('htmlWordRecognition')],
