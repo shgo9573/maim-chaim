@@ -47,8 +47,8 @@ const pdfWorker = firstExisting([
   path.join(pdfjsRoot, "build/pdf.worker.mjs"),
 ]);
 await Promise.all([
-  copyFile(pdfModule, path.join(vendorDir, "pdf.mjs")),
-  copyFile(pdfWorker, path.join(vendorDir, "pdf.worker.mjs")),
+  copyFile(pdfModule, path.join(vendorDir, "pdf.js")),
+  copyFile(pdfWorker, path.join(vendorDir, "pdf.worker.js")),
   writeFile(outputPath, html, "utf8"),
 ]);
 console.log("[vilna-html] Built same-origin HTML reader (" + tractates.length + " tractates) with local PDF.js assets.");
