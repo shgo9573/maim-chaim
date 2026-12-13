@@ -1374,12 +1374,13 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       categoryPath: plan.book.categoryPath,
     };
     const linkHighlight = plan.target.kind === 'book-id' &&
-      (plan.target.highlightText || plan.target.wholeLine || plan.target.selectLine)
+      (plan.target.highlightText || plan.target.wholeLine || plan.target.selectLine || plan.target.graphemeRange)
       ? {
           line: targetLine,
           ...(plan.target.highlightText ? { text: plan.target.highlightText } : {}),
           ...(plan.target.wholeLine ? { wholeLine: true } : {}),
           ...(plan.target.selectLine ? { selectLine: true } : {}),
+          ...(plan.target.graphemeRange ? { graphemeRange: plan.target.graphemeRange } : {}),
         }
       : undefined;
     if (inBackground) openBookInBackground(bookRef, targetLine, linkHighlight, { insertAdjacent: true });
