@@ -242,6 +242,32 @@ test('separates Rashi and Tosafot into their own columns', () => {
   }
 });
 
+test('Rashi and Tosafot bubbles retain their commentary book and Gemara source line', () => {
+  const synthetic = syntheticPage();
+  const result = detectDafBubbles(synthetic.items, 600, 800, {
+    gemara: synthetic.gemara,
+    rashi: synthetic.rashi.map((segment, index) => ({
+      ...segment,
+      bookId: 501,
+      sourceLineIndex: 80 + index,
+    })),
+    tosafot: synthetic.tosafot.map((segment, index) => ({
+      ...segment,
+      bookId: 502,
+      sourceLineIndex: 90 + index,
+    })),
+  });
+
+  const rashi = result.bubbles.find((bubble) => bubble.layer === 'rashi');
+  const tosafot = result.bubbles.find((bubble) => bubble.layer === 'tosafot');
+  assert.ok(rashi);
+  assert.ok(tosafot);
+  assert.equal(rashi.bookId, 501);
+  assert.equal(rashi.sourceLineIndex, 80);
+  assert.equal(tosafot.bookId, 502);
+  assert.equal(tosafot.sourceLineIndex, 90);
+});
+
 test('two bubbles never cover the same pixel', () => {
   const synthetic = syntheticPage();
   const result = detectDafBubbles(synthetic.items, 600, 800, synthetic);
