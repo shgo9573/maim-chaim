@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, Home } from 'lucide-react';
+import { ArrowRight, BookOpen, Home } from './fluentIcons';
 import { TzuratHaDafView, findShasTractate } from './TzuratHaDafView';
 import { useApp } from '../store';
 

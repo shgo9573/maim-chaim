@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { X } from './fluentIcons';
 import type { ReaderPersonalNote } from '../utils/readerPersonalNotes';
 
 interface ReaderNotePreviewProps {
@@ -66,7 +66,7 @@ export default function ReaderNotePreview({
             ref={closeButtonRef}
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3"
             aria-label="סגור הערות"
           >
             <X size={16} />

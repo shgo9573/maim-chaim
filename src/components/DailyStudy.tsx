@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bell, BookOpen, Check, ChevronDown, ChevronUp, Plus, Trash2, X } from 'lucide-react';
+import { Bell, BookOpen, Check, ChevronDown, ChevronUp, Plus, Trash2, X } from './fluentIcons';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { BookItem, CustomStudy, TocEntry } from '../types';
 import { chofetzChaimFor, dafYomiFor, halachaYomitFor, hebrewDate, mishnaYomiFor, parashaFor, rambamFor } from '../utils/dailyStudy';
 import { resolveTarget, targetForTrack, type ResolvedTarget } from '../utils/studyLinks';
-import { Btn, Select, Spinner } from './ui';
+import { Btn, Select, Spinner, Otip } from './ui';
 import { t as translate } from '../i18n';
 import { findShasTractate } from '../utils/shasTractates';
 
@@ -92,7 +92,7 @@ export function DailyStudyStrip() {
         {shown.map((t) => {
           const link = links[t.key];
           return (
-            <button
+            <Otip
               key={t.key}
               disabled={!link}
               onClick={() => {
@@ -107,12 +107,12 @@ export function DailyStudyStrip() {
                 }
                 openBook(ref, link.line);
               }}
-              title={link ? `${link.book.title} · ${link.label}` : 'הספר לא נמצא בספרייה'}
+              label={link ? `${link.book.title} · ${link.label}` : 'הספר לא נמצא בספרייה'}
               className="min-w-[165px] max-w-[230px] shrink-0 rounded-lg bg-primary-container px-4 py-2.5 text-start text-on-primary-container transition hover:brightness-95 disabled:opacity-50"
             >
               <div className="truncate text-xs opacity-75">{translate(t.label, lang)}</div>
               <div className="truncate text-sm font-medium" dir="auto">{values[t.key]}</div>
-            </button>
+            </Otip>
           );
         })}
       </div>
@@ -274,9 +274,9 @@ export default function DailyStudy() {
           const link = links[t.key];
           return (
             <div key={t.key} className={`flex items-center gap-2 rounded-lg border px-4 py-3 ${on ? 'border-outline-variant bg-surface-1' : 'border-dashed border-outline-variant opacity-60'}`}>
-              <button onClick={() => toggleTrack(t.key)} className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 ${on ? 'border-primary bg-primary' : 'border-outline'}`} title={on ? 'הסתר מסלול' : 'הצג מסלול'}>
+              <Otip onClick={() => toggleTrack(t.key)} className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 ${on ? 'border-primary bg-primary' : 'border-outline'}`} label={on ? 'הסתר מסלול' : 'הצג מסלול'}>
                 {on && <Check size={13} className="text-on-primary" />}
-              </button>
+              </Otip>
               <div className="min-w-0 flex-1">
                 <div className="font-medium">{translate(t.label, lang)}</div>
                 <div className="truncate text-sm text-on-variant" dir="auto">{values[t.key]}</div>
@@ -291,14 +291,14 @@ export default function DailyStudy() {
                   <button onClick={() => markDone(t.key)} className={`shrink-0 rounded-lg px-3 py-1 text-xs ${doneToday ? 'bg-primary text-on-primary' : 'bg-surface-3 text-on-variant'}`}>
                     {translate(doneToday ? 'נלמד' : 'סמן כנלמד', lang)}
                   </button>
-                  <button onClick={() => openTrack(t.key)} disabled={!link} className="shrink-0 rounded-lg p-2 text-on-variant hover:bg-surface-3 disabled:opacity-40" title="פתח במקום המדויק">
+                  <Otip onClick={() => openTrack(t.key)} disabled={!link} className="shrink-0 rounded-lg p-2 text-on-variant hover:bg-surface-3 disabled:opacity-40" label="פתח במקום המדויק">
                     <BookOpen size={17} />
-                  </button>
+                  </Otip>
                 </>
               )}
               <div className="flex shrink-0 flex-col">
-                <button disabled={trackIndex === 0} onClick={() => moveTrack(t.key, -1)} title={translate('הזז למעלה', lang)} className="rounded-lg p-0.5 text-on-variant hover:bg-surface-3 disabled:opacity-25"><ChevronUp size={15} /></button>
-                <button disabled={trackIndex === sortedTracks.length - 1} onClick={() => moveTrack(t.key, 1)} title={translate('הזז למטה', lang)} className="rounded-lg p-0.5 text-on-variant hover:bg-surface-3 disabled:opacity-25"><ChevronDown size={15} /></button>
+                <Otip disabled={trackIndex === 0} onClick={() => moveTrack(t.key, -1)} label={translate('הזז למעלה', lang)} className="rounded-lg p-0.5 text-on-variant hover:bg-surface-3 disabled:opacity-25"><ChevronUp size={15} /></Otip>
+                <Otip disabled={trackIndex === sortedTracks.length - 1} onClick={() => moveTrack(t.key, 1)} label={translate('הזז למטה', lang)} className="rounded-lg p-0.5 text-on-variant hover:bg-surface-3 disabled:opacity-25"><ChevronDown size={15} /></Otip>
               </div>
             </div>
           );
@@ -333,9 +333,9 @@ export default function DailyStudy() {
                   {study.bookTitle} · {study.unitsPerDay} {study.levelLabel} ליום · {study.current}/{study.units.length} ({pct}%)
                 </div>
               </div>
-              <button onClick={() => removeCustom(study.id)} className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3 hover:text-error" title="מחק מסלול">
+              <Otip onClick={() => removeCustom(study.id)} className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3 hover:text-error" label="מחק מסלול">
                 <Trash2 size={16} />
-              </button>
+              </Otip>
             </div>
             <div className="my-2 h-1.5 overflow-hidden rounded-full bg-surface-3">
               <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />

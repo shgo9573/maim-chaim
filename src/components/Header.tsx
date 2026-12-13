@@ -1,21 +1,6 @@
 import React from 'react';
 import { TabItem, ReaderSettings } from '../types/otzaria';
-import {
-  BookOpen,
-  Search,
-  Bookmark,
-  Plus,
-  X,
-  Sun,
-  Moon,
-  Compass,
-  Maximize2,
-  Minimize2,
-  Library,
-  Sparkles,
-  RotateCcw,
-  BarChart3
-} from 'lucide-react';
+import { BookOpen, Search, Bookmark, Plus, X, Sun, Moon, Compass, Maximize2, Minimize2, Library, Sparkles, RotateCcw, BarChart3 } from './fluentIcons';
 
 interface HeaderProps {
   tabs: TabItem[];

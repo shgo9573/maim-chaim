@@ -1,12 +1,12 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BookOpen, Clock3, Menu, Search, SlidersHorizontal, Settings2, X, ChevronDown, MoreVertical } from 'lucide-react';
+import { BookOpen, Clock3, Menu, Search, SlidersHorizontal, Settings2, X, ChevronDown, MoreVertical } from './fluentIcons';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { ComposedSearchOptions, ContentLine, SearchResultItem, SearchTab } from '../types';
 import type { LibNode } from '../utils/library';
 import { highlight, normalizeHe, processHtml } from '../utils/text';
-import { Btn, EmptyState, Select, Spinner } from './ui';
+import { Btn, EmptyState, Select, Spinner, Otip } from './ui';
 import { fontStack } from './CommentaryPanel';
 import { t } from '../i18n';
 import { isExcludedBook } from '../utils/bookFilter';
@@ -169,10 +169,10 @@ const SearchResultRow = memo(function SearchResultRow({
           <div dir="rtl" className="mt-1 text-sm text-on-variant" role="status">לחצו על התוצאה כדי לטעון את התצוגה המקדימה</div>
         )}
       </button>
-      <button
+      <Otip
         type="button"
         aria-label={`אפשרויות עבור ${r.bookTitle}`}
-        title="אפשרויות לתוצאה"
+        label="אפשרויות לתוצאה"
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         onClick={(event) => {
@@ -188,7 +188,7 @@ const SearchResultRow = memo(function SearchResultRow({
         className="absolute end-2 top-2 z-10 rounded-lg p-1.5 text-on-variant hover:bg-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
       >
         <MoreVertical size={16} />
-      </button>
+      </Otip>
     </div>
   );
 });
@@ -824,34 +824,34 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
           <Btn type="submit" variant="filled">
             {t('חפש', lang)}
           </Btn>
-          <button
+          <Otip
             type="button"
             onClick={() => setShowTree((s) => !s)}
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${showTree ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
-            title="הצג/הסתר עץ ספרים"
+            label="הצג/הסתר עץ ספרים"
             aria-label="הצג/הסתר עץ ספרים"
             aria-expanded={showTree}
           >
             <Menu size={18} />
-          </button>
-          <button
+          </Otip>
+          <Otip
             type="button"
             onClick={() => setShowOpts((s) => !s)}
             className={`flex h-10 items-center gap-1 rounded-lg px-3 text-sm ${showOpts ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
-            title="אפשרויות חיפוש"
+            label="אפשרויות חיפוש"
           >
             <SlidersHorizontal size={18} /> <ChevronDown size={14} className={`transition ${showOpts ? 'rotate-180' : ''}`} />
-          </button>
-          <button
+          </Otip>
+          <Otip
             type="button"
             onClick={() => setShowGeminiSettings((open) => !open)}
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition ${showGeminiSettings || geminiEnabled ? 'border-primary/50 bg-primary/5 text-primary' : 'border-outline-variant text-on-variant hover:bg-surface-3'}`}
-            title="הגדרות חיפוש חכם"
+            label="הגדרות חיפוש חכם"
             aria-label="הגדרות חיפוש חכם"
             aria-expanded={showGeminiSettings}
           >
             <Settings2 size={17} />
-          </button>
+          </Otip>
         </form>
 
         {showOpts && (
@@ -1056,9 +1056,9 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
                     <Search size={16} className="shrink-0 text-on-variant" />
                     <span className="truncate">{item.query}</span>
                   </button>
-                  <button onClick={() => removeRecentSearch(item.query)} className="rounded-lg p-2 text-on-variant hover:bg-surface-2" title="מחק חיפוש">
+                  <Otip onClick={() => removeRecentSearch(item.query)} className="rounded-lg p-2 text-on-variant hover:bg-surface-2" label="מחק חיפוש">
                     <X size={16} />
-                  </button>
+                  </Otip>
                 </div>
               ))}
             </div>
@@ -1102,14 +1102,14 @@ export default function SearchTabView({ tab }: { tab: SearchTab }) {
                           return (
                             <span key={wordKey} className="flex items-center gap-1">
                               {prefixes.length > 0 && <span className="text-[10px] text-primary">({prefixes.join(',')})</span>}
-                              <button
+                              <Otip
                                 type="button"
                                 onClick={() => { setWordEditorIndex((cur) => (cur === i ? null : i)); setWordEditorDirty(false); }}
                                 className={`rounded px-0.5 font-bold text-on-surface hover:bg-surface-3 ${wordEditorIndex === i ? 'bg-primary/15' : ''}`}
-                                title="אפשרויות חיפוש למילה"
+                                label="אפשרויות חיפוש למילה"
                               >
                                 {w}
-                              </button>
+                              </Otip>
                               {alternatives.map((alt: string) => (
                                 <span key={alt} className="flex items-center gap-1">
                                   <span className="text-xs text-primary">או</span>

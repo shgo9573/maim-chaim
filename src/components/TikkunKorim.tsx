@@ -2,13 +2,13 @@
 // תצוגת תיקון לקריאת התורה: כל פסוק מוצג פעמיים — בצד ימין עם ניקוד וטעמים (לקריאה)
 // ובצד שמאל ללא ניקוד (לתרגול), כמו בתיקון מודפס. ניווט לפי חומש ופרשה/פרק מתוך תוכן העניינים.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Minus, Plus } from './fluentIcons';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { BookItem, ContentLine, TocEntry } from '../types';
 import { processHtml, effectiveHolyName } from '../utils/text';
 import { fontStack } from './CommentaryPanel';
-import { Spinner } from './ui';
+import { Spinner, Otip } from './ui';
 
 const CHUMASHIM = ['בראשית', 'שמות', 'ויקרא', 'במדבר', 'דברים'];
 const WINDOW_LINES = 40;
@@ -113,33 +113,33 @@ export default function TikkunKorim() {
           </select>
         )}
         <div className="ms-auto flex items-center gap-1">
-          <button
+          <Otip
             type="button"
             onClick={() => setEntryIndex((i) => Math.max(0, i - 1))}
             disabled={entryIndex <= 0}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-on-variant hover:bg-hover disabled:opacity-35"
-            title="הקודם"
+            label="הקודם"
             aria-label="הקודם"
           >
             <ChevronRight size={18} />
-          </button>
-          <button
+          </Otip>
+          <Otip
             type="button"
             onClick={() => setEntryIndex((i) => Math.min(toc.length - 1, i + 1))}
             disabled={toc.length === 0 || entryIndex >= toc.length - 1}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-on-variant hover:bg-hover disabled:opacity-35"
-            title="הבא"
+            label="הבא"
             aria-label="הבא"
           >
             <ChevronLeft size={18} />
-          </button>
+          </Otip>
           <span className="mx-1 h-5 w-px bg-outline-variant" />
-          <button type="button" onClick={() => setFontSize((f) => Math.max(14, f - 2))} className="flex h-9 w-9 items-center justify-center rounded-lg text-on-variant hover:bg-hover" title="הקטן טקסט" aria-label="הקטן טקסט">
+          <Otip type="button" onClick={() => setFontSize((f) => Math.max(14, f - 2))} className="flex h-9 w-9 items-center justify-center rounded-lg text-on-variant hover:bg-hover" label="הקטן טקסט" aria-label="הקטן טקסט">
             <Minus size={16} />
-          </button>
-          <button type="button" onClick={() => setFontSize((f) => Math.min(40, f + 2))} className="flex h-9 w-9 items-center justify-center rounded-lg text-on-variant hover:bg-hover" title="הגדל טקסט" aria-label="הגדל טקסט">
+          </Otip>
+          <Otip type="button" onClick={() => setFontSize((f) => Math.min(40, f + 2))} className="flex h-9 w-9 items-center justify-center rounded-lg text-on-variant hover:bg-hover" label="הגדל טקסט" aria-label="הגדל טקסט">
             <Plus size={16} />
-          </button>
+          </Otip>
         </div>
       </div>
 

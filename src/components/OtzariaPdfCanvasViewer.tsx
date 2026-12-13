@@ -1,19 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  ZoomIn,
-  ZoomOut,
-  RotateCw,
-  Sun,
-  Moon,
-  ChevronRight,
-  ChevronLeft,
-  RefreshCw,
-  Maximize2,
-  ExternalLink,
-  BookOpen,
-  Layers
-} from 'lucide-react';
+import { ZoomIn, ZoomOut, RotateCw, Sun, Moon, ChevronRight, ChevronLeft, RefreshCw, Maximize2, ExternalLink, BookOpen, Layers } from './fluentIcons';
 import { findShasTractate } from './TzuratHaDafModal';
+import { Otip } from './ui';
 
 interface OtzariaPdfCanvasViewerProps {
   masechta: string;
@@ -87,37 +75,37 @@ export const OtzariaPdfCanvasViewer: React.FC<OtzariaPdfCanvasViewerProps> = ({
       {/* Floating Zoom & Controls Bar */}
       <div className="absolute top-3 z-30 flex items-center gap-1.5 px-3 py-1.5 rounded-lg shadow-xl border bg-white/95 dark:bg-stone-900/95 border-amber-300 dark:border-stone-700 backdrop-blur-md transition-all flex-wrap">
         {/* Fit / Zoom */}
-        <button
+        <Otip
           onClick={() => setZoomScale(s => (s === 1.0 ? 1.25 : 1.0))}
           className="px-2.5 py-1 text-xs font-bold rounded-lg hover:bg-amber-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300 transition-colors cursor-pointer"
-          title="שנה זום"
+          label="שנה זום"
         >
           {zoomScale === 1.0 ? '100%' : '125%'}
-        </button>
+        </Otip>
 
         <div className="w-px h-4 bg-stone-300 dark:bg-stone-700 mx-1" />
 
         {/* Invert Dark Mode */}
-        <button
+        <Otip
           onClick={() => setInvertDark(!invertDark)}
           className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
             invertDark
               ? 'bg-amber-900/30 text-amber-300 border-amber-600'
               : 'hover:bg-amber-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300 border-transparent'
           }`}
-          title={invertDark ? 'מצב יום (רגיל)' : 'מצב לילה (ניגודיות הפוכה)'}
+          label={invertDark ? 'מצב יום (רגיל)' : 'מצב לילה (ניגודיות הפוכה)'}
         >
           {invertDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-stone-700 dark:text-stone-300" />}
-        </button>
+        </Otip>
 
         {/* Rotation */}
-        <button
+        <Otip
           onClick={() => setRotation(r => (r + 90) % 360)}
           className="p-1.5 rounded-lg hover:bg-amber-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300 transition-colors cursor-pointer"
-          title="סובב ב-90 מעלות"
+          label="סובב ב-90 מעלות"
         >
           <RotateCw className="w-4 h-4" />
-        </button>
+        </Otip>
 
         <div className="w-px h-4 bg-stone-300 dark:bg-stone-700 mx-1" />
 
@@ -169,23 +157,23 @@ export const OtzariaPdfCanvasViewer: React.FC<OtzariaPdfCanvasViewerProps> = ({
 
       {/* Side Quick Navigation Floating Arrows */}
       {hasPrevDaf && onPrevDaf && (
-        <button
+        <Otip
           onClick={onPrevDaf}
           className="absolute right-4 top-1/2 -translate-y-1/2 p-3 bg-white/90 dark:bg-stone-900/90 text-stone-700 dark:text-stone-200 hover:bg-amber-800 hover:text-white rounded-full shadow-2xl border border-amber-300 dark:border-stone-700 transition-all cursor-pointer z-20 group"
-          title="דף קודם (חץ ימינה)"
+          label="דף קודם (חץ ימינה)"
         >
           <ChevronRight className="w-6 h-6 group-hover:scale-110 transition-transform" />
-        </button>
+        </Otip>
       )}
 
       {hasNextDaf && onNextDaf && (
-        <button
+        <Otip
           onClick={onNextDaf}
           className="absolute left-4 top-1/2 -translate-y-1/2 p-3 bg-white/90 dark:bg-stone-900/90 text-stone-700 dark:text-stone-200 hover:bg-amber-800 hover:text-white rounded-full shadow-2xl border border-amber-300 dark:border-stone-700 transition-all cursor-pointer z-20 group"
-          title="דף הבא (חץ שמאלה)"
+          label="דף הבא (חץ שמאלה)"
         >
           <ChevronLeft className="w-6 h-6 group-hover:scale-110 transition-transform" />
-        </button>
+        </Otip>
       )}
     </div>
   );

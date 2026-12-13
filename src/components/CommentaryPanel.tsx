@@ -36,9 +36,9 @@ function AlefMarkIcon({ variant, size = 16, className }: { variant: 'nikud' | 't
 }
 import { highlight, normalizeHe, processHtml, snippetAround, stripTags, effectiveHolyName, type TextOpts } from '../utils/text';
 import { buildCommentarySearchMatches, commentarySearchResultId, type CommentarySearchMatch } from '../utils/commentarySearch';
-import { Spinner, Switch } from './ui';
+import { Spinner, Switch, Otip } from './ui';
 import { useDeferredValue } from 'react';
-import { ArrowDown, Book, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, Info, LayoutList, Link2, ListChecks, Maximize2, Minimize2, MoreVertical, PenLine, RotateCcw, Scissors, Search, StickyNote, Trash2, X, AlignJustify, ZoomIn, ZoomOut, ArrowUpDown } from 'lucide-react';
+import { ArrowDown, Book, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, Info, LayoutList, Link2, ListChecks, Maximize2, Minimize2, MoreVertical, PenLine, RotateCcw, Scissors, Search, StickyNote, Trash2, X, AlignJustify, ZoomIn, ZoomOut, ArrowUpDown } from './fluentIcons';
 import { fetchBookGenerations, groupByEra, FALLBACK_ERA, type BookGenerations } from '../services/bookGenerations';
 import { canReportCommentaryBookError, findUniqueCommentaryBook, getCommentaryContextMenuActions, hasNikudOrTeamim, matchesCommentaryReportShortcut, removeNikudAndTeamim, resolveCommentaryReportShortcutAction, type CommentaryContextMenuActionId } from '../utils/commentaryContextMenu';
 import ErrorReportDialog from './ErrorReportDialog';
@@ -1197,48 +1197,48 @@ export default function CommentaryPanel({
     <div className="relative flex h-full min-h-0 flex-col bg-surface">
       {showToolbar && (
         // שורת הלשוניות (PanelTabHeader): מפרשים / קישורים / הערות + סגירה
-        <div dir="rtl" className="flex h-9 shrink-0 items-center gap-0.5 border-b border-outline-variant bg-surface px-1">
+        <div dir="rtl" className="flex h-11 shrink-0 items-center gap-0.5 border-b border-outline-variant bg-surface px-1">
           <button
             type="button"
             onClick={() => setActiveTab('commentators')}
             aria-current={activeTab === 'commentators' ? 'page' : undefined}
-            className={`flex h-8 items-center gap-1 rounded-lg px-2.5 text-[13px] font-medium transition ${
+            className={`flex h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-medium transition ${
               activeTab === 'commentators' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
             }`}
           >
-            <Book size={15} /> מפרשים
+            <Book size={16} /> מפרשים
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('links')}
             aria-current={activeTab === 'links' ? 'page' : undefined}
-            className={`flex h-8 items-center gap-1 rounded-lg px-2.5 text-[13px] font-medium transition ${
+            className={`flex h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-medium transition ${
               activeTab === 'links' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
             }`}
           >
-            <Link2 size={15} /> קישורים
+            <Link2 size={16} /> קישורים
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('notes')}
             aria-current={activeTab === 'notes' ? 'page' : undefined}
-            className={`flex h-8 items-center gap-1 rounded-lg px-2.5 text-[13px] font-medium transition ${
+            className={`flex h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-medium transition ${
               activeTab === 'notes' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
             }`}
           >
-            <StickyNote size={15} /> הערות
+            <StickyNote size={16} /> הערות
           </button>
           <div className="flex-1" />
           {onClosePane && (
-            <button
+            <Otip
               type="button"
               onClick={onClosePane}
-              title="סגור את החלונית"
+              label="סגור את החלונית"
               aria-label="סגור את החלונית"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
             >
-              <X size={16} />
-            </button>
+              <X size={20} />
+            </Otip>
           )}
         </div>
       )}
@@ -1247,86 +1247,86 @@ export default function CommentaryPanel({
         // סרגל הכלים (CommentaryPanelToolbar) מתחת ללשוניות — כמו בתוכנה:
         // בחירת מפרשים, הרחב/כווץ את כל המפרשים, פתח כרטיסייה, המפרש הבא,
         // חיפוש, הקטן/הגדל גודל, תצוגת הטקסט (א׳ עם ניקוד).
-        <div dir="rtl" className="relative flex h-9 shrink-0 items-center gap-0.5 border-b border-outline-variant bg-surface px-1">
-          <button
+        <div dir="rtl" className="relative flex h-11 shrink-0 items-center gap-0.5 border-b border-outline-variant bg-surface px-1">
+          <Otip
             type="button"
             onClick={() => setShowFilter((s) => !s)}
-            title="בחירת מפרשים"
+            label="בחירת מפרשים"
             aria-label="בחירת מפרשים"
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
               showFilter ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'
             }`}
           >
-            <LayoutList size={17} />
-          </button>
-          <button
+            <LayoutList size={20} />
+          </Otip>
+          <Otip
             type="button"
             onClick={toggleAllGroups}
-            title={allGroupsOpen ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'}
+            label={allGroupsOpen ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'}
             aria-label={allGroupsOpen ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
           >
-            {allGroupsOpen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-          </button>
+            {allGroupsOpen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
+          </Otip>
           {onOpenInNewTab && (
-            <button
+            <Otip
               type="button"
               onClick={onOpenInNewTab}
-              title="פתח כרטיסיית מפרשים"
+              label="פתח כרטיסיית מפרשים"
               aria-label="פתח כרטיסיית מפרשים"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
             >
-              <ExternalLink size={16} />
-            </button>
+              <ExternalLink size={20} />
+            </Otip>
           )}
-          <button
+          <Otip
             type="button"
             onClick={scrollToNextCommentator}
             disabled={visible.length === 0}
-            title="המפרש הבא"
+            label="המפרש הבא"
             aria-label="המפרש הבא"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 disabled:pointer-events-none disabled:opacity-40"
           >
-            <ArrowDown size={16} />
-          </button>
-          <button
+            <ArrowDown size={20} />
+          </Otip>
+          <Otip
             type="button"
             onClick={() => setSearchOpen((s) => !s)}
-            title="חיפוש"
+            label="חיפוש"
             aria-label="חיפוש במפרשים"
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${searchOpen ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
           >
-            <Search size={16} />
-          </button>
+            <Search size={20} />
+          </Otip>
           <div className="flex-1" />
-          <button
+          <Otip
             type="button"
             onClick={() => updateSettings({ commentaryFontSize: Math.max(10, Math.round(Number(settings.commentaryFontSize) || 17) - 1) })}
-            title="הקטן את גודל הטקסט"
+            label="הקטן את גודל הטקסט"
             aria-label="הקטן את גודל הטקסט"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
           >
-            <ZoomOut size={16} />
-          </button>
-          <button
+            <ZoomOut size={20} />
+          </Otip>
+          <Otip
             type="button"
             onClick={() => updateSettings({ commentaryFontSize: Math.min(40, Math.round(Number(settings.commentaryFontSize) || 17) + 1) })}
-            title="הגדל את גודל הטקסט"
+            label="הגדל את גודל הטקסט"
             aria-label="הגדל את גודל הטקסט"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
           >
-            <ZoomIn size={16} />
-          </button>
-          <button
+            <ZoomIn size={20} />
+          </Otip>
+          <Otip
             type="button"
             onClick={() => setSettingsOpen((v) => !v)}
-            title="תצוגת הטקסט: ניקוד, טעמים, פיסוק, ציוני מפרשים ושמות הקודש"
+            label="תצוגת הטקסט: ניקוד, טעמים, פיסוק, ציוני מפרשים ושמות הקודש"
             aria-label="תצוגת הטקסט"
             aria-expanded={settingsOpen}
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${settingsOpen ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
           >
-            <AlefMarkIcon variant="nikud" size={18} />
-          </button>
+            <AlefMarkIcon variant="nikud" size={20} />
+          </Otip>
 
           {/* פאנל תצוגת הטקסט (TextDisplayPopupPanel, רוחב 300) — השורות שבתוכנה:
               ניקוד, טעמי המקרא (כמו הניקוד), סימני פיסוק, ציוני המפרשים, שמות הקודש;
@@ -1334,7 +1334,7 @@ export default function CommentaryPanel({
           {settingsOpen && (
             <div
               dir="rtl"
-              className="menu-panel absolute left-2 top-9 z-30 w-[300px] rounded-xl border border-outline-variant bg-surface shadow-xl"
+              className="menu-panel absolute left-2 top-11 z-30 w-[300px] rounded-lg border border-outline-variant bg-surface shadow-xl"
               role="dialog"
               aria-label="תצוגת הטקסט"
             >
@@ -1356,7 +1356,7 @@ export default function CommentaryPanel({
                     type="button"
                     onClick={() => updateSettings({ teamimFollowNikud: settings.teamimFollowNikud === false })}
                     aria-pressed={settings.teamimFollowNikud !== false}
-                    className={`h-7 shrink-0 rounded-full px-3 text-xs transition-colors ${
+                    className={`h-8 shrink-0 rounded-full px-3 text-xs transition-colors ${
                       settings.teamimFollowNikud !== false
                         ? 'border-[1.5px] border-primary bg-sec-container font-semibold text-primary'
                         : 'border border-outline-variant text-on-variant hover:bg-surface-3'
@@ -1389,16 +1389,16 @@ export default function CommentaryPanel({
               <div className="flex items-center gap-2 px-3 py-2 text-[11px] text-on-variant">
                 <Info size={13} className="shrink-0" />
                 <span className="flex-1">השינויים נשמרים בהגדרות שלך</span>
-                <button
+                <Otip
                   type="button"
                   onClick={() => updateSettings({ nikudPolicy: 'all', showTeamim: true, teamimFollowNikud: true, showPunctuation: true, showCommentaryMarkers: true, holyNamesShown: true })}
                   className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-on-variant hover:bg-surface-3"
-                  title="איפוס"
+                  label="איפוס"
                   aria-label="איפוס תצוגת הטקסט"
                 >
                   <RotateCcw size={13} />
                   איפוס
-                </button>
+                </Otip>
               </div>
             </div>
           )}
@@ -1419,29 +1419,29 @@ export default function CommentaryPanel({
               {q.trim() && (
                 <>
                   <span className="px-1 text-[11px] tabular-nums text-on-variant">{searchMatches.length ? `${Math.min(searchNavIndex + 1, searchMatches.length)}/${searchMatches.length}` : '0/0'}</span>
-                  <button
+                  <Otip
                     onClick={() => navigateSearch(-1)}
                     disabled={!searchMatches.length}
-                    title="התוצאה הקודמת"
+                    label="התוצאה הקודמת"
                     aria-label="התוצאה הקודמת"
                     className="rounded p-0.5 text-on-variant hover:bg-surface-3 disabled:pointer-events-none disabled:opacity-40"
                   >
                     <ChevronRight size={14} />
-                  </button>
-                  <button
+                  </Otip>
+                  <Otip
                     onClick={() => navigateSearch(1)}
                     disabled={!searchMatches.length}
-                    title="התוצאה הבאה"
+                    label="התוצאה הבאה"
                     aria-label="התוצאה הבאה"
                     className="rounded p-0.5 text-on-variant hover:bg-surface-3 disabled:pointer-events-none disabled:opacity-40"
                   >
                     <ChevronLeft size={14} />
-                  </button>
+                  </Otip>
                 </>
               )}
-              <button onClick={() => { setQ(''); setSearchOpen(false); }} title="סגור חיפוש" aria-label="סגור חיפוש" className="rounded p-0.5 text-on-variant hover:bg-surface-3">
+              <Otip onClick={() => { setQ(''); setSearchOpen(false); }} label="סגור חיפוש" aria-label="סגור חיפוש" className="rounded p-0.5 text-on-variant hover:bg-surface-3">
                 <X size={14} />
-              </button>
+              </Otip>
             </div>
           </div>
         </div>
@@ -1492,35 +1492,35 @@ export default function CommentaryPanel({
                   className="h-7 w-40 rounded-lg border border-outline-variant bg-surface-1 px-2 text-xs outline-none focus:border-primary"
                 />
               )}
-              <button
+              <Otip
                 type="button"
                 onClick={() => setSelSearchOpen((v) => !v)}
-                title="חיפוש ברשימה"
+                label="חיפוש ברשימה"
                 aria-label="חיפוש ברשימה"
-                className={`flex h-7 w-7 items-center justify-center rounded-lg ${selSearchOpen ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
+                className={`flex h-[26px] w-[26px] items-center justify-center rounded-lg ${selSearchOpen ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
               >
-                <Search size={14} />
-              </button>
-              <button
+                <Search size={16} />
+              </Otip>
+              <Otip
                 type="button"
                 onClick={() => setSortMenuOpen((v) => !v)}
-                title="מיון ספרים ומפרשים"
+                label="מיון ספרים ומפרשים"
                 aria-label="מיון ספרים ומפרשים"
                 aria-expanded={sortMenuOpen}
-                className={`flex h-7 w-7 items-center justify-center rounded-lg ${sortOrder !== 'catalog' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
+                className={`flex h-[26px] w-[26px] items-center justify-center rounded-lg ${sortOrder !== 'catalog' ? 'bg-sec-container text-on-sec-container' : 'text-on-variant hover:bg-surface-3'}`}
               >
-                <ArrowUpDown size={14} />
-              </button>
+                <ArrowUpDown size={16} />
+              </Otip>
               {sortMenuOpen && (
-                <div className="absolute left-0 top-8 z-20 w-56 rounded-lg border border-outline-variant bg-surface py-1 shadow-lg">
+                <div className="absolute left-0 top-7 z-20 w-max min-w-[150px] max-w-[min(340px,calc(100vw-16px))] rounded-lg border border-outline-variant bg-surface py-2 shadow-lg">
                   {SORT_OPTIONS.map((option) => (
                     <button
                       key={option.value}
                       onClick={() => { setSortOrder(option.value); setSortMenuOpen(false); }}
-                      className={`flex w-full items-center justify-between px-3 py-1.5 text-xs hover:bg-surface-3 ${sortOrder === option.value ? 'font-semibold text-primary' : 'text-on-surface'}`}
+                      className={`flex w-full items-center justify-between px-3 py-2 text-sm hover:bg-surface-3 ${sortOrder === option.value ? 'font-semibold text-primary' : 'text-on-surface'}`}
                     >
                       {option.label}
-                      {sortOrder === option.value && <Check size={13} />}
+                      {sortOrder === option.value && <Check size={18} />}
                     </button>
                   ))}
                 </div>
@@ -1566,14 +1566,14 @@ export default function CommentaryPanel({
                 </div>
                 {g.names.map((name) => (
                   <div key={name} className="flex items-center justify-between rounded-lg px-4 py-1 hover:bg-surface-3">
-                    <button
+                    <Otip
                       type="button"
                       onClick={() => setSourceVisible(name, hidden.has(name))}
                       className={`min-w-0 flex-1 truncate text-start text-[13px] ${hidden.has(name) ? 'text-on-variant' : ''}`}
-                      title={name}
+                      label={name}
                     >
                       {name}
-                    </button>
+                    </Otip>
                     <input
                       type="checkbox"
                       checked={!hidden.has(name)}
@@ -1689,7 +1689,7 @@ export default function CommentaryPanel({
                   aria-haspopup="menu"
                   aria-expanded={contextMenu?.kind === 'personal-note-editor'}
                   title="אפשרויות עריכה"
-                  className="rounded-lg p-1 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="rounded-lg p-1 text-on-variant hover:bg-surface-3"
                 >
                   <MoreVertical size={13} />
                 </button>
@@ -1724,13 +1724,13 @@ export default function CommentaryPanel({
                   const rect = event.currentTarget.getBoundingClientRect();
                   openPersonalNoteContextMenuAt(rect.left, rect.bottom, event.currentTarget, n.id, n.text);
                 }}
-                className="book-text min-w-0 flex-1 whitespace-pre-wrap rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                className="book-text min-w-0 flex-1 whitespace-pre-wrap rounded-sm/50"
                 style={{ fontFamily: fontStack(settings.commentaryFontFamily), fontSize: Math.max(12, settings.commentaryFontSize - 3), lineHeight: 1.45 }}
               >
                 {n.text}
               </div>
               <div className="flex shrink-0 flex-col gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                <button
+                <Otip
                   type="button"
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={(event) => {
@@ -1740,13 +1740,13 @@ export default function CommentaryPanel({
                   aria-label={`אפשרויות הערה אישית: ${bookTitle}`}
                   aria-haspopup="menu"
                   aria-expanded={contextMenu?.itemKey === `personal-note:${n.id}`}
-                  title="העתק הערה"
-                  className="rounded-lg p-0.5 hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  label="העתק הערה"
+                  className="rounded-lg p-0.5 hover:bg-surface-3"
                 >
                   <MoreVertical size={11} />
-                </button>
-                <button onClick={() => { setNoteDraft(n.text); setEditingId(n.id); }} className="rounded-lg p-0.5 hover:bg-surface-3" title="ערוך"><PenLine size={11} /></button>
-                <button onClick={() => deleteNote(n.id)} className="rounded-lg p-0.5 hover:bg-surface-3 hover:text-error" title="מחק"><Trash2 size={11} /></button>
+                </Otip>
+                <Otip onClick={() => { setNoteDraft(n.text); setEditingId(n.id); }} className="rounded-lg p-0.5 hover:bg-surface-3" label="ערוך"><PenLine size={11} /></Otip>
+                <Otip onClick={() => deleteNote(n.id)} className="rounded-lg p-0.5 hover:bg-surface-3 hover:text-error" label="מחק"><Trash2 size={11} /></Otip>
               </div>
             </div>
           ))}
@@ -1849,10 +1849,10 @@ export default function CommentaryPanel({
                       handleCommentaryLinkClickCapture(event);
                     }}
                     onAuxClickCapture={handleCommentaryLinkAuxClickCapture}
-                    className={`book-text group relative mb-2 border-r-2 border-outline-variant py-0.5 pr-3 pl-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${i < items.length - 1 ? 'border-b border-outline-variant/50 pb-3 ' : ''}${(selectedSearchMatchId ?? internalSearchMatchId) === commentarySearchResultId(l, linkIndexes.get(l) ?? i) ? 'rounded-lg bg-sec-container/30 outline outline-1 outline-primary/40' : ''}`}
+                    className={`book-text group relative mb-2 border-r-2 border-outline-variant py-0.5 pr-3 pl-6/50 ${i < items.length - 1 ? 'border-b border-outline-variant/50 pb-3 ' : ''}${(selectedSearchMatchId ?? internalSearchMatchId) === commentarySearchResultId(l, linkIndexes.get(l) ?? i) ? 'rounded-lg bg-sec-container/30 outline outline-1 outline-primary/40' : ''}`}
                     style={{ fontFamily: fontStack(settings.commentaryFontFamily), fontSize: settings.commentaryFontSize, lineHeight: 1.55 }}
                   >
-                    <button
+                    <Otip
                       type="button"
                       data-commentary-context-control="true"
                       onMouseDown={(event) => event.preventDefault()}
@@ -1865,11 +1865,11 @@ export default function CommentaryPanel({
                       aria-label={`אפשרויות מפרש: ${src}`}
                       aria-haspopup="menu"
                       aria-expanded={contextMenu?.itemKey === k}
-                      title="אפשרויות מפרש"
-                      className="absolute left-0 top-0 rounded-lg p-1 text-on-variant opacity-100 hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                      label="אפשרויות מפרש"
+                      className="absolute left-0 top-0 rounded-lg p-1 text-on-variant opacity-100 hover:bg-surface-3 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                     >
                       <MoreVertical size={14} />
-                    </button>
+                    </Otip>
                     {l.dibburHamatchil && settings.showCommentaryMarkers && (
                       <button onClick={() => toggleItem(k)} className="block text-start text-[11px] leading-tight text-on-variant hover:text-primary" style={{ fontFamily: 'Heebo, sans-serif' }}>
                         {l.dibburHamatchil}
@@ -1931,19 +1931,19 @@ export default function CommentaryPanel({
               className="flex w-full items-start justify-center gap-1 overflow-x-auto px-1 py-0.5"
             >
               {quickContextMenuActions.map((action) => (
-                <button
+                <Otip
                   key={action.id}
                   type="button"
                   role="menuitem"
                   aria-label={action.label}
-                  title={action.label}
+                  label={action.label}
                   disabled={action.disabled}
                   onClick={() => void runContextMenuAction(action.id)}
-                  className="flex min-w-12 max-w-24 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-[11px] leading-4 text-on-surface hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex min-w-12 max-w-24 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-[11px] leading-4 text-on-surface hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ReaderActionIcon name={action.id === 'search-selection' ? 'library' : 'copy'} />
                   <span>{action.id === 'search-selection' ? 'חיפוש' : 'העתקה'}</span>
-                </button>
+                </Otip>
               ))}
             </div>
           )}
@@ -1966,8 +1966,8 @@ export default function CommentaryPanel({
                 disabled={action.disabled}
                 onClick={() => void runContextMenuAction(action.id)}
                 className={isCommentaryContextMenu
-                  ? 'flex min-h-9 w-full items-center gap-2 rounded-lg px-3 py-0 text-start text-sm font-normal transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40'
-                  : 'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40'}
+                  ? 'flex min-h-9 w-full items-center gap-2 rounded-lg px-3 py-0 text-start text-sm font-normal transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40'
+                  : 'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40'}
               >
                 {isCommentaryContextMenu
                   ? action.id === 'copy-selection-without-nikud'

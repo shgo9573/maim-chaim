@@ -191,8 +191,68 @@ body {
   scrollbar-color: var(--c-outline-variant) transparent;
 }
 
+/* פס גלילה בסגנון AppScrollbar: עובי 8, פינות 4 (חצי מהעובי), מרווח מקצה */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--c-outline-variant); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--c-outline); }
+
 button {
   cursor: pointer;
+}
+
+/* טבעת פוקוס מקלדת (AppFocusRing, DD-07): primary 2px מחוץ לכפתור במרווח 2px,
+   רק בניווט מקלדת (:focus-visible) — על כל פקדי הלחיצה */
+:where(button, [role="button"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="switch"], a):focus-visible {
+  outline: 2px solid var(--c-primary);
+  outline-offset: 2px;
+}
+
+/* אפקט לחיצה (overlay של M3): בהיר/כהה לפי ערכת הנושא, בלי לדרוס רקע נבחר */
+button:not(:disabled):active { filter: brightness(0.94); }
+[data-theme="dark"] button:not(:disabled):active { filter: brightness(1.08); }
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active { filter: none; }
+}
+
+/* חלונית עצה (AppTooltip): מינימום 24/32 גובה, פינות 8, מסגרת outlineVariant,
+   צל רך blur 8 offset(0,2) α.22, מרוכזת מעל הפקד, מקס 420, פונט 12 */
+.otip {
+  position: fixed;
+  z-index: 9999;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  max-width: min(420px, calc(100vw - 16px));
+  min-height: 24px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--c-outline-variant);
+  background: var(--c-surface-4);
+  color: var(--c-on-surface);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  animation: otipIn 150ms ease-out;
+}
+.otip-rich { min-height: 32px; }
+.otip-below { transform: translate(-50%, 0); }
+@keyframes otipIn {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .otip { animation: none; }
+}
+
+/* מיניאטורת טאב (ד4): כרטיס תצוגה מקדימה ברפרוף על לשוניות העיון */
+.tab-preview-card {
+  animation: otipIn 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-preview-card { animation: none; }
 }
 
 /* Book text */

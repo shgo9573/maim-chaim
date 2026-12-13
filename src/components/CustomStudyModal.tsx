@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CustomDailyStudy, BookItem, ReaderSettings } from '../types/otzaria';
-import { X, Plus, BookOpen, Trash2, Calendar, Check, Edit2 } from 'lucide-react';
+import { X, Plus, BookOpen, Trash2, Calendar, Check, Edit2 } from './fluentIcons';
+import { Otip } from './ui';
 
 interface CustomStudyModalProps {
   isOpen: boolean;
@@ -364,24 +365,24 @@ export const CustomStudyModal: React.FC<CustomStudyModalProps> = ({
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <button
+                      <Otip
                         onClick={() => handleStartEdit(study)}
                         className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                           isDark ? 'hover:bg-stone-800 text-stone-300' : 'hover:bg-stone-100 text-stone-600'
                         }`}
-                        title="ערוך לימוד"
+                        label="ערוך לימוד"
                       >
                         <Edit2 className="w-4 h-4" />
-                      </button>
-                      <button
+                      </Otip>
+                      <Otip
                         onClick={() => handleDelete(study.id)}
                         className={`p-1.5 rounded-lg transition-colors cursor-pointer text-red-600 ${
                           isDark ? 'hover:bg-red-950/60' : 'hover:bg-red-50'
                         }`}
-                        title="מחק לימוד"
+                        label="מחק לימוד"
                       >
                         <Trash2 className="w-4 h-4" />
-                      </button>
+                      </Otip>
                     </div>
                   </div>
                 ))}

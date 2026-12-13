@@ -1,5 +1,110 @@
-import type { ReactNode } from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ComponentPropsWithoutRef, ReactNode, Ref } from 'react';
+import { createPortal } from 'react-dom';
+import { X } from './fluentIcons';
+
+// חלונית עצה מעוצבת (AppTooltip, ב7): surfaceContainerHigh, מסגרת outlineVariant,
+// פינות 8, צל רך, מרוכזת מעל הפקד (נפתחת למטה אם אין מקום), מקס 420,
+// מינימום 24/32, מופיעה אחרי השהיה, קיצורי מקלדת בסוגריים — במקום title מקורי
+type OtipProps = Omit<ComponentPropsWithoutRef<'button'>, 'title'> & {
+  label?: string;
+  shortcut?: string;
+  ref?: Ref<HTMLButtonElement>;
+};
+
+export function Otip({ label, shortcut, children, className = '', ref: callerRef, ...rest }: OtipProps) {
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const tipRef = useRef<HTMLDivElement | null>(null);
+  const showTimer = useRef<number | undefined>(undefined);
+  const touchSeen = useRef(false);
+  const [tip, setTip] = useState<{ x: number; y: number; below: boolean } | null>(null);
+  const hide = () => {
+    window.clearTimeout(showTimer.current);
+    setTip(null);
+  };
+  const schedule = () => {
+    if (!label) return;
+    window.clearTimeout(showTimer.current);
+    showTimer.current = window.setTimeout(() => {
+      const el = btnRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const below = r.top < 72; // אין מקום מעל (גובה עצה + מרווח)
+      setTip({ x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below });
+    }, 400);
+  };
+  useLayoutEffect(() => {
+    if (!tip || !tipRef.current) return;
+    const half = tipRef.current.offsetWidth / 2 + 4;
+    const cx = Math.min(Math.max(tip.x, half), window.innerWidth - half);
+    if (Math.abs(cx - tip.x) > 0.5) setTip({ ...tip, x: cx });
+  }, [tip]);
+  useEffect(() => {
+    if (!tip) return;
+    const hideOnMove = () => setTip(null);
+    window.addEventListener('scroll', hideOnMove, true);
+    window.addEventListener('resize', hideOnMove);
+    return () => {
+      window.removeEventListener('scroll', hideOnMove, true);
+      window.removeEventListener('resize', hideOnMove);
+    };
+  }, [tip]);
+  useEffect(() => () => window.clearTimeout(showTimer.current), []);
+  return (
+    <>
+      <button
+        {...rest}
+        ref={(el) => {
+          btnRef.current = el;
+          if (typeof callerRef === 'function') callerRef(el);
+          else if (callerRef) (callerRef as { current: HTMLButtonElement | null }).current = el;
+        }}
+        aria-label={label || rest['aria-label']}
+        className={className}
+        onMouseEnter={(e) => {
+          if (!touchSeen.current) schedule();
+          rest.onMouseEnter?.(e);
+        }}
+        onMouseLeave={(e) => {
+          hide();
+          rest.onMouseLeave?.(e);
+        }}
+        onBlur={(e) => {
+          hide();
+          rest.onBlur?.(e);
+        }}
+        onFocus={(e) => {
+          if (!touchSeen.current) schedule();
+          rest.onFocus?.(e);
+        }}
+        onTouchStart={(e) => {
+          touchSeen.current = true;
+          hide();
+          rest.onTouchStart?.(e);
+        }}
+        onClick={(e) => {
+          hide();
+          rest.onClick?.(e);
+        }}
+      >
+        {children}
+      </button>
+      {tip &&
+        label &&
+        createPortal(
+          <div
+            ref={tipRef}
+            role="tooltip"
+            className={`otip ${shortcut ? 'otip-rich' : ''} ${tip.below ? 'otip-below' : ''}`}
+            style={{ left: tip.x, top: tip.y }}
+          >
+            {shortcut ? `${label} (${shortcut})` : label}
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
 
 export function Spinner({ label }: { label?: string }) {
   return (
@@ -23,10 +128,10 @@ export function Modal({
 }) {
   return (
     <div
-      className="dialog-backdrop fixed inset-0 z-50 flex items-start justify-center bg-black/25 p-4 pt-[10vh]"
+      className="dialog-backdrop fixed inset-0 z-50 flex items-start justify-center bg-black/13 p-4 pt-[10vh]"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className={`dialog-card w-full ${width} overflow-hidden rounded-[28px] bg-surface-2 text-on-surface shadow-2xl`}>
+      <div className={`dialog-card w-full ${width} overflow-hidden rounded-lg bg-surface-2 text-on-surface shadow-2xl`}>
         {title && (
           <div className="flex items-center justify-between px-6 pt-5 pb-2">
             <h2 className="text-xl font-medium">{title}</h2>
@@ -116,16 +221,16 @@ export function Btn({
     outlined: 'border border-outline text-primary hover:bg-surface-3',
   }[variant];
   return (
-    <button
+    <Otip
       type={type}
       disabled={disabled}
       onClick={onClick}
-      title={title}
+      label={title}
       aria-label={ariaLabel}
       className={`inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2 text-sm font-medium transition disabled:opacity-40 ${styles} ${className}`}
     >
       {children}
-    </button>
+    </Otip>
   );
 }
 
@@ -146,16 +251,15 @@ export function IconBtn({
   className?: string;
 }) {
   return (
-    <button
+    <Otip
       onClick={onClick}
-      title={title}
-      aria-label={title}
+      label={title}
       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition ${
         active ? 'bg-bar-selected text-on-sec-container' : 'text-on-variant hover:bg-hover'
       } ${className}`}
     >
       {children}
-    </button>
+    </Otip>
   );
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from './fluentIcons';
 import { placeReaderLinkPreview } from '../utils/readerLinkPreview';
 
 const SHOW_DELAY_MS = 320;
@@ -181,7 +181,7 @@ export default function ReaderLinkPreview({
             </div>
             <button
               type="button"
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs text-primary hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs text-primary hover:bg-surface-3"
               onClick={() => {
                 dismiss();
                 onOpen();
@@ -197,7 +197,7 @@ export default function ReaderLinkPreview({
           <div className="mt-2 flex justify-start">
             <button
               type="button"
-              className="rounded-lg px-2 py-1 text-xs text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="rounded-lg px-2 py-1 text-xs text-on-variant hover:bg-surface-3"
               onClick={() => {
                 dismiss();
                 onOpenInBackground();

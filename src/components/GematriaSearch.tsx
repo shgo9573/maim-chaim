@@ -5,10 +5,11 @@
 // גימטריה); רשימת תוצאות ככרטיסים בפינות 12 עם אריח מספור 32×32
 // primaryContainer ותצוגת הקשר עשירה (לפני/אחרי 40%).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Calculator, Search, X } from 'lucide-react';
+import { Calculator, Search, X } from './fluentIcons';
 import { useApp } from '../store';
 import { numberToHebrew } from '../utils/gematria';
 import type { Highlight } from '../types';
+import { Otip } from './ui';
 
 interface GematriaResultItem {
   bookId: number | string;
@@ -116,15 +117,15 @@ export default function GematriaSearch() {
             dir="rtl"
           />
           {query && (
-            <button
+            <Otip
               type="button"
               onClick={clear}
-              title="נקה"
+              label="נקה"
               aria-label="נקה"
               className="absolute end-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-on-variant hover:bg-hover"
             >
               <X size={20} />
-            </button>
+            </Otip>
           )}
         </div>
       </div>

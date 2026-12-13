@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle } from './fluentIcons';
 import {
   BOOK_ERROR_REPORT_DESCRIPTION_LIMIT,
   buildBookErrorReportMessage,
@@ -61,7 +61,7 @@ export default function ErrorReportDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/45 p-3 sm:p-5"
+      className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/13 p-3 sm:p-5"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();

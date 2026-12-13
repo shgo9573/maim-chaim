@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowUpRight, X } from 'lucide-react';
+import { ArrowUpRight, X } from './fluentIcons';
 import { placeReaderLinkPreview } from '../utils/readerLinkPreview';
 
 type PreviewStatus = 'loading' | 'ready' | 'error';
@@ -120,7 +120,7 @@ export default function ReaderInlineLinkPreview({
         </div>
         <button
           type="button"
-          className="rounded-lg p-1 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="rounded-lg p-1 text-on-variant hover:bg-surface-3"
           onClick={onClose}
           aria-label="סגור תצוגה מקדימה"
         >
@@ -163,7 +163,7 @@ export default function ReaderInlineLinkPreview({
         <div className="mt-2 flex items-center justify-start gap-2">
           <button
             type="button"
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-primary hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-primary hover:bg-surface-3"
             onClick={() => {
               onClose();
               onOpen();
@@ -174,7 +174,7 @@ export default function ReaderInlineLinkPreview({
           </button>
           <button
             type="button"
-            className="rounded-lg px-2 py-1 text-xs text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="rounded-lg px-2 py-1 text-xs text-on-variant hover:bg-surface-3"
             onClick={() => {
               onClose();
               onOpenInBackground();

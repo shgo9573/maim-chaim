@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, FileText, MessageSquareText, Pin, Search, Wrench, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, FileText, MessageSquareText, Pin, Search, Wrench, X } from './fluentIcons';
 import type { Language } from '../i18n';
 import type { Tab } from '../types';
+import { createPortal } from 'react-dom';
+import { Otip } from './ui';
 import TabSearch from './TabSearch';
 import { getVerticalTabAutoScrollDelta, getVerticalTabDropPositionAt, resolveVerticalTabPanelLayout, clampVerticalTabWidth, VERTICAL_TAB_HOVER_DELAY_MS } from '../utils/verticalTabLayout';
 import { getVerticalTabKeyboardTargetIndex } from '../utils/verticalTabNavigation';
@@ -60,9 +62,35 @@ export default function VerticalReadingTabs({
   const [hoverExpanded, setHoverExpanded] = useState(false);
   const [width, setWidth] = useState(220);
   const [hoveredTabId, setHoveredTabId] = useState<string | null>(null);
+  // ד4 — מיניאטורת טאב: תצוגה מקדימה ברפרוף על לשונית, אחרי hoverPreviewDelay 280ms
+  const [tabPreview, setTabPreview] = useState<{ id: string; top: number; left: number } | null>(null);
+  const tabPreviewTimerRef = useRef<number | null>(null);
+  const tabPreviewForRef = useRef<string | null>(null);
+  const cancelTabPreview = () => {
+    if (tabPreviewTimerRef.current !== null) {
+      window.clearTimeout(tabPreviewTimerRef.current);
+      tabPreviewTimerRef.current = null;
+    }
+    tabPreviewForRef.current = null;
+  };
+  useEffect(() => () => {
+    if (tabPreviewTimerRef.current !== null) window.clearTimeout(tabPreviewTimerRef.current);
+  }, []);
+  const scheduleTabPreview = (id: string, element: HTMLElement) => {
+    cancelTabPreview();
+    tabPreviewForRef.current = id;
+    tabPreviewTimerRef.current = window.setTimeout(() => {
+      tabPreviewTimerRef.current = null;
+      const rect = element.getBoundingClientRect();
+      const rtl = (element.closest('[dir="rtl"]') ?? document.documentElement).getAttribute('dir') === 'rtl';
+      setTabPreview({ id, top: rect.top + rect.height / 2, left: rtl ? rect.left - 8 : rect.right + 8 });
+    }, 280);
+  };
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const resizeStart = useRef<{ x: number; width: number } | null>(null);
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
+  // ה2 — labelFits (TextPainter): תווית שאינה נכנסת ברוחב הלשונית מוחלפת באייקון בלבד
+  const [iconOnlyLabels, setIconOnlyLabels] = useState<ReadonlySet<string>>(() => new Set());
   const collapseButtonRef = useRef<HTMLButtonElement>(null);
   const activeTabIdRef = useRef(activeTabId);
   const hoverTimerRef = useRef<number | null>(null);
@@ -72,6 +100,29 @@ export default function VerticalReadingTabs({
   const english = language === 'en';
   const visuallyCollapsed = collapsed && !hoverExpanded;
   const layout = resolveVerticalTabPanelLayout(width, collapsed, hoverExpanded);
+
+  // ה2 — מדידת labelFits: אחרי כל שינוי רוחב/תווית בודקים איזה תווית אינה נכנסת
+  const labelFitKey = tabs.map((tab) => `${tab.id}:${tabLabel(tab, language)}`).join('|') +
+    `|${visuallyCollapsed}|${layout.reservedWidth}x${layout.visibleWidth}|${hoveredTabId}|${activeTabId}`;
+  useEffect(() => {
+    if (visuallyCollapsed) {
+      setIconOnlyLabels((prev) => (prev.size ? new Set() : prev));
+      return;
+    }
+    const raf = requestAnimationFrame(() => {
+      const next = new Set<string>();
+      for (const [id, element] of rowRefs.current) {
+        const span = element.querySelector<HTMLElement>('[data-tab-label]');
+        if (span && span.scrollWidth > span.clientWidth + 1) next.add(id);
+      }
+      setIconOnlyLabels((prev) => {
+        const same = prev.size === next.size && Array.from(next).every((id) => prev.has(id));
+        return same ? prev : next;
+      });
+    });
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [labelFitKey, visuallyCollapsed]);
 
   const cancelHoverTimer = () => {
     if (hoverTimerRef.current !== null) {
@@ -190,7 +241,7 @@ export default function VerticalReadingTabs({
         style={{ width: layout.visibleWidth, insetInlineStart: 0, zIndex: layout.isFloating ? 40 : 0 }}
       >
         <header className={"flex shrink-0 items-center gap-1 border-b border-outline-variant " + (visuallyCollapsed ? 'flex-col py-1' : 'h-9 justify-between px-1.5')}>
-          <button
+          <Otip
             ref={collapseButtonRef}
             type="button"
             onClick={() => {
@@ -198,19 +249,19 @@ export default function VerticalReadingTabs({
               setCollapsed((value) => !value);
               setHoverExpanded(false);
             }}
-            title={visuallyCollapsed
+            label={visuallyCollapsed
               ? (english ? 'Expand tab column' : 'הרחב את עמודת הכרטיסיות')
               : (english ? 'Collapse tab column' : 'כווץ את עמודת הכרטיסיות')}
             aria-label={visuallyCollapsed
               ? (english ? 'Expand tab column' : 'הרחב את עמודת הכרטיסיות')
               : (english ? 'Collapse tab column' : 'כווץ את עמודת הכרטיסיות')}
             aria-expanded={!visuallyCollapsed}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-on-variant hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-on-variant hover:bg-surface-2"
           >
             {english
               ? (visuallyCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />)
               : (visuallyCollapsed ? <ChevronLeft size={17} /> : <ChevronRight size={17} />)}
-          </button>
+          </Otip>
           {!visuallyCollapsed && (
             <span className="min-w-0 flex-1 truncate px-1 text-xs font-semibold text-on-variant">
               {english ? 'Reading tabs' : 'כרטיסיות עיון'}
@@ -227,16 +278,16 @@ export default function VerticalReadingTabs({
             onClearRecentlyClosed={onClearRecentlyClosed}
           />
           {canCloseAll && (
-            <button
+            <Otip
               type="button"
               onClick={onRequestCloseAll}
-              title={english ? 'Close all unpinned tabs' : 'סגור את כל הכרטיסיות שאינן מוצמדות'}
+              label={english ? 'Close all unpinned tabs' : 'סגור את כל הכרטיסיות שאינן מוצמדות'}
               aria-label={english ? 'Close all unpinned tabs' : 'סגור את כל הכרטיסיות שאינן מוצמדות'}
               data-tab-control
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-on-variant hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-on-variant hover:bg-surface-2"
             >
               <X size={14} />
-            </button>
+            </Otip>
           )}
         </header>
 
@@ -284,8 +335,15 @@ export default function VerticalReadingTabs({
                   const focus = event.currentTarget.querySelector<HTMLButtonElement>('[role="tab"]');
                   onContextMenu(tab.id, event.clientX, event.clientY, focus);
                 }}
-                onMouseEnter={() => setHoveredTabId(tab.id)}
-                onMouseLeave={() => setHoveredTabId((current) => current === tab.id ? null : current)}
+                onMouseEnter={(event) => {
+                  setHoveredTabId(tab.id);
+                  scheduleTabPreview(tab.id, event.currentTarget);
+                }}
+                onMouseLeave={() => {
+                  setHoveredTabId((current) => (current === tab.id ? null : current));
+                  cancelTabPreview();
+                  setTabPreview(null);
+                }}
                 className={"relative mx-1 my-0.5 flex min-h-[38px] items-center gap-1 rounded-md px-1 transition-colors " +
                   (active ? 'bg-surface-2 text-on-surface font-semibold' : 'text-on-variant hover:bg-surface-2') +
                   (selected ? ' ring-1 ring-inset ring-primary' : '') +
@@ -302,38 +360,37 @@ export default function VerticalReadingTabs({
                   aria-selected={active}
                   aria-label={label}
                   tabIndex={active ? 0 : -1}
-                  title={label}
                   onClick={(event) => onTabClick(tab.id, event)}
                   onKeyDown={(event) => handleKeyDown(event, tab.id)}
-                  className={"flex min-h-[34px] min-w-0 flex-1 items-center gap-2 rounded-sm px-1 text-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
-                    (visuallyCollapsed ? 'justify-center' : '')}
+                  className={"flex min-h-[34px] min-w-0 flex-1 items-center gap-2 rounded-sm px-1 text-start text-sm " +
+                    (visuallyCollapsed || iconOnlyLabels.has(tab.id) ? 'justify-center' : '')}
                 >
                   <Icon size={16} className="shrink-0" aria-hidden="true" />
-                  {!visuallyCollapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
+                  {!visuallyCollapsed && !iconOnlyLabels.has(tab.id) && <span data-tab-label className="min-w-0 flex-1 truncate">{label}</span>}
                 </button>
                 {!visuallyCollapsed && tab.isPinned && (
-                  <button
+                  <Otip
                     type="button"
                     data-tab-control
                     onClick={() => onTogglePin(tab.id)}
-                    title={english ? 'Unpin tab' : 'בטל הצמדת כרטיסייה'}
+                    label={english ? 'Unpin tab' : 'בטל הצמדת כרטיסייה'}
                     aria-label={english ? 'Unpin tab' : 'בטל הצמדת כרטיסייה'}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-primary hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-primary hover:bg-surface-3"
                   >
                     <Pin size={12} fill="currentColor" />
-                  </button>
+                  </Otip>
                 )}
                 {showClose && (
-                  <button
+                  <Otip
                     type="button"
                     data-tab-control
                     onClick={() => closeTabAndRestoreFocus(tab.id)}
-                    title={(english ? 'Close ' : 'סגור ') + label}
+                    label={(english ? 'Close ' : 'סגור ') + label}
                     aria-label={(english ? 'Close ' : 'סגור ') + label}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-on-variant hover:bg-surface-3"
                   >
                     <X size={13} />
-                  </button>
+                  </Otip>
                 )}
               </div>
             );
@@ -358,6 +415,36 @@ export default function VerticalReadingTabs({
           />
         )}
       </div>
+      {createPortal(
+        (() => {
+          if (!tabPreview) return null;
+          const previewTabData = tabs.find((candidate) => candidate.id === tabPreview.id);
+          if (!previewTabData) return null;
+          const extra =
+            previewTabData.kind === 'book' && previewTabData.category
+              ? previewTabData.category
+              : english
+                ? 'Open tab'
+                : 'כרטיסייה פתוחה';
+          return (
+            <div
+              role="tooltip"
+              className="tab-preview-card fixed z-[120] w-56 rounded-lg border border-outline-variant bg-surface-2 p-3 shadow-[0_3px_8px_rgba(0,0,0,0.22)]"
+              style={{ top: tabPreview.top, left: tabPreview.left, transform: 'translate(-50%, -50%)' }}
+            >
+              <div className="flex items-center gap-2">
+                <span className="shrink-0 text-primary">{(() => { const PreviewIcon = tabIcon(previewTabData); return <PreviewIcon size={20} />; })()}</span>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-on-surface">{previewTabData.title}</span>
+              </div>
+              <div className="mt-1 truncate text-xs text-on-variant">{extra}</div>
+              {previewTabData.kind === 'book' && (
+                <div className="mt-0.5 truncate text-xs text-on-variant">{english ? `Line ${previewTabData.line}` : `שורה ${previewTabData.line}`}</div>
+              )}
+            </div>
+          );
+        })(),
+        document.body,
+      )}
     </aside>
   );
 }

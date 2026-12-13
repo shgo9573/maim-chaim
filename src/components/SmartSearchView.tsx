@@ -4,16 +4,9 @@ import { getBookContent, getSearchToken } from '../services/api';
 import { ReaderSettings } from '../types/otzaria';
 import { buildHebrewSearchRegex, highlightSearchText } from '../utils/searchHelpers';
 import { sanitizeSnippetHtml, sanitizeBookHtml } from '../utils/sanitizeHtml';
-import {
-  Search,
-  BookOpen,
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  Maximize2,
-  Minimize2,
-  Loader2
-} from 'lucide-react';
+import { Search, BookOpen, ChevronLeft, ChevronRight, ExternalLink, Maximize2, Minimize2 } from './fluentIcons';
+import { Loader2 } from 'lucide-react';
+import { Otip } from './ui';
 
 interface SmartSearchViewProps {
   settings?: ReaderSettings;
@@ -444,7 +437,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
                         )}
                       </div>
 
-                      <button
+                      <Otip
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -460,10 +453,10 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
                             ? 'bg-stone-800/80 hover:bg-amber-900/60 border-stone-700 text-amber-300'
                             : 'bg-stone-100 hover:bg-amber-100 border-stone-300 text-amber-900'
                         }`}
-                        title="פתח בלשונית קריאה מלאה"
+                        label="פתח בלשונית קריאה מלאה"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                      </button>
+                      </Otip>
                     </div>
 
                     {/* תגי שורות אם יש יותר ממופע אחד */}
@@ -582,7 +575,7 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
                   <ExternalLink className="w-3.5 h-3.5" />
                 </button>
 
-                <button
+                <Otip
                   type="button"
                   onClick={() => setShowPreviewPane(false)}
                   className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
@@ -590,11 +583,11 @@ export const SmartSearchView: React.FC<SmartSearchViewProps> = ({ settings, onOp
                       ? 'bg-stone-800 border-stone-700 text-stone-300 hover:bg-stone-700'
                       : 'bg-stone-100 border-stone-300 text-stone-800 hover:bg-stone-200'
                   }`}
-                  title="חזור למצב חיפוש במסך מלא"
+                  label="חזור למצב חיפוש במסך מלא"
                 >
                   <span>מסך מלא</span>
                   <ChevronLeft className="w-4 h-4" />
-                </button>
+                </Otip>
               </div>
             </div>
 

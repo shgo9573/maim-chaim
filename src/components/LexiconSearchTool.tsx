@@ -2,7 +2,7 @@
 // חיפוש ממוקד בספרי העזר הרלוונטיים מתוך הספרייה: הכלי בוחר את הספרים המתאימים
 // לפי קטגוריה/כותרת ומריץ את החיפוש עליהם בלבד, כמו הכלים המובנים באפליקציה.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Search, X } from 'lucide-react';
+import { BookOpen, Search, X } from './fluentIcons';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { BookItem, SearchResultItem } from '../types';

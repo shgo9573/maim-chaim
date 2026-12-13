@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, BookOpen, ScrollText } from 'lucide-react';
+import { ChevronLeft, ChevronRight, BookOpen, ScrollText } from './fluentIcons';
 import { useApp } from '../store';
-import { Btn, Select } from './ui';
+import { Btn, Select, Otip } from './ui';
 import { dafYomiFor } from '../utils/dailyStudy';
 import { toHebrewNumber } from '../utils/text';
 import { MASECHTOT, masechtaForName } from '../utils/talmud';
@@ -53,8 +53,8 @@ export default function TzuratHaDaf() {
         <Select value={masechta} onChange={(m) => { setMasechta(m); setDaf(2); setAmud('a'); }} options={MASECHTOT.map((m) => ({ value: m.he, label: m.he }))} />
         <Select value={daf} onChange={setDaf} options={Array.from({ length: last - 1 }, (_, i) => ({ value: i + 2, label: toHebrewNumber(i + 2) }))} />
         <Select value={amud} onChange={setAmud} options={[{ value: 'a' as const, label: 'ע"א' }, { value: 'b' as const, label: 'ע"ב' }]} />
-        <button onClick={() => step(-1)} className="rounded-lg p-2 text-on-variant hover:bg-surface-3" title="עמוד קודם"><ChevronRight size={18} /></button>
-        <button onClick={() => step(1)} className="rounded-lg p-2 text-on-variant hover:bg-surface-3" title="עמוד הבא"><ChevronLeft size={18} /></button>
+        <Otip onClick={() => step(-1)} className="rounded-lg p-2 text-on-variant hover:bg-surface-3" label="עמוד קודם"><ChevronRight size={18} /></Otip>
+        <Otip onClick={() => step(1)} className="rounded-lg p-2 text-on-variant hover:bg-surface-3" label="עמוד הבא"><ChevronLeft size={18} /></Otip>
       </div>
 
       {today && (

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { CalendarPlus, Clock, Pencil, Repeat, Search, Trash2, X } from 'lucide-react';
+import { CalendarPlus, Clock, Pencil, Search, Trash2, X } from './fluentIcons';
+import { Repeat } from 'lucide-react';
 import type { CalendarEvent } from '../types';
 import {
   listCalendarEventEntries,
@@ -10,7 +11,7 @@ import {
 } from '../utils/calendarEvents';
 import { useApp } from '../store';
 import { hebrewDate, holidaysFor, LOCATIONS, zmanimFor } from '../utils/dailyStudy';
-import { Select } from './ui';
+import { Select, Otip } from './ui';
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -228,7 +229,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
         <button
           type="button"
           onClick={openNewEvent}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary transition hover:opacity-90 focus-visible:ring-offset-2"
         >
           <CalendarPlus size={16} />
           הוסף אירוע
@@ -243,7 +244,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
             aria-pressed={view === option.value}
             onClick={() => setView(option.value)}
             className={
-              'rounded-lg border px-3 py-1.5 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ' +
+              'rounded-lg border px-3 py-1.5 text-xs transition ' +
               (view === option.value
                 ? 'border-primary bg-primary-container text-on-primary-container'
                 : 'border-outline-variant bg-surface-1 text-on-variant hover:bg-surface-3')
@@ -321,24 +322,24 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <button
+                <Otip
                   type="button"
                   onClick={() => setDraft({ ...event })}
-                  className="rounded-lg p-2 text-on-variant hover:bg-surface-3 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  title="ערוך אירוע"
+                  className="rounded-lg p-2 text-on-variant hover:bg-surface-3 hover:text-primary"
+                  label="ערוך אירוע"
                   aria-label={'ערוך את האירוע ' + event.title}
                 >
                   <Pencil size={16} />
-                </button>
-                <button
+                </Otip>
+                <Otip
                   type="button"
                   onClick={() => deleteEvent(event)}
                   className="rounded-lg p-2 text-on-variant hover:bg-error/10 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40"
-                  title="מחק אירוע"
+                  label="מחק אירוע"
                   aria-label={'מחק את האירוע ' + event.title}
                 >
                   <Trash2 size={16} />
-                </button>
+                </Otip>
               </div>
             </article>
           ))}
@@ -347,7 +348,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
 
       {draft && (
         <div
-          className="fixed inset-0 z-[140] flex items-center justify-center bg-black/50 p-3"
+          className="fixed inset-0 z-[140] flex items-center justify-center bg-black/13 p-3"
           role="presentation"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setDraft(null);
@@ -377,7 +378,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
               <button
                 type="button"
                 onClick={() => setDraft(null)}
-                className="rounded-lg p-2 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="rounded-lg p-2 text-on-variant hover:bg-surface-3"
                 aria-label="סגור חלונית אירוע"
               >
                 <X size={18} />
@@ -497,7 +498,7 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                           aria-pressed={active}
                           onClick={() => toggleWeekday(draft, day.value)}
                           className={
-                            'min-w-10 rounded-lg border px-3 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ' +
+                            'min-w-10 rounded-lg border px-3 py-1.5 text-xs ' +
                             (active
                               ? 'border-primary bg-primary-container text-on-primary-container'
                               : 'border-outline-variant bg-surface-1 text-on-variant hover:bg-surface-3')
@@ -528,13 +529,13 @@ function CalendarEventsPanel({ selectedDate }: { selectedDate: Date }) {
                 <button
                   type="button"
                   onClick={() => setDraft(null)}
-                  className="rounded-lg border border-outline-variant px-4 py-2 text-sm hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="rounded-lg border border-outline-variant px-4 py-2 text-sm hover:bg-surface-3"
                 >
                   ביטול
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-primary px-5 py-2 text-sm font-medium text-on-primary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                  className="rounded-lg bg-primary px-5 py-2 text-sm font-medium text-on-primary hover:opacity-90 focus-visible:ring-offset-2"
                 >
                   {events.some((item) => item.id === draft.id) ? 'שמור שינויים' : 'הוסף אירוע'}
                 </button>

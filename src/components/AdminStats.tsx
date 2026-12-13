@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Activity, Archive, BookOpen, Clock3, Home, LogOut, Mail, MessageSquare,
-  RefreshCw, RotateCcw, Search, Server, ShieldCheck, Trash2, UserRound,
-  UsersRound, Eye, MousePointerClick,
-} from 'lucide-react';
+import { Activity, Archive, BookOpen, Clock3, Home, LogOut, Mail, MessageSquare, RefreshCw, RotateCcw, Search, Server, ShieldCheck, Trash2, UserRound, UsersRound, Eye, MousePointerClick } from './fluentIcons';
 import { api } from '../api';
 import { useApp } from '../store';
 import { Btn, EmptyState, Spinner } from './ui';
@@ -346,7 +342,7 @@ export default function AdminStats() {
   if (!authed) {
     return (
       <div className="flex h-full items-center justify-center bg-surface p-6">
-        <div className="w-full max-w-sm rounded-[28px] border border-outline-variant bg-surface-1 p-6 text-center shadow-xl">
+        <div className="w-full max-w-sm rounded-lg border border-outline-variant bg-surface-1 p-6 text-center shadow-xl">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg bg-primary-container text-on-primary-container">
             <ShieldCheck size={28} />
           </div>

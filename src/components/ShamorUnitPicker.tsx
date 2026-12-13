@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, Search } from './fluentIcons';
 
 export interface ShamorUnitOption {
   value: string;
@@ -232,7 +232,7 @@ export function ShamorUnitPicker({
             closeMenu(true);
           }
         }}
-        className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg bg-sec-container ps-4 pe-2 py-2 text-sm text-on-sec-container transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+        className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg bg-sec-container ps-4 pe-2 py-2 text-sm text-on-sec-container transition-colors hover:brightness-95 focus-visible:ring-offset-2"
       >
         <span className="min-w-0 flex-1 truncate text-center">
           {value || 'בחירת יחידה'}
@@ -279,7 +279,7 @@ export function ShamorUnitPicker({
                 onKeyDown={handleSearchKeyDown}
                 placeholder="חיפוש"
                 style={{ backgroundColor: 'color-mix(in srgb, var(--c-on-surface) 6%, var(--c-surface))' }}
-                className={`h-10 w-full rounded-lg px-3 text-sm text-on-surface outline-none focus-visible:ring-2 focus-visible:ring-primary ${menuPosition.direction === 'rtl' ? 'pr-10' : 'pl-10'}`}
+                className={`h-10 w-full rounded-lg px-3 text-sm text-on-surface outline-none ${menuPosition.direction === 'rtl' ? 'pr-10' : 'pl-10'}`}
               />
             </div>
           </div>

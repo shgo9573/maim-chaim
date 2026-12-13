@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, Copy, Eye } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, Copy, Eye } from './fluentIcons';
 import type { TextOpts } from '../utils/text';
 import { placeReaderCopyAsSubmenu } from '../utils/readerCopyAsMenu';
 
@@ -303,7 +303,7 @@ export default function ReaderCopyAsMenu({
           }
           if (expanded) scheduleClose();
         }}
-        className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-right text-sm font-normal text-on-surface transition-colors hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-[0.38]"
+        className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-right text-sm font-normal text-on-surface transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-[0.38]"
       >
         <Copy size={18} strokeWidth={1.8} />
         <span className="min-w-0 flex-1 text-start">העתק כ...</span>
@@ -351,7 +351,7 @@ export default function ReaderCopyAsMenu({
               aria-checked={option.checked}
               disabled={!hasSelection || option.disabled}
               onClick={() => setDraft((current) => toggleReaderCopyOption(current, option.id, replacement))}
-              className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-start text-sm hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-[0.38]"
+              className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-start text-sm hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-[0.38]"
             >
               <span className="min-w-0 flex-1">{option.label}</span>
               <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center">
@@ -365,7 +365,7 @@ export default function ReaderCopyAsMenu({
             role="menuitem"
             disabled={!hasSelection}
             onClick={() => copyWith(draft)}
-            className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-start text-sm hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-[0.38]"
+            className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-start text-sm hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-[0.38]"
           >
             <Copy size={18} strokeWidth={1.8} />
             <span>העתק</span>
@@ -375,7 +375,7 @@ export default function ReaderCopyAsMenu({
             role="menuitem"
             disabled={!hasSelection}
             onClick={() => copyWith(base)}
-            className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-start text-sm hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-[0.38]"
+            className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-start text-sm hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-[0.38]"
           >
             <Eye size={18} strokeWidth={1.8} />
             <span>כמו בתצוגה</span>

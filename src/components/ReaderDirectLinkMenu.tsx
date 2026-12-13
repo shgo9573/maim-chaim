@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, FileText, Highlighter, Link2, Type } from 'lucide-react';
+import { ChevronDown, FileText, Highlighter, Link2, Type } from './fluentIcons';
 import type { ReaderDirectLinkMenuItem } from '../utils/readerDirectLinkMenu';
 import { getReaderDirectLinkIconKind, placeReaderDirectLinkMenu } from '../utils/readerDirectLinkMenu';
 
@@ -136,7 +136,7 @@ export default function ReaderDirectLinkMenu({
         aria-expanded={expanded}
         aria-controls={id}
         disabled={items.length === 0}
-        className="flex min-w-12 max-w-24 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[11px] leading-4 text-on-surface hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40"
+        className="flex min-w-12 max-w-24 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[11px] leading-4 text-on-surface hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40"
         onKeyDown={handleTriggerKeyDown}
         onClick={() => {
           if (expanded) close();

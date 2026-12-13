@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlignJustify, AlertCircle, ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, ChevronsLeft, ChevronsRight, ChevronsUp, Download, Filter, Hash, Info, Languages, Link2, MessageSquareText, MoreHorizontal, Navigation, PanelBottom, PanelRight, PanelRightClose, PanelRightOpen, Printer, RotateCcw, ScrollText, Search, TextSearch, TextQuote, X, Copy, ZoomIn, ZoomOut } from 'lucide-react';
+import { AlignJustify, AlertCircle, ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, ChevronsLeft, ChevronsRight, ChevronsUp, Download, Filter, Hash, Info, Languages, Link2, MessageSquareText, MoreHorizontal, Navigation, PanelBottom, PanelRight, PanelRightClose, PanelRightOpen, Printer, RotateCcw, ScrollText, Search, TextSearch, TextQuote, X, Copy, ZoomIn, ZoomOut } from './fluentIcons';
 import { api } from '../api';
 import { useApp } from '../store';
 import { useWindowLayout } from '../hooks/useWindowLayout';
@@ -10,7 +10,7 @@ import BookInfoDialog from './BookInfoDialog';
 import ErrorReportDialog from './ErrorReportDialog';
 import type { BookErrorReportContext } from '../utils/errorReport';
 import CommentaryPanel, { catLabel, fontStack } from './CommentaryPanel';
-import { EmptyState, IconBtn, Spinner } from './ui';
+import { EmptyState, IconBtn, Otip, Spinner } from './ui';
 import { hebrewNumber, masechtaForName, parseDafRef } from '../utils/talmud';
 import { EXCLUDED_BOOK_NOTICE, isExcludedBook } from '../utils/bookFilter';
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
@@ -236,7 +236,17 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const [noteDraft, setNoteDraft] = useState<ReaderNoteDraft | null>(null);
   const [noteText, setNoteText] = useState('');
   const [notePreview, setNotePreview] = useState<ReaderNotePreviewState | null>(null);
-  const closeNotePreview = useCallback(() => setNotePreview(null), []);
+  const notePreviewTimerRef = useRef<number | undefined>(undefined);
+  const closeNotePreview = useCallback(() => {
+    window.clearTimeout(notePreviewTimerRef.current);
+    setNotePreview(null);
+  }, []);
+  // hoverPreviewDelay = 280ms גם לפני הצגת תצוגת ההערות
+  const openNotePreview = useCallback((state: ReaderNotePreviewState) => {
+    window.clearTimeout(notePreviewTimerRef.current);
+    notePreviewTimerRef.current = window.setTimeout(() => setNotePreview(state), 280);
+  }, []);
+  useEffect(() => () => window.clearTimeout(notePreviewTimerRef.current), []);
   const [inlineLinkPreview, setInlineLinkPreview] = useState<ReaderInlineLinkPreviewState | null>(null);
   const inlinePreviewRequestRef = useRef(0);
   const inlinePreviewShowTimerRef = useRef<number | null>(null);
@@ -522,7 +532,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
 
     if (immediate) loadPreview();
     else {
-      inlinePreviewShowTimerRef.current = window.setTimeout(loadPreview, 320);
+      inlinePreviewShowTimerRef.current = window.setTimeout(loadPreview, 280); // hoverPreviewDelay הרשמי
     }
     return true;
   }, [library, settings, anchorLinks, inlineLinkPreview, clearInlinePreviewTimers, keepInlineLinkPreviewOpen, tab.bookId, tab.title, tab.category]);
@@ -1470,7 +1480,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
         toast('ההערה האישית כבר אינה זמינה');
         return;
       }
-      setNotePreview({
+      openNotePreview({
         line: noteTarget.line,
         ids: matchingNotes.map((note) => note.id),
         x: event.clientX,
@@ -2098,16 +2108,16 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
         <IconBtn className={toolbarButtonSizeClass} title={sidebarOpen ? 'הסתר ניווט' : 'הצג ניווט'} onClick={() => setSidebarOpen((o) => !o)}>
           {sidebarOpen ? <PanelRightClose size={20} /> : <PanelRightOpen size={20} />}
         </IconBtn>
-        <button
+        <Otip
           type="button"
           disabled={backLine === undefined}
           onClick={() => navigateHistory('back')}
-          title={backLine === undefined ? 'חזרה למיקום הקודם' : `חזרה אל ${navigationLabel(backLine)}`}
+          label={backLine === undefined ? 'חזרה למיקום הקודם' : `חזרה אל ${navigationLabel(backLine)}`}
           aria-label={backLine === undefined ? 'חזרה למיקום הקודם' : `חזרה אל ${navigationLabel(backLine)}`}
-          className={`flex ${toolbarButtonSizeClass} shrink-0 items-center justify-center rounded-lg transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-35 ${backLine === undefined ? '' : 'text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'}`}
+          className={`flex ${toolbarButtonSizeClass} shrink-0 items-center justify-center rounded-lg transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-35 ${backLine === undefined ? '' : 'text-on-variant hover:bg-surface-3'}`}
         >
           <ArrowLeft size={18} />
-        </button>
+        </Otip>
 
         {/* ארבעת חיצי הניווט מוצגים יחד או עוברים יחד לתפריט הפעולות. */}
         <div ref={navCenterRef} className="flex min-w-0 flex-1 items-center justify-center gap-0">
@@ -2158,9 +2168,9 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
 
         {hl?.matches && hl.matches.length > 0 && (
           <div className="hidden items-center gap-0.5 rounded-lg bg-sec-container px-1.5 py-0.5 text-xs text-on-sec-container sm:flex" title="תוצאות החיפוש בספר זה">
-            <button onClick={() => gotoMatch(-1)} className="rounded-lg p-1 hover:bg-surface-3/40" aria-label="תוצאה קודמת">
+            <Otip onClick={() => gotoMatch(-1)} className="rounded-lg p-1 hover:bg-surface-3/40" aria-label="תוצאה קודמת">
               <ChevronUp size={14} />
-            </button>
+            </Otip>
             <span className="tabular-nums">
               {matchPos >= 0 ? matchPos + 1 : '–'}/{hl.matches.length}
             </span>
@@ -2170,22 +2180,22 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           </div>
         )}
         {hl && (
-          <button onClick={() => updateTab(tab.id, { highlight: undefined })} className="hidden items-center gap-1 rounded-lg bg-primary/15 px-2.5 py-1 text-xs sm:flex" title="נקה הדגשה">
+          <Otip onClick={() => updateTab(tab.id, { highlight: undefined })} className="hidden items-center gap-1 rounded-lg bg-primary/15 px-2.5 py-1 text-xs sm:flex" label="נקה הדגשה">
             <X size={12} /> הדגשה
-          </button>
+          </Otip>
         )}
 
         {/* פעולות (צד שמאל), בסדר מימין לשמאל כמו ResponsiveActionBar */}
         {forwardLine !== undefined && (
-          <button
+          <Otip
             type="button"
             onClick={() => navigateHistory('forward')}
-            title={`מעבר קדימה אל ${navigationLabel(forwardLine)}`}
+            label={`מעבר קדימה אל ${navigationLabel(forwardLine)}`}
             aria-label={`מעבר קדימה אל ${navigationLabel(forwardLine)}`}
-            className={`flex ${toolbarButtonSizeClass} shrink-0 items-center justify-center rounded-lg text-on-variant transition-colors hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+            className={`flex ${toolbarButtonSizeClass} shrink-0 items-center justify-center rounded-lg text-on-variant transition-colors hover:bg-surface-3`}
           >
             <ArrowRight size={18} />
-          </button>
+          </Otip>
         )}
 
         {/* תצוגת מפרשים: מתחת / בצד / צורת הדף */}
@@ -2201,29 +2211,29 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           {viewMenuOpen && (
             <>
               <div className="fixed inset-0 z-20" onClick={() => setViewMenuOpen(false)} />
-              <div className="absolute end-0 top-full z-30 mt-1 w-56 overflow-hidden rounded-lg border border-outline-variant bg-surface-3 py-1 shadow-[0_3px_8px_rgba(0,0,0,0.16)]">
+              <div className="absolute end-0 top-full z-30 mt-1 w-max min-w-[150px] max-w-[min(340px,calc(100vw-16px))] overflow-hidden rounded-lg border border-outline-variant bg-surface-3 py-2 shadow-[0_3px_8px_rgba(0,0,0,0.16)]">
                 <button
                   onClick={() => openCommentaryInView('below')}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                 >
-                  <PanelBottom size={17} className="text-on-variant" />
+                  <PanelBottom size={18} className="text-on-variant" />
                   <span className="flex-1">מפרשים מתחת</span>
-                  {viewMode === 'below' && commentOpen && <Check size={15} className="text-primary" />}
+                  {viewMode === 'below' && commentOpen && <Check size={18} className="text-primary" />}
                 </button>
                 <button
                   onClick={() => openCommentaryInView('side')}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                 >
-                  <PanelRight size={17} className="text-on-variant" />
+                  <PanelRight size={18} className="text-on-variant" />
                   <span className="flex-1">מפרשים בצד</span>
-                  {viewMode === 'side' && commentOpen && <Check size={15} className="text-primary" />}
+                  {viewMode === 'side' && commentOpen && <Check size={18} className="text-primary" />}
                 </button>
                 {isBavli && (
                   <button
                     onClick={() => { setViewMenuOpen(false); openLocalTzuratHaDaf(); }}
-                    className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                   >
-                    <BookOpen size={17} className="text-on-variant" />
+                    <BookOpen size={18} className="text-on-variant" />
                     <span className="flex-1">צורת הדף</span>
                   </button>
                 )}
@@ -2244,43 +2254,43 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
               {settings.showNikud ? 'אֶ' : 'א'}
             </span>
           </IconBtn>
-          <button
+          <Otip
             type="button"
-            title="הצגת הטקסט"
+            label="הצגת הטקסט"
             aria-label="הצגת הטקסט"
             onClick={() => { setViewMenuOpen(false); setMoreMenuOpen(false); setNikudMenuOpen((o) => !o); }}
             className="-ms-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-on-variant hover:bg-surface-3"
           >
             <ChevronDown size={13} />
-          </button>
+          </Otip>
           {nikudMenuOpen && (
             <>
               <div className="fixed inset-0 z-20" onClick={() => setNikudMenuOpen(false)} />
               <div className="absolute end-0 top-full z-30 mt-1 w-64 overflow-hidden rounded-lg border border-outline-variant bg-surface-3 py-1 shadow-[0_3px_8px_rgba(0,0,0,0.16)]">
                 <button
                   onClick={() => updateSettings({ showNikud: settings.showNikud === false })}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                 >
                   <span className="flex-1">הצגת ניקוד</span>
-                  {settings.showNikud !== false && <Check size={15} className="text-primary" />}
+                  {settings.showNikud !== false && <Check size={18} className="text-primary" />}
                 </button>
                 <button
                   onClick={() => updateSettings({ showTeamim: settings.showTeamim === false })}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                 >
                   <span className="flex-1">הצגת טעמי המקרא</span>
-                  {settings.showTeamim !== false && <Check size={15} className="text-primary" />}
+                  {settings.showTeamim !== false && <Check size={18} className="text-primary" />}
                 </button>
                 <button
                   onClick={() => updateSettings({ showPunctuation: settings.showPunctuation === false })}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                 >
                   <span className="flex-1">הצגת סימני פיסוק</span>
-                  {settings.showPunctuation !== false && <Check size={15} className="text-primary" />}
+                  {settings.showPunctuation !== false && <Check size={18} className="text-primary" />}
                 </button>
                 <button
                   onClick={cycleHolyName}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                 >
                   <span className="flex-1">שם הוי״ה</span>
                   <span className="text-xs text-on-variant">{settings.holyNameReplacement || "ה'"}</span>
@@ -2320,80 +2330,80 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           {moreMenuOpen && (
             <>
               <div className="fixed inset-0 z-20" onClick={() => setMoreMenuOpen(false)} />
-              <div className="menu-panel absolute end-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-lg border border-outline-variant bg-surface-3 py-1 shadow-[0_3px_8px_rgba(0,0,0,0.16)]">
+              <div className="menu-panel absolute end-0 top-full z-30 mt-1 w-max min-w-[150px] max-w-[min(340px,calc(100vw-16px))] overflow-hidden rounded-lg border border-outline-variant bg-surface-3 py-2 shadow-[0_3px_8px_rgba(0,0,0,0.16)]">
                 {!navLayout.arrowsInBar && (
                   <>
-                    <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); navToToc(-1); }} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3">
-                      <ChevronsLeft size={17} className="text-on-variant" /> הדף/פרק הקודם
+                    <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); navToToc(-1); }} className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3">
+                      <ChevronsLeft size={18} className="text-on-variant" /> הדף/פרק הקודם
                     </button>
-                    <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); navToLine(-1); }} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3">
-                      <ChevronLeft size={17} className="text-on-variant" /> הקטע הקודם
+                    <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); navToLine(-1); }} className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3">
+                      <ChevronLeft size={18} className="text-on-variant" /> הקטע הקודם
                     </button>
-                    <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); navToLine(1); }} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3">
-                      <ChevronRight size={17} className="text-on-variant" /> הקטע הבא
+                    <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); navToLine(1); }} className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3">
+                      <ChevronRight size={18} className="text-on-variant" /> הקטע הבא
                     </button>
-                    <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); navToToc(1); }} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3">
-                      <ChevronsRight size={17} className="text-on-variant" /> הדף/פרק הבא
+                    <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); navToToc(1); }} className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3">
+                      <ChevronsRight size={18} className="text-on-variant" /> הדף/פרק הבא
                     </button>
                     <div className="my-1 border-t border-outline-variant" role="separator" />
                   </>
                 )}
                 <button
                   onClick={() => { setMoreMenuOpen(false); addMark(); }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                 >
-                  <Bookmark size={17} className="text-on-variant" /> סימניות בספר זה
+                  <Bookmark size={18} className="text-on-variant" /> סימניות בספר זה
                 </button>
                 <button
                   onClick={() => { setMoreMenuOpen(false); window.print(); }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                 >
-                  <Printer size={17} className="text-on-variant" /> הדפסה
+                  <Printer size={18} className="text-on-variant" /> הדפסה
                 </button>
                 <button
                   onClick={() => { setMoreMenuOpen(false); void exportBookAsText(); }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                 >
-                  <Download size={17} className="text-on-variant" /> ייצוא הספר
+                  <Download size={18} className="text-on-variant" /> ייצוא הספר
                 </button>
                 <button
                   onClick={() => { setMoreMenuOpen(false); goTo(1); }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                 >
-                  <ChevronsUp size={17} className="text-on-variant" /> תחילת הספר
+                  <ChevronsUp size={18} className="text-on-variant" /> תחילת הספר
                 </button>
                 <button
                   onClick={() => { setMoreMenuOpen(false); goTo(totalRef.current || 999999); }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                 >
-                  <ChevronsDown size={17} className="text-on-variant" /> סוף הספר
+                  <ChevronsDown size={18} className="text-on-variant" /> סוף הספר
                 </button>
                 <button
                   onClick={() => { setMoreMenuOpen(false); setInfoBook({ id: tab.bookId, title, categoryPath: tab.category || '' }); }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                 >
-                  <Info size={17} className="text-on-variant" /> אודות הספר
+                  <Info size={18} className="text-on-variant" /> אודות הספר
                 </button>
                 <button
                   onClick={() => { setMoreMenuOpen(false); updateSettings({ showLineRefs: !settings.showLineRefs }); }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                 >
-                  <Hash size={17} className="text-on-variant" />
+                  <Hash size={18} className="text-on-variant" />
                   <span className="flex-1">{settings.showLineRefs ? 'הסתר כותרות שורה' : 'הצג כותרות שורה'}</span>
-                  {settings.showLineRefs && <Check size={15} className="text-primary" />}
+                  {settings.showLineRefs && <Check size={18} className="text-primary" />}
                 </button>
                 <button
                   onClick={() => { setMoreMenuOpen(false); copy(buildDeepLink({ book: String(tab.bookId), title, line: selected ?? topLine }), 'הקישור לשורה הועתק'); }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                 >
-                  <Link2 size={17} className="text-on-variant" /> העתק קישור לשורה הנוכחית
+                  <Link2 size={18} className="text-on-variant" /> העתק קישור לשורה הנוכחית
                 </button>
                 {settings.perBookSettingsEnabled && (
                   <button
                     onClick={resetBookSettings}
-                    className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13px] text-on-surface hover:bg-surface-3"
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm text-on-surface hover:bg-surface-3"
                   >
-                    <RotateCcw size={17} className="text-on-variant" /> אפס הגדרות ספר זה
+                    <RotateCcw size={18} className="text-on-variant" /> אפס הגדרות ספר זה
                   </button>
                 )}
               </div>
@@ -2489,12 +2499,12 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
               בצד שמאל בעשירית הגובה, מתרחבת ל-48 בריחוף (animPanelOpacity 200ms easeOut),
               חץ לכיוון התוכן, tooltip 'הצג מפרשים' — מופיעה כשהחלונית סגורה */}
           {!commentOpen && !blocked && !waitingForCatalogue && (
-            <button
+            <Otip
               type="button"
               onClick={() => openCommentaryInView(viewMode === 'below' ? 'below' : 'side')}
               onMouseEnter={() => setPanelHandleHover(true)}
               onMouseLeave={() => setPanelHandleHover(false)}
-              title="הצג מפרשים"
+              label="הצג מפרשים"
               aria-label="הצג מפרשים"
               className="panel-open-handle absolute z-10 flex h-20 items-center justify-center rounded-r-[40px] border border-outline-variant/50 bg-surface shadow-[0_2px_8px_rgba(0,0,0,0.2)]"
               style={{ left: 0, top: '10%', width: panelHandleHover ? 48 : 20 }}
@@ -2502,7 +2512,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
               <span className="flex items-center justify-center">
                 <ChevronRight size={panelHandleHover ? 24 : 18} className="text-on-surface" />
               </span>
-            </button>
+            </Otip>
           )}
           <div
             ref={scRef}
@@ -2524,7 +2534,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
             onTouchMove={handleReaderTouchMove}
             onTouchEnd={clearReaderTouchTimer}
             onTouchCancel={clearReaderTouchTimer}
-            className="relative h-full overflow-y-auto px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/30 md:px-10"
+            className="relative h-full overflow-y-auto px-4 py-4 outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/30 md:px-10"
           >
             {loading && lines.length === 0 && <Spinner label="טוען את הספר..." />}
             {error && (
@@ -3119,11 +3129,11 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                     className="mr-3 mt-1 flex flex-col border-r border-outline-variant pr-2"
                   >
                     {acronymEntries.map((entry) => (
-                      <button
+                      <Otip
                         key={entry.acronym}
                         type="button"
                         role="menuitem"
-                        title={entry.meaning}
+                        label={entry.meaning}
                         className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-right hover:bg-surface-3 focus:bg-surface-3 focus:outline-none"
                         onClick={() => {
                           setContextMenu(null);
@@ -3135,7 +3145,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                         <span className="min-w-0 flex-1 truncate">
                           {entry.acronym} - {summarizeAcronymMeaning(entry.meaning)}
                         </span>
-                      </button>
+                      </Otip>
                     ))}
                   </div>
                 )}
@@ -3187,7 +3197,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
 
       {noteDraft && (
         <div
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/13 p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               setNoteDraft(null);
@@ -3220,7 +3230,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                 aria-label="סגור"
                 onClick={() => { setNoteDraft(null); setNoteText(''); }}
               >
-                <X size={17} />
+                <X size={18} />
               </button>
             </div>
             {noteDraft.selectedText && (
@@ -3259,7 +3269,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
 
       {acronymMeaningDialog && (
         <div
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/13 p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setAcronymMeaningDialog(null);
           }}
@@ -3289,7 +3299,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                 aria-label="סגור"
                 onClick={() => setAcronymMeaningDialog(null)}
               >
-                <X size={17} />
+                <X size={18} />
               </button>
             </div>
             <p className="text-sm leading-relaxed text-on-surface">{acronymMeaningDialog.meaning}</p>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { BookmarkItem, ReaderSettings } from '../types/otzaria';
-import { Bookmark, Trash2, BookOpen } from 'lucide-react';
+import { Bookmark, Trash2, BookOpen } from './fluentIcons';
+import { Otip } from './ui';
 
 interface BookmarksViewProps {
   bookmarks: BookmarkItem[];
@@ -93,7 +94,7 @@ export const BookmarksView: React.FC<BookmarksViewProps> = ({
                   </p>
                 </div>
 
-                <button
+                <Otip
                   onClick={e => {
                     e.stopPropagation();
                     onRemoveBookmark(bm.id);
@@ -101,10 +102,10 @@ export const BookmarksView: React.FC<BookmarksViewProps> = ({
                   className={`p-2 rounded-lg transition-colors cursor-pointer ${
                     isDark ? 'text-stone-400 hover:text-red-400 hover:bg-red-950/40' : 'text-stone-400 hover:text-red-700 hover:bg-red-50'
                   }`}
-                  title="מחק סימנייה"
+                  label="מחק סימנייה"
                 >
                   <Trash2 className="w-4 h-4" />
-                </button>
+                </Otip>
               </div>
             ))}
           </div>

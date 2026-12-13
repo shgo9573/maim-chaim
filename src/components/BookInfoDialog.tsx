@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, LoaderCircle, X } from 'lucide-react';
+import { BookOpen, X } from './fluentIcons';
+import { LoaderCircle } from 'lucide-react';
 import { api } from '../api';
 import type { BookItem } from '../types';
 
@@ -63,7 +64,7 @@ export default function BookInfoDialog({
   ].filter((field) => field.value.trim().length > 0);
 
   return (
-    <div className="dialog-backdrop fixed inset-0 z-[12000] flex items-center justify-center bg-black/45 p-3 sm:p-5" role="presentation"
+    <div className="dialog-backdrop fixed inset-0 z-[12000] flex items-center justify-center bg-black/13 p-3 sm:p-5" role="presentation"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="book-info-title" dir="rtl"
         className="dialog-card flex max-h-[85dvh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface shadow-2xl">

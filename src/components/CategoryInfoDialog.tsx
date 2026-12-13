@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { FileText, Folder, BookOpen, FolderTree, Library, X } from 'lucide-react';
+import { FileText, Folder, BookOpen, FolderTree, Library, X } from './fluentIcons';
 
 // ─── אודות הקטגוריה ────────────────────────────────────────────────────────────
 // מקור: lib/library/view/category_details_dialog.dart (showCategoryDetailsDialog)
@@ -53,7 +53,7 @@ export default function CategoryInfoDialog({
   ];
 
   return (
-    <div className="dialog-backdrop fixed inset-0 z-[12000] flex items-center justify-center bg-black/45 p-3 sm:p-5" role="presentation"
+    <div className="dialog-backdrop fixed inset-0 z-[12000] flex items-center justify-center bg-black/13 p-3 sm:p-5" role="presentation"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="category-info-title" dir="rtl"
         className="dialog-card flex max-h-[85dvh] w-full max-w-[450px] flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface shadow-2xl">

@@ -1,13 +1,4 @@
-import {
-  Bookmark,
-  History,
-  Maximize2,
-  Minimize2,
-  MoreVertical,
-  PanelLeft,
-  Settings,
-  SquarePlus,
-} from 'lucide-react';
+import { Bookmark, History, Maximize2, Minimize2, MoreVertical, PanelLeft, Settings, SquarePlus } from './fluentIcons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../store';
 import { useWindowLayout } from '../hooks/useWindowLayout';
@@ -17,6 +8,7 @@ import {
 } from '../utils/titleBarLayout';
 import TabSearch from './TabSearch';
 import type { Screen } from '../types';
+import { Otip } from './ui';
 
 function screenTitle(screen: Screen, searchActive: boolean): string {
   switch (screen) {
@@ -32,15 +24,15 @@ function screenTitle(screen: Screen, searchActive: boolean): string {
 
 function CaptionButton({ onClick, title, children }: { onClick: () => void; title: string; children: ReactNode }) {
   return (
-    <button
+    <Otip
       type="button"
       onClick={onClick}
-      title={title}
+      label={title}
       aria-label={title}
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface"
     >
       {children}
-    </button>
+    </Otip>
   );
 }
 
@@ -186,18 +178,18 @@ export default function AppTitleBar({ showVerticalTabs = false, onToggleVertical
         )}
         {showPhoneReadingChrome && (
           <div ref={mobileMenuRef} className="relative">
-            <button
+            <Otip
               type="button"
               onClick={() => setMobileMenuOpen((open) => !open)}
-              title={lang === 'en' ? 'More actions' : 'עוד פעולות'}
+              label={lang === 'en' ? 'More actions' : 'עוד פעולות'}
               aria-label={lang === 'en' ? 'More actions' : 'עוד פעולות'}
               aria-haspopup="menu"
               aria-expanded={mobileMenuOpen}
               aria-controls="app-mobile-more-menu"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface"
             >
               <MoreVertical size={18} />
-            </button>
+            </Otip>
             {mobileMenuOpen && (
               <div
                 id="app-mobile-more-menu"
@@ -212,7 +204,7 @@ export default function AppTitleBar({ showVerticalTabs = false, onToggleVertical
                     type="button"
                     role="menuitem"
                     onClick={() => runMobileMenuAction(item.action)}
-                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm transition-colors hover:bg-surface-2"
                   >
                     <span className="shrink-0 text-on-variant">{item.icon}</span>
                     <span className="min-w-0 flex-1">{item.label}</span>
@@ -223,12 +215,12 @@ export default function AppTitleBar({ showVerticalTabs = false, onToggleVertical
           </div>
         )}
         {!showPhoneReadingChrome && (
-          <button
+          <Otip
             type="button"
             onClick={() => setScreen('library')}
-            title="מיים חיים"
+            label="מיים חיים"
             aria-label={lang === 'en' ? 'Mayim Chaim home' : 'דף הבית מיים חיים'}
-            className="flex shrink-0 items-center gap-2 rounded-lg py-1 pe-1 ps-2 hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="flex shrink-0 items-center gap-2 rounded-lg py-1 pe-1 ps-2 hover:bg-surface-3"
           >
             {isBetaDeployment && (
               <span className="rounded-full border border-amber-500/50 bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-900 dark:bg-amber-950 dark:text-amber-200">
@@ -237,7 +229,7 @@ export default function AppTitleBar({ showVerticalTabs = false, onToggleVertical
             )}
             <img src="./icon.svg?v=20261012-goldbook" alt="" className="h-6 w-6 rounded-md object-contain" />
             {!isMobile && <span className="text-[13px] font-bold leading-tight text-primary">{lang === 'en' ? 'Mayim Chaim' : 'מיים חיים'}</span>}
-          </button>
+          </Otip>
         )}
       </div>
     </div>

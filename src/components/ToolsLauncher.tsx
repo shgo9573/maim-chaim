@@ -5,9 +5,10 @@
 // columns = floor(width/88).clamp(2,5), רווח 8, קוביית AppCard ריבועית —
 // אייקון עד 36 + תווית 11px בשתי שורות; סימון ✓ לכלי שנפתח.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutGrid, X, ArrowUpDown } from 'lucide-react';
+import { LayoutGrid, X, ArrowUpDown } from './fluentIcons';
 import { useApp } from '../store';
 import { AVAILABLE_TOOL_IDS, orderedBuiltInTools, type BuiltInToolMeta } from '../utils/toolsCatalog';
+import { Otip } from './ui';
 
 const GUTTER = 14; // kToolGridScrollbarGutter
 const TILE_TARGET = 88; // kToolTileTargetWidth
@@ -87,30 +88,30 @@ export default function ToolsLauncher() {
         <div className="flex h-11 shrink-0 items-center gap-2 border-b border-outline-variant px-3">
           <LayoutGrid size={20} className="text-on-variant" />
           <div className="flex-1 truncate text-[14px] font-bold text-on-surface">כלים ותוספים</div>
-          <button
+          <Otip
             type="button"
             onClick={closeToolsLauncher}
-            title="סגור"
+            label="סגור"
             aria-label="סגור"
             className="flex h-9 w-9 items-center justify-center rounded-lg text-on-variant hover:bg-hover"
           >
             <X size={20} />
-          </button>
+          </Otip>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col p-3">
           {/* סדר (החיפוש הוסר — אין תוספים, 9 כלים בלבד) */}
           <div className="flex items-center gap-1">
             <div className="relative ms-auto">
-              <button
+              <Otip
                 type="button"
                 onClick={() => setSortMenuOpen((o) => !o)}
-                title="סדר הכלים"
+                label="סדר הכלים"
                 aria-label="סדר הכלים"
                 className={`flex h-9 w-9 items-center justify-center rounded-lg ${sortMode === 'alphabetical' ? 'bg-primary/10 text-primary' : 'text-on-variant hover:bg-hover'}`}
               >
                 <ArrowUpDown size={18} />
-              </button>
+              </Otip>
               {sortMenuOpen && (
                 <div className="menu-panel absolute end-0 top-full z-10 mt-1 w-56 overflow-hidden rounded-lg border border-outline-variant bg-topbar py-1 shadow-[0_3px_8px_rgba(0,0,0,0.16)]">
                   <button
@@ -150,12 +151,12 @@ export default function ToolsLauncher() {
                     const Icon = tool.icon;
                     const isOpen = openToolIds.has(tool.toolId);
                     return (
-                      <button
+                      <Otip
                         key={tool.toolId}
                         type="button"
                         onClick={() => activate(tool)}
                         className="group relative flex aspect-square flex-col items-center justify-center rounded-lg border border-outline-variant bg-card p-1 transition-colors hover:bg-hover focus-visible:bg-sec-container focus-visible:outline-none"
-                        title={tool.label}
+                        label={tool.label}
                       >
                         <Icon size={36} strokeWidth={1.5} className="text-on-surface" />
                         <div className="mt-1 line-clamp-2 text-center text-[11px] font-semibold leading-[1.2] text-on-surface">
@@ -166,7 +167,7 @@ export default function ToolsLauncher() {
                             <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16Zm3.68-10.34a.75.75 0 0 1 .03 1.06l-4.25 4.5a.75.75 0 0 1-1.08 0L4.28 8.97a.75.75 0 1 1 1.08-1.04l1.57 1.65 3.7-3.93a.75.75 0 0 1 1.05-.01Z" /></svg>
                           </span>
                         )}
-                      </button>
+                      </Otip>
                     );
                   })}
                 </div>

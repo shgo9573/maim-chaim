@@ -182,7 +182,7 @@ function Shell() {
       </button>
       {showStartupScreen && <StartupScreen />}
       {showFeedback && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-3" role="dialog" aria-modal="true" aria-label="שליחת משוב" dir="rtl">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/13 p-3" role="dialog" aria-modal="true" aria-label="שליחת משוב" dir="rtl">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-surface p-4 shadow-2xl md:p-6">
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">שליחת משוב</h2>

@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Eraser, Search, Undo2, X } from 'lucide-react';
+import { Eraser, Search, Undo2, X } from './fluentIcons';
 import type { Language } from '../i18n';
 import type { Tab } from '../types';
 import { filterOpenTabs, tabSearchLabel } from '../utils/tabSearch';
 import { calculateTabSearchPosition, type TabSearchPosition } from '../utils/tabSearchPosition';
+import { Otip } from './ui';
 
 interface Props {
   tabs: Tab[];
@@ -197,22 +198,22 @@ export default function TabSearch({
                 type="button"
                 onClick={() => { onSelect(tab.id); closePopup(); button.current?.focus(); }}
                 aria-current={tab.id === activeTabId ? 'page' : undefined}
-                className="min-w-0 flex-1 truncate px-3 py-2 text-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="min-w-0 flex-1 truncate px-3 py-2 text-start text-sm"
               >
                 {tabSearchLabel(tab, language)}
                 {tab.id === activeTabId && (
                   <span className="ms-2 text-xs text-primary">{english ? 'Current' : 'פעילה'}</span>
                 )}
               </button>
-              <button
+              <Otip
                 type="button"
                 onClick={() => onClose(tab.id)}
                 aria-label={english ? `Close ${tabSearchLabel(tab, language)}` : `סגור כרטיסייה: ${tabSearchLabel(tab, language)}`}
-                title={english ? 'Close tab' : 'סגור כרטיסייה'}
-                className="rounded-lg p-2 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                label={english ? 'Close tab' : 'סגור כרטיסייה'}
+                className="rounded-lg p-2 text-on-variant hover:bg-surface-3"
               >
                 <X size={16} />
-              </button>
+              </Otip>
             </div>
           ))}
           {closedMatches.length > 0 && (
@@ -221,15 +222,15 @@ export default function TabSearch({
                 <span className="text-xs font-bold text-primary">
                   {english ? 'Recently closed' : 'נסגרו לאחרונה'}
                 </span>
-                <button
+                <Otip
                   type="button"
                   onClick={() => { onClearRecentlyClosed(); button.current?.focus(); }}
-                  title={english ? 'Clear recently closed' : 'נקה רשימה'}
+                  label={english ? 'Clear recently closed' : 'נקה רשימה'}
                   aria-label={english ? 'Clear recently closed tabs' : 'נקה כרטיסיות שנסגרו לאחרונה'}
-                  className="rounded-lg p-1 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="rounded-lg p-1 text-on-variant hover:bg-surface-3"
                 >
                   <Eraser size={14} />
-                </button>
+                </Otip>
               </div>
               {closedMatches.map((tab, index) => {
                 const entryIndex = openMatches.length + index;
@@ -242,19 +243,19 @@ export default function TabSearch({
                     <button
                       type="button"
                       onClick={() => { onRestoreClosed(tab.id); closePopup(); button.current?.focus(); }}
-                      className="min-w-0 flex-1 truncate px-3 py-2 text-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="min-w-0 flex-1 truncate px-3 py-2 text-start text-sm"
                     >
                       {tabSearchLabel(tab, language)}
                     </button>
-                    <button
+                    <Otip
                       type="button"
                       onClick={() => { onRestoreClosed(tab.id); closePopup(); button.current?.focus(); }}
-                      title={english ? 'Restore tab' : 'שחזר כרטיסייה'}
+                      label={english ? 'Restore tab' : 'שחזר כרטיסייה'}
                       aria-label={english ? `Restore ${tabSearchLabel(tab, language)}` : `שחזר כרטיסייה: ${tabSearchLabel(tab, language)}`}
-                      className="rounded-lg p-2 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="rounded-lg p-2 text-on-variant hover:bg-surface-3"
                     >
                       <Undo2 size={16} />
-                    </button>
+                    </Otip>
                   </div>
                 );
               })}
@@ -268,18 +269,18 @@ export default function TabSearch({
 
   return (
     <div ref={wrapper} className="shrink-0">
-      <button
+      <Otip
         ref={button}
         type="button"
         onClick={toggle}
         aria-label={english ? 'Search open and recently closed tabs' : 'חיפוש כרטיסיות פתוחות וכרטיסיות שנסגרו'}
         aria-expanded={open}
         aria-controls="open-tab-search"
-        title={english ? 'Search tabs' : 'חיפוש כרטיסיות'}
-        className="mx-1 flex h-8 w-8 items-center justify-center rounded-full text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        label={english ? 'Search tabs' : 'חיפוש כרטיסיות'}
+        className="mx-1 flex h-8 w-8 items-center justify-center rounded-full text-on-variant hover:bg-surface-3"
       >
         <Search size={18} />
-      </button>
+      </Otip>
       {panel}
     </div>
   );

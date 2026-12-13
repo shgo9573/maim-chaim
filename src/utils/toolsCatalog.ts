@@ -2,17 +2,7 @@
 //
 // מקור סמכותי יחיד למזהה, תווית, סדר ואייקונים. מסך ההגדרות ומשגר הכלים
 // צורכים אותו ישירות; סדר התצוגה נקבע לפי `order`.
-import {
-  CalendarDays,
-  Bookmark,
-  StickyNote,
-  Ruler,
-  ScrollText,
-  Calculator,
-  Languages,
-  Type,
-  User,
-} from 'lucide-react';
+import { CalendarDays, Bookmark, StickyNote, Ruler, ScrollText, Calculator, Languages, Type, User } from '../components/fluentIcons';
 
 export interface BuiltInToolMeta {
   toolId: string;

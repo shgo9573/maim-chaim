@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, ChevronsDownUp, Filter, List, MessageSquareText, MoreVertical, PanelRightClose, PanelRightOpen, Printer, Search, Type, ZoomIn, ZoomOut } from 'lucide-react';
+import { Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, ChevronsDownUp, Filter, List, MessageSquareText, MoreVertical, PanelRightClose, PanelRightOpen, Printer, Search, Type, ZoomIn, ZoomOut } from './fluentIcons';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { CommentatorsTab, TocEntry } from '../types';
@@ -10,7 +10,7 @@ import CommentaryPanel, { catLabel } from './CommentaryPanel';
 import CommentarySearchPane from './CommentarySearchPane';
 import { buildCommentatorsTocRows, resolveCommentatorsNavigation } from '../utils/commentatorsNavigation';
 import type { CommentarySearchMatch } from '../utils/commentarySearch';
-import { Spinner } from './ui';
+import { Spinner, Otip } from './ui';
 
 type SideTab = 'navigation' | 'filter' | 'search';
 
@@ -236,55 +236,55 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface" dir="rtl">
       <header className="flex h-11 shrink-0 items-center gap-1 border-b border-outline-variant bg-surface px-2">
-        <button
+        <Otip
           type="button"
           onClick={() => setSidePaneOpen((open) => !open)}
-          title={sidePaneOpen ? 'הסתר ניווט' : 'הצג ניווט'}
+          label={sidePaneOpen ? 'הסתר ניווט' : 'הצג ניווט'}
           aria-label={sidePaneOpen ? 'הסתר חלונית ניווט' : 'הצג חלונית ניווט'}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
         >
           {sidePaneOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
-        </button>
-        <button type="button" disabled={previousMajor === undefined} onClick={() => previousMajor !== undefined && goToLine(previousMajor)} title="הפרק הקודם" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 disabled:opacity-35">
+        </Otip>
+        <Otip type="button" disabled={previousMajor === undefined} onClick={() => previousMajor !== undefined && goToLine(previousMajor)} label="הפרק הקודם" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 disabled:opacity-35">
           <ChevronsLeft size={18} />
-        </button>
-        <button type="button" disabled={line <= 1} onClick={() => goToLine(line - 1)} title="הקטע הקודם" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 disabled:opacity-35">
+        </Otip>
+        <Otip type="button" disabled={line <= 1} onClick={() => goToLine(line - 1)} label="הקטע הקודם" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 disabled:opacity-35">
           <ChevronLeft size={18} />
-        </button>
+        </Otip>
         <div className="min-w-0 flex-1 px-2 text-center">
           <div className="truncate text-sm font-medium">מפרשים על {currentToc?.title || tab.bookTitle}</div>
           <div className="truncate text-[10px] text-on-variant">{tab.bookTitle}</div>
         </div>
-        <button type="button" onClick={() => goToLine(line + 1)} title="הקטע הבא" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3">
+        <Otip type="button" onClick={() => goToLine(line + 1)} label="הקטע הבא" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3">
           <ChevronRight size={18} />
-        </button>
-        <button type="button" disabled={nextMajor === undefined} onClick={() => nextMajor !== undefined && goToLine(nextMajor)} title="הפרק הבא" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 disabled:opacity-35">
+        </Otip>
+        <Otip type="button" disabled={nextMajor === undefined} onClick={() => nextMajor !== undefined && goToLine(nextMajor)} label="הפרק הבא" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 disabled:opacity-35">
           <ChevronsRight size={18} />
-        </button>
-        <button type="button" onClick={() => selectSideTab('filter')} title="סינון מפרשים" aria-label="סינון מפרשים" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3">
+        </Otip>
+        <Otip type="button" onClick={() => selectSideTab('filter')} label="סינון מפרשים" aria-label="סינון מפרשים" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3">
           <Filter size={17} />
-        </button>
-        <button type="button" onClick={() => selectSideTab('search')} title="חיפוש במפרשים" aria-label="חיפוש במפרשים" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3">
+        </Otip>
+        <Otip type="button" onClick={() => selectSideTab('search')} label="חיפוש במפרשים" aria-label="חיפוש במפרשים" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3">
           <Search size={17} />
-        </button>
-        <button type="button" onClick={() => setExpandMode((mode) => mode === 'all' ? 'none' : 'all')} title={expandMode === 'all' ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'} aria-label={expandMode === 'all' ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'} aria-pressed={expandMode === 'all'} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3">
+        </Otip>
+        <Otip type="button" onClick={() => setExpandMode((mode) => mode === 'all' ? 'none' : 'all')} label={expandMode === 'all' ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'} aria-label={expandMode === 'all' ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים'} aria-pressed={expandMode === 'all'} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3">
           {expandMode === 'all' ? <ChevronsDownUp size={17} /> : <ChevronsUpDown size={17} />}
-        </button>
-        <button type="button" onClick={() => openCommentatorsInNewTab({ id: tab.bookId, title: tab.bookTitle, categoryPath: tab.category }, line, selectedCommentators)} title="פתח כרטיסיית מפרשים נוספת" aria-label="פתח כרטיסיית מפרשים נוספת" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3">
+        </Otip>
+        <Otip type="button" onClick={() => openCommentatorsInNewTab({ id: tab.bookId, title: tab.bookTitle, categoryPath: tab.category }, line, selectedCommentators)} label="פתח כרטיסיית מפרשים נוספת" aria-label="פתח כרטיסיית מפרשים נוספת" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3">
           <MessageSquareText size={17} />
-        </button>
+        </Otip>
         <div className="relative shrink-0" ref={actionsRef}>
-          <button
+          <Otip
             type="button"
             onClick={() => setActionsOpen((open) => !open)}
-            title="פעולות נוספות"
+            label="פעולות נוספות"
             aria-label="פעולות נוספות"
             aria-haspopup="menu"
             aria-expanded={actionsOpen}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
           >
             <MoreVertical size={17} />
-          </button>
+          </Otip>
           {actionsOpen && (
             <div role="menu" aria-label="פעולות כרטיסיית מפרשים" className="absolute left-0 top-full z-50 mt-1 w-48 rounded-xl border border-outline-variant bg-surface-1 p-1.5 shadow-xl">
               <button type="button" role="menuitem" onClick={() => setCommentaryNikudOverride((current) => toggleCommentaryNikud(current, opts.nikud))} aria-pressed={commentaryNikud} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-start text-sm text-on-surface hover:bg-surface-3">
