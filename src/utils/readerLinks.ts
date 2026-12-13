@@ -102,6 +102,9 @@ export function parseReaderLinkTarget(value: string): ReaderLinkTarget | null {
       // Native text-mark links may carry an exact grapheme range spanning lines.
       // Treat it as optional metadata: malformed/partial ranges fall back to the
       // native text marker instead of making an otherwise valid link unusable.
+      // Validation mirrors the source TextHighlightRange.isValid: endOffset only
+      // needs to exceed startOffset on a single-line range; on a multi-line range
+      // any positive endOffset is valid.
       let graphemeRange: ReaderGraphemeRange | undefined;
       const rawEndIndex = url.searchParams.get('endIndex');
       const rawStartOffset = url.searchParams.get('startOffset');
@@ -113,7 +116,8 @@ export function parseReaderLinkTarget(value: string): ReaderLinkTarget | null {
         if (
           Number.isSafeInteger(endLine) && endLine >= Number(rawIndex) &&
           Number.isSafeInteger(startOffset) && startOffset >= 0 &&
-          Number.isSafeInteger(endOffset) && endOffset > startOffset
+          Number.isSafeInteger(endOffset) && endOffset > 0 &&
+          (endLine > Number(rawIndex) || endOffset > startOffset)
         ) {
           graphemeRange = { startLine: Number(rawIndex), endLine, startOffset, endOffset };
         }

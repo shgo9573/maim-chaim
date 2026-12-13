@@ -4,7 +4,8 @@ import { api } from '../api';
 import { useApp } from '../store';
 import { useWindowLayout } from '../hooks/useWindowLayout';
 import type { BookItem, BookTab, ContentLine, TocEntry } from '../types';
-import { buildDeepLink, highlight, highlightWords, processHtml, stripTags, effectiveHolyName, type TextOpts } from '../utils/text';
+import { buildDeepLink, highlight, highlightWords, processHtml, sanitize, stripTags, effectiveHolyName, type TextOpts } from '../utils/text';
+import { highlightGraphemeRangeInHtml, lineGraphemeCount, mapGraphemeOffsetsToDisplay, resolveLineGraphemeSlice } from '../utils/graphemeHighlight';
 import BookSidebar from './BookSidebar';
 import BookInfoDialog from './BookInfoDialog';
 import ErrorReportDialog from './ErrorReportDialog';
@@ -1988,8 +1989,30 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       lines.map((l) => {
         const linkedNotesHtml = decorateReaderLineWithBookNoteLinks(l.content, l.lineIndex - 1, l.notes ?? []);
         let html = processHtml(linkedNotesHtml, opts);
-        if (hl?.from !== undefined && hl.line === l.lineIndex) html = highlightWords(html, hl.from, hl.to ?? hl.from);
-        else if (hl?.text && (hl.line === undefined || hl.line === l.lineIndex)) html = highlight(html, hl.text);
+        // קישור native עם טווח grapheme מדויק: ההיסטים הם בטקסט המקור, לכן הם מתורגמים
+        // אל טקסט התצוגה (ניקוד/טעמים/פיסוק/שמות קודש) לפי חוזה TextHighlightRange של המקור,
+        // והמקטע המדויק נעטף ב-mark. במיפוי שנכשל — חוזרת הדגשת הטקסט הקיימת.
+        const graphemeRange = hl?.graphemeRange;
+        const zeroLine = l.lineIndex - 1;
+        let preciseGrapheme = false;
+        if (
+          graphemeRange &&
+          hl?.from === undefined &&
+          zeroLine >= graphemeRange.startLine &&
+          zeroLine <= graphemeRange.endLine
+        ) {
+          const sanitized = sanitize(linkedNotesHtml);
+          const slice = resolveLineGraphemeSlice(graphemeRange, zeroLine, lineGraphemeCount(sanitized));
+          const mapped = slice ? mapGraphemeOffsetsToDisplay(sanitized, slice.start, slice.end, opts) : null;
+          if (mapped) {
+            html = highlightGraphemeRangeInHtml(html, mapped.start, mapped.end);
+            preciseGrapheme = true;
+          }
+        }
+        if (!preciseGrapheme) {
+          if (hl?.from !== undefined && hl.line === l.lineIndex) html = highlightWords(html, hl.from, hl.to ?? hl.from);
+          else if (hl?.text && (hl.line === undefined || hl.line === l.lineIndex)) html = highlight(html, hl.text);
+        }
         html = decorateReaderLineWithAnchors(
           html,
           l.lineIndex - 1,
@@ -2003,7 +2026,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
         );
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lines, optsKey, hl?.text, hl?.line, hl?.from, hl?.to, personalNotesByLine, anchorLinksByLine],
+    [lines, optsKey, hl?.text, hl?.line, hl?.from, hl?.to, hl?.graphemeRange, personalNotesByLine, anchorLinksByLine],
   );
 
   const atStart = lines[0]?.lineIndex <= 1;

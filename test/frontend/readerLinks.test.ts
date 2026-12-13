@@ -235,6 +235,15 @@ test('preserves valid native grapheme ranges for direct text-mark links', () => 
     parseReaderLinkTarget('otzaria://open/book/8154?index=8&m=%D7%91%D7%A8%D7%90%D7%A9%D7%99%D7%AA&endIndex=8&startOffset=2&endOffset=7')?.kind,
     'book-id',
   );
+  // Multi-line range may end before its start offset in grapheme terms —
+  // the source TextHighlightRange accepts any positive endOffset there.
+  assert.deepEqual(
+    parseReaderLinkTarget('otzaria://open/book/8154?index=8&m=x&endIndex=10&startOffset=7&endOffset=2'),
+    {
+      kind: 'book-id', id: '8154', line: 9, highlightText: 'x',
+      graphemeRange: { startLine: 8, endLine: 10, startOffset: 7, endOffset: 2 },
+    },
+  );
 });
 
 test('fails closed on partial or invalid native grapheme ranges while retaining the text link', () => {
@@ -242,7 +251,7 @@ test('fails closed on partial or invalid native grapheme ranges while retaining 
     'endIndex=10&startOffset=2',
     'endIndex=7&startOffset=2&endOffset=7',
     'endIndex=10&startOffset=-1&endOffset=7',
-    'endIndex=10&startOffset=7&endOffset=2',
+    'endIndex=10&startOffset=2&endOffset=0',
     'endIndex=not-a-line&startOffset=2&endOffset=7',
   ]) {
     const target = parseReaderLinkTarget(
