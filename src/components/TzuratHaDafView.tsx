@@ -6,8 +6,9 @@ import { SimplePdfViewer } from './SimplePdfViewer';
 import type { PdfTextLayerItem } from './SimplePdfViewer';
 import { detectDafBubbles } from '../utils/dafDetection';
 import type { Segment } from '../utils/dafDetection';
+import { LAYER_LABELS } from '../utils/dafTypes';
 import type { Bubble } from '../utils/dafTypes';
-import { loadDafSegments } from '../utils/dafSegments';
+import { loadDafCommentarySegments, loadDafSegments } from '../utils/dafSegments';
 import { findInText, findOcrMatches } from '../utils/dafOcr';
 import type { OcrPage } from '../utils/dafOcr';
 import { dafLabel } from '../utils/dafHebrew';
@@ -193,6 +194,7 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
 
   const [pdfTextPage, setPdfTextPage] = useState<DafTextPage | null>(null);
   const [gemaraPage, setGemaraPage] = useState<{ key: string; lines: Segment[] } | null>(null);
+  const [commentaryPage, setCommentaryPage] = useState<{ key: string; rashi: Segment[]; tosafot: Segment[] } | null>(null);
   const [bubblePage, setBubblePage] = useState<DafBubblePage | null>(null);
   // Why this daf has no bubbles: the PDF carries no selectable text, or its text
   // could not be matched to the Gemara of this daf.
@@ -369,33 +371,43 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
     setPdfTextPage({ key: pageContentKey, items, width, height });
   }, [pageContentKey]);
 
-  // The Gemara of this daf, from the same Otzaria book the reader opens.
-  // Nothing else is loaded: this view only marks the Gemara.
+  // Load the daf's Gemara and the Rashi/Tosafot lines linked to it.
+  // The TOC supplies the exact source-line range; the PDF file itself needs no ID map.
   useEffect(() => {
     let cancelled = false;
     setGemaraPage(null);
+    setCommentaryPage(null);
     setBubblePage(null);
     setSelectedBubble(null);
     setHoveredBubbleId(null);
     if (!isShasBook) return () => { cancelled = true; };
 
-    loadDafSegments(effectiveBookId, dafNum, amud)
-      .catch(error => {
+    Promise.all([
+      loadDafSegments(effectiveBookId, dafNum, amud).catch(error => {
         console.warn('[Tzurat HaDaf bubbles] Gemara text is unavailable:', error);
         return [] as Segment[];
-      })
-      .then(lines => {
-        if (cancelled) return;
-        if (!lines.length) console.warn('[Tzurat HaDaf bubbles] no Gemara lines for', currentDafLabel, { bookId: effectiveBookId });
-        setGemaraPage({ key: pageContentKey, lines });
-      });
+      }),
+      loadDafCommentarySegments(effectiveBookId, dafNum, amud, tractateHebrew).catch(error => {
+        console.warn('[Tzurat HaDaf bubbles] Rashi/Tosafot text is unavailable:', error);
+        return { rashi: [], tosafot: [] };
+      }),
+    ]).then(([lines, commentaries]) => {
+      if (cancelled) return;
+      if (!lines.length) console.warn('[Tzurat HaDaf bubbles] no Gemara lines for', currentDafLabel, { bookId: effectiveBookId });
+      setGemaraPage({ key: pageContentKey, lines });
+      setCommentaryPage({ key: pageContentKey, ...commentaries });
+    });
     return () => { cancelled = true; };
-  }, [pageContentKey, isShasBook, effectiveBookId, dafNum, amud, currentDafLabel]);
+  }, [pageContentKey, isShasBook, effectiveBookId, dafNum, amud, currentDafLabel, tractateHebrew]);
 
   // A bubble exists only where a Gemara line is really printed on the page; a page
   // that cannot be matched stays empty instead of being covered in guesses.
   useEffect(() => {
-    if (pdfTextPage?.key !== pageContentKey || gemaraPage?.key !== pageContentKey) return;
+    if (
+      pdfTextPage?.key !== pageContentKey ||
+      gemaraPage?.key !== pageContentKey ||
+      commentaryPage?.key !== pageContentKey
+    ) return;
     setBubbleIssue(null);
     if (!pdfTextPage.items.length) {
       setBubbleIssue('no-text');
@@ -411,10 +423,14 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
         pdfTextPage.items,
         pdfTextPage.width,
         pdfTextPage.height,
-        { gemara: gemaraPage.lines, rashi: [], tosafot: [] },
+        {
+          gemara: gemaraPage.lines,
+          rashi: commentaryPage.rashi,
+          tosafot: commentaryPage.tosafot,
+        },
       );
-      const gemaraBubbles = detected.bubbles.filter(bubble => bubble.layer === 'gemara');
-      if (!gemaraBubbles.length) {
+      const pageBubbles = detected.bubbles;
+      if (!pageBubbles.length) {
         setBubbleIssue('no-match');
         console.warn('[Tzurat HaDaf bubbles] nothing on this page could be matched', {
           daf: currentDafLabel,
@@ -422,12 +438,12 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
           stats: detected.stats,
         });
       }
-      setBubblePage({ key: pageContentKey, width: detected.pageWidth, height: detected.pageHeight, bubbles: gemaraBubbles });
+      setBubblePage({ key: pageContentKey, width: detected.pageWidth, height: detected.pageHeight, bubbles: pageBubbles });
     } catch (error) {
       console.warn('[Tzurat HaDaf bubbles] detection failed:', error);
       setBubblePage({ key: pageContentKey, width: pdfTextPage.width, height: pdfTextPage.height, bubbles: [] });
     }
-  }, [pdfTextPage, gemaraPage, pageContentKey, currentDafLabel]);
+  }, [pdfTextPage, gemaraPage, commentaryPage, pageContentKey, currentDafLabel]);
 
   // Calculate page number in HebrewBooks volume matching Vilna page layout
   const offset = Math.max(0, dafNum - startDaf);
@@ -508,7 +524,7 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
               key={`hit-${bubble.id}-${index}`}
               type="button"
               title={bubble.preview}
-              aria-label={`גמרא: ${bubble.preview}`}
+              aria-label={`${LAYER_LABELS[bubble.layer]}: ${bubble.preview}`}
               onMouseEnter={() => setHoveredBubbleId(bubble.id)}
               onMouseLeave={() => setHoveredBubbleId(current => current === bubble.id ? null : current)}
               onClick={event => {
@@ -1218,7 +1234,7 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                 <CommentaryPanel
                   bookId={effectiveBookId!}
                   bookTitle={tractateHebrew}
-                  line={selectedBubble.lineIndex}
+                  line={selectedBubble.sourceLineIndex ?? selectedBubble.lineIndex}
                   heRef={currentDafLabel}
                   opts={textOpts}
                   context="tzurat-hadaf"
@@ -1254,7 +1270,7 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                         style={{ borderRightColor: GEMARA_SELECTED_FILL }}
                       >
                         <span className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-on-variant">
-                          גמרא{bubble.segmentIndex ? ` · קטע ${bubble.segmentIndex}` : ''}
+                          {LAYER_LABELS[bubble.layer]}{bubble.segmentIndex ? ` · קטע ${bubble.segmentIndex}` : ''}
                         </span>
                         <span className="block text-sm leading-6 text-on-surface">{bubble.preview}</span>
                       </button>
@@ -1263,7 +1279,7 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                       <p className="p-4 text-center text-sm text-on-variant">
                         {bubbleIssue === 'no-text'
                           ? 'לקובץ הזה אין שכבת טקסט, ולכן לא ניתן לזהות בו את שורות הגמרא.'
-                          : 'לא נמצאו שורות גמרא תואמות בדף הזה.'}
+                          : 'לא נמצאו שורות גמרא או מפרשים תואמות בדף הזה.'}
                       </p>
                     )}
                   </div>
