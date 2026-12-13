@@ -106,6 +106,18 @@ export interface LinksResponse {
   availableCommentators?: string[];
 }
 
+export interface CommentaryRangeLink extends CommentaryLink {
+  /** Gemara source line that owns this commentary link. */
+  sourceLineIndex: number;
+}
+
+export interface LinksRangeResponse {
+  id: ID;
+  start: number;
+  end: number;
+  links: CommentaryRangeLink[];
+}
+
 export interface SearchResultItem {
   bookId: ID;
   bookTitle: string;
