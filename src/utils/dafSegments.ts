@@ -84,10 +84,33 @@ function compactBookTitle(value: string): string {
     .replace(/[^\u05D0-\u05EA]/g, '');
 }
 
-function commentaryLayer(sourceBook: string): 'rashi' | 'tosafot' | null {
+function commentaryLayer(
+  sourceBook: string,
+  tractate: string,
+): 'rashi' | 'tosafot' | null {
   const title = compactBookTitle(sourceBook);
-  if (title.includes('רשי')) return 'rashi';
-  if (title.includes('תוספ')) return 'tosafot';
+  const tractateKey = compactBookTitle(tractate);
+
+  // Do not confuse titles such as "רשימות שיעורים" with Rashi.
+  // The canonical commentary books begin with the commentator's exact title
+  // followed by "על <tractate>" (or the tractate name directly).
+  const rashiTail = title.startsWith('רשי') ? title.slice(3) : '';
+  if (
+    tractateKey &&
+    (rashiTail.startsWith(`על${tractateKey}`) || rashiTail.startsWith(tractateKey))
+  ) {
+    return 'rashi';
+  }
+
+  // Do not confuse "תוספות הרא"ש" or "פסקי תוספות" with standard Tosafot.
+  const tosafotTail = title.startsWith('תוספות') ? title.slice('תוספות'.length) : '';
+  if (
+    tractateKey &&
+    (tosafotTail.startsWith(`על${tractateKey}`) || tosafotTail.startsWith(tractateKey))
+  ) {
+    return 'tosafot';
+  }
+
   return null;
 }
 
@@ -103,7 +126,7 @@ export function buildDafCommentarySegments(
   const groups = new Map<string, DafCommentaryGroup>();
 
   for (const link of links) {
-    const layer = commentaryLayer(String(link.sourceBook || ''));
+    const layer = commentaryLayer(String(link.sourceBook || ''), tractate);
     const sourceLineIndex = Number(link.sourceLineIndex);
     const lineIndex = Number(link.line);
     if (
