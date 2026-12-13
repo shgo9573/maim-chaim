@@ -46,6 +46,7 @@ import {
   getBookTocFromDb,
   getBookLinksFromDb,
   getBookLinksFromDbAsync,
+  getBookLinksForRangeFromDbAsync,
   getBookAnchorsFromDb,
   getAllBookCommentatorsFromDb,
   searchDatabase,
@@ -1083,6 +1084,52 @@ app.get('/api/books/:id/links', async (req, res) => {
     res.status(500).json({ error: 'Failed to get commentary links', message: err.message });
   }
 });
+
+// One request for the commentaries attached to all Gemara lines on a daf/amud.
+app.get('/api/books/:id/links-range', async (req, res) => {
+  try {
+    const rawId = req.params.id;
+    const start = Number(req.query.start);
+    const end = Number(req.query.end);
+    if (
+      !Number.isSafeInteger(start) || start < 1 ||
+      !Number.isSafeInteger(end) || end < start || end - start > 199
+    ) {
+      return res.status(400).json({ error: 'Invalid commentary line range' });
+    }
+
+    if (isSeforimDbAvailable()) {
+      const local = await getBookLinksForRangeFromDbAsync(rawId, start, end);
+      if (local) return res.json(local);
+    }
+
+    // If this instance is acting as a proxy, preserve compatibility with the
+    // existing upstream single-line endpoint and add sourceLineIndex locally.
+    const remoteRows = await Promise.all(
+      Array.from({ length: end - start + 1 }, (_, offset) =>
+        fetchRemoteJsonCached(
+          `/api/books/${encodeURIComponent(rawId)}/links?line=${start + offset}`,
+        ),
+      ),
+    );
+    if (remoteRows.some((row) => row && typeof row === 'object')) {
+      const links = remoteRows.flatMap((row: any, offset) => {
+        if (!row) return [];
+        const sourceLineIndex = Number(row.line) || start + offset;
+        return [
+          ...(Array.isArray(row.links) ? row.links : []),
+          ...(Array.isArray(row.references) ? row.references : []),
+        ].map((link: any) => ({ ...link, sourceLineIndex }));
+      });
+      return res.json({ id: rawId, start, end, links });
+    }
+
+    return res.status(502).json({ error: 'Commentary range unavailable' });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'Failed to get commentary range', message: err.message });
+  }
+});
+
 
 // Read-only point and range anchors for the text lines currently loaded by the reader.
 app.get('/api/books/:id/anchors', (req, res) => {
