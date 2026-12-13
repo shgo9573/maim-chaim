@@ -6530,3 +6530,42 @@ Commits חדשים ב־main שנבדקו:
 3. `CommentatorsTabView` (כרטיסיית מפרשים עצמאית) אינו מציע כלל דיווח על טעות בספר — לשקול חיבור בהמשך בהתאם למקור.
 4. טווחי קישורים (index1End/index2End) וספריות user/attached — חסומים עד שינוי חוזה API/תשתית.
 5. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.
+
+## 13 בדצמבר 2026 — ביקורת המשך של קישורים native וטווחי סימון
+
+### אימות נקודת הפתיחה
+- ראש main בפועל: dffe524fdb3a4c6f20426cbe45955f4cad274dfb. ה-commit האחרון מתעד בדיקת מפרשי-על וקיצור דיווח טעות; לפניו ab45ea7 עם superCommentaryFlow.ts והבדיקות שלו.
+- ראש Otzaria/otzaria:dev: 6f0668b34c0d0c9fdf660a13338ff739cc0e6003. מאגר המקור נקרא בלבד.
+- newbugs.md נבדק: אין דיווחי מוצר פתוחים; קיימת בו רשומת CI היסטורית בלבד.
+
+### ממצא קונקרטי — אובדן טווח בקישור ישיר native
+- במקור lib/utils/book_link_builder.dart, הפונקציה buildTextMarkLink מפיקה URI עם index, m, ובטווח גם endIndex, startOffset, endOffset. לפי lib/utils/text/text_highlight_range.dart ההיסטים הם גבולות grapheme והסוף בלעדי.
+- באתר src/utils/readerLinks.ts מפוענחים index/line ו-m/mark, אך endIndex/startOffset/endOffset אינם נקראים. לכן טווח התווים שהמקור מקודד אובד בזמן parsing.
+- ב-src/components/BookViewer.tsx, openReaderLink מעביר ל-linkHighlight רק line, text, wholeLine ו-selectLine. אין העברה של טווח grapheme. src/types.ts מגדיר from/to כטווח בחירת מילים; אין למפות ביניהם ללא המרה מוכחת.
+- זו אינה מגבלת API: הפרמטרים נמצאים ב-href אך אובדים בשכבת frontend. תיקון נכון דורש מודל נפרד לטווח grapheme, בדיקת התאמה מול טקסט שורה והצגה בטוחה; אין לשנות API או להציג טווח שגוי.
+- source section_source_links.dart מייצר otzaria://anchor עם הקשר ספר/שורה/זהות קישור ומאמת מחדש את זהות היעד בעת לחיצה. יש להשוות חוזה זה במפורש למנגנון anchors באתר; הוא אינו בהכרח זהה ל-#fragment.
+
+### בדיקת אתר ו-CI
+- נקראו: src/utils/readerLinks.ts, readerLinkOpen.ts, readerLinkRequest.ts, readerNavigationHistory.ts, readerInlineLinkPreview.ts, readerDirectLinkMenu.ts, src/components/BookViewer.tsx, src/types.ts, test/frontend/readerLinks.test.ts, test/frontend/deepLink.test.ts ו-package.json.
+- קיימות בדיקות parser ל-URI, קישורים חיצוניים בטוחים, עוגנים, הערות, פתיחה ברקע וקישורים עמוקים של בחירת טקסט באתר. לא נמצאה בדיקה ל-endIndex/startOffset/endOffset של URI native.
+- ה-commit dffe524 משויך ל-Deploy Beta run 49021280982, run #403, completed/success. זו תוצאת CI של הקוד הקיים, לא של שינוי חדש.
+- checkout מקומי אינו זמין: git ls-remote נכשל ב-Could not resolve host: github.com. GitHub Contents API זמין לקריאה, אך אין סביבת Node/דפדפן להרצת בדיקות. לא שונה קוד מוצר ולא הורצו lint/typecheck/tests/build חדשים.
+
+### מטריצת המשך
+| משפחת קישור | מקור | אתר | פער/בדיקה |
+|---|---|---|---|
+| book://title#heading | link_processing.dart וקישורי ספר | parser + TOC | כותרת חסרה ונתיב היררכי |
+| otzaria://inline-link | קישורי inline | preview ופתיחה בטאב | touch, hover, יעד חסר |
+| otzaria://open/book | book_link_builder.dart | parser + BookViewer | line/highlight קיימים; טווח grapheme אובד |
+| otzaria://anchor | section_source_links.dart | מנגנון anchors באתר | התאמת sourceBook/sourceLine/sourceTarget |
+| note-marker / book-note | סימוני הערות | preview ייעודי | שורה/הערה חסרות וסגירת preview |
+| http(s), mailto | HTML links | פתיחה חיצונית בטוחה | חסימת popup וניווט מקלדת |
+| ספרייה אישית/מסד מצורף | BookSource + external_book_link_resolver.dart | unsupported במכוון | אין באתר מקור נתונים/קטלוג תואם |
+| index1End/index2End | מודל Link ו-link_processing.dart | אין שדות תואמים ב-API הנוכחי | חסום עד חוזה נתונים תואם; אין לשנות API |
+
+### Checkpoint לריצה הבאה
+1. להתחיל במימוש frontend-only לטווח grapheme ב-otzaria://open/book: להוסיף טיפוס נפרד ל-ReaderLinkTarget ולמודל Highlight, לא להשתמש ב-from/to של מילים. להוסיף בדיקות valid/invalid, טווח שורה אחת ורב-שורות, offsets הפוכים/חסרים ו-percent encoding; לבדוק ניקוד וטעמים לפני הפעלה.
+2. להוסיף בדיקות otzaria://anchor מול section_source_links.dart: התאמת sourceBook/sourceLine/sourceTarget, יעד שהתחלף, מקור חסר ושורה שלא נטענה.
+3. לאחר השגת checkout/דפדפן להריץ npm run lint, npm run typecheck:frontend, npm run test:frontend, npm run build, ואז round-trip בדפדפן ב-/beta וב-/new כולל refresh ו-back/forward.
+4. להמשיך בבדיקות Android/touch, RTL, keyboard, Ctrl/Cmd-click, middle-click, Workspaces ו-preview. לא לחזור על מימוש מפרשי-על וקיצור Ctrl+Shift+R שכבר נכנסו ב-ab45ea7.
+5. כתיבה רק ל-shgo9573/maim-chaim:main; Otzaria/otzaria:dev לקריאה בלבד. אין שינוי במנוע/שירות/API חיפוש, PDF, שרת או DNS.
