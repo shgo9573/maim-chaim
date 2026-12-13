@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, Box, Clock3, Copy, Ruler, Scale, Square } from 'lucide-react';
+import { ArrowLeftRight, Box, Clock3, Copy, Ruler, Scale, Square } from './fluentIcons';
 import { useApp } from '../store';
 import {
   convertMeasurement,
@@ -12,6 +12,7 @@ import {
   type MeasurementCategory,
   type MeasurementSelection,
 } from '../utils/measurementConverter';
+import { Otip } from './ui';
 
 const STORAGE_KEY = 'otzaria.measurements.v1';
 
@@ -237,15 +238,15 @@ export default function MeasurementConverter() {
       <div className="grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         {renderUnitCard('המר מ:', current.fromUnit, (unit) => updateCurrent({ fromUnit: unit }))}
         <div className="flex items-center justify-center">
-          <button
+          <Otip
             type="button"
             onClick={swapUnits}
             aria-label="החלף יחידות"
-            title="החלף יחידות"
+            label="החלף יחידות"
             className="flex h-11 w-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-1 text-primary transition-colors hover:bg-surface-2 motion-reduce:transition-none"
           >
             <ArrowLeftRight size={19} />
-          </button>
+          </Otip>
         </div>
         {renderUnitCard('המר ל:', current.toUnit, (unit) => updateCurrent({ toUnit: unit }))}
       </div>

@@ -1,10 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-  Paintbrush, BookText, Library, LayoutGrid, Keyboard, Settings as SettingsIcon,
-  Users, Search, X, Info, Moon, Sun, SunMedium, MonitorSmartphone, Palette, Copy, Type,
-  RotateCcw, DatabaseBackup, Calculator, CalendarDays, Bell, Wifi,
-  Clock, MapPin, Filter, BookOpenText, ScrollText, Languages, StickyNote,
-} from 'lucide-react';
+import { Paintbrush, BookText, Library, LayoutGrid, Keyboard, Settings as SettingsIcon, Users, Search, X, Info, Moon, Sun, SunMedium, MonitorSmartphone, Palette, Copy, Type, RotateCcw, DatabaseBackup, Calculator, CalendarDays, Bell, Wifi, Clock, MapPin, Filter, BookOpenText, ScrollText, Languages, StickyNote } from './fluentIcons';
 import { useApp } from '../store';
 import type { ReaderSettings } from '../types';
 import { OTZARIA_FONTS } from '../utils/fontHelper';
@@ -15,6 +10,7 @@ import {
   formatReaderPaneShortcut,
   isReaderPaneShortcutConflict,
 } from '../utils/readerPaneShortcuts';
+import { Otip } from './ui';
 
 // ─── מסך ההגדרות — שחזור MySettingsScreen (lib/settings/view/settings_screen.dart) ───
 // דסקטופ: sidebar רחב 210 (רקע לוח, ריפוד 10/28, כותרת headlineSmall מודגש
@@ -150,7 +146,7 @@ function SegmentedTile<T extends string | number | boolean>({ icon, title, optio
         {options.map((opt) => {
           const sel = opt.value === value;
           return (
-            <button
+            <Otip
               key={String(opt.value)}
               type="button"
               onClick={() => onChange(opt.value)}
@@ -159,11 +155,11 @@ function SegmentedTile<T extends string | number | boolean>({ icon, title, optio
                   ? 'border-transparent bg-sec-container text-on-sec-container'
                   : 'border-outline-variant bg-surface text-on-variant hover:bg-hover'
               }`}
-              title={opt.subtitle}
+              label={opt.subtitle}
             >
               <span className={`block text-sm ${sel ? 'font-medium' : ''}`}>{opt.label}</span>
               {opt.subtitle && <span className="mt-0.5 block text-[11px] leading-tight opacity-80">{opt.subtitle}</span>}
-            </button>
+            </Otip>
           );
         })}
       </div>
@@ -358,17 +354,17 @@ function FontDropdown({ label, value, bold, onBoldChange, options, onChange }: {
           {options.map((f) => <option key={f} value={f}>{fontLabel(f)}</option>)}
         </select>
         {onBoldChange && (
-          <button
+          <Otip
             type="button"
             onClick={() => onBoldChange(!bold)}
-            title={bold ? 'ביטול הדגשה' : 'הדגשה'}
+            label={bold ? 'ביטול הדגשה' : 'הדגשה'}
             aria-pressed={Boolean(bold)}
             className={`h-9 w-9 shrink-0 rounded-lg border text-[15px] font-bold transition-colors ${
               bold ? 'border-primary bg-sec-container text-on-sec-container' : 'border-outline-variant bg-surface text-on-variant hover:bg-hover'
             }`}
           >
             ד
-          </button>
+          </Otip>
         )}
       </div>
     </div>

@@ -2,29 +2,9 @@ import React, { useState, useRef } from 'react';
 import { ReaderSettings, DEFAULT_READER_SETTINGS, BookItem } from '../types/otzaria';
 import { CustomStudyModal } from './CustomStudyModal';
 import { OTZARIA_FONTS, getFontFamilyCss } from '../utils/fontHelper';
-import {
-  Settings,
-  Type,
-  Eye,
-  X,
-  AlignJustify,
-  Copy,
-  LayoutGrid,
-  Calendar,
-  Keyboard,
-  Download,
-  Upload,
-  RotateCcw,
-  Palette,
-  Bold,
-  BookOpen,
-  Plus,
-  Sliders,
-  Check,
-  Minimize2,
-  Maximize2
-} from 'lucide-react';
+import { Settings, Type, Eye, X, AlignJustify, Copy, LayoutGrid, Calendar, Keyboard, Download, Upload, RotateCcw, Palette, Bold, BookOpen, Plus, Sliders, Check, Minimize2, Maximize2 } from './fluentIcons';
 import { downloadBackupJson, restoreBackupFromJson, resetUserSettingsOnCloud } from '../services/userService';
+import { Otip } from './ui';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -211,7 +191,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <Type className="w-4 h-4 text-amber-600" />
                       <span>גופן טקסט הספר (ספר ראשי):</span>
                     </label>
-                    <button
+                    <Otip
                       onClick={() => onUpdateSettings({ fontBold: !settings.fontBold })}
                       className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-all cursor-pointer border ${
                         settings.fontBold
@@ -220,11 +200,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           ? 'bg-stone-900 border-stone-700 text-stone-300 hover:bg-stone-800'
                           : 'bg-white border-stone-300 text-stone-700 hover:bg-stone-100'
                       }`}
-                      title={settings.fontBold ? 'הצג במשקל רגיל' : 'הדגש גופן (בולד)'}
+                      label={settings.fontBold ? 'הצג במשקל רגיל' : 'הדגש גופן (בולד)'}
                     >
                       <Bold className="w-3.5 h-3.5" />
                       <span>מודגש (Bold)</span>
-                    </button>
+                    </Otip>
                   </div>
                   <select
                     value={settings.fontFamily}
@@ -288,7 +268,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <Type className="w-4 h-4 text-amber-600" />
                       <span>גופן המפרשים (פרשנים):</span>
                     </label>
-                    <button
+                    <Otip
                       onClick={() => onUpdateSettings({ commentaryFontBold: !settings.commentaryFontBold })}
                       className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-all cursor-pointer border ${
                         settings.commentaryFontBold
@@ -297,11 +277,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           ? 'bg-stone-900 border-stone-700 text-stone-300 hover:bg-stone-800'
                           : 'bg-white border-stone-300 text-stone-700 hover:bg-stone-100'
                       }`}
-                      title={settings.commentaryFontBold ? 'הצג במשקל רגיל' : 'הדגש גופן מפרשים (בולד)'}
+                      label={settings.commentaryFontBold ? 'הצג במשקל רגיל' : 'הדגש גופן מפרשים (בולד)'}
                     >
                       <Bold className="w-3.5 h-3.5" />
                       <span>מודגש (Bold)</span>
-                    </button>
+                    </Otip>
                   </div>
                   <select
                     value={settings.commentaryFontFamily || 'NotoRashiHebrew'}

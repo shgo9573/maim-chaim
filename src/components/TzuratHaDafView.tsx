@@ -1,27 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import {
-  X,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
-  Minimize2,
-  ChevronRight,
-  ChevronLeft,
-  ChevronUp,
-  ChevronDown,
-  Download,
-  Sun,
-  Moon,
-  ExternalLink,
-  RotateCw,
-  Search,
-  MessageSquareText,
-  BookMarked,
-  FileText,
-  MoveHorizontal,
-  MoveVertical,
-  Code2
-} from 'lucide-react';
+import { X, ZoomIn, ZoomOut, Maximize2, Minimize2, ChevronRight, ChevronLeft, ChevronUp, ChevronDown, Download, Sun, Moon, ExternalLink, RotateCw, Search, MessageSquareText, BookMarked, FileText, MoveHorizontal, MoveVertical, Code2 } from './fluentIcons';
 import { numberToHebrew, hebrewToNumber } from '../utils/gematria';
 import { ReaderSettings } from '../types/otzaria';
 import { SimplePdfViewer } from './SimplePdfViewer';
@@ -37,6 +15,7 @@ import { useApp } from '../store';
 import CommentaryPanel from './CommentaryPanel';
 import type { TextOpts } from '../utils/text';
 import { findShasTractate, SHAS_MAP } from '../utils/shasTractates';
+import { Otip } from './ui';
 export { findShasTractate, SHAS_MAP };
 
 export interface TzuratHaDafViewProps {
@@ -842,26 +821,26 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
         {/* Action Controls */}
         <div className="flex shrink-0 items-center gap-0.5 overflow-x-auto">
           {onOpenBookAtLine && (
-            <button
+            <Otip
               onClick={() => onOpenBookAtLine(bookId || bookTitle, bookTitle, undefined, currentDafLabel)}
               className="rounded-lg p-2 text-on-variant transition hover:bg-surface-3"
-              title="פתח ספר טקסט בלשונית קריאה"
+              label="פתח ספר טקסט בלשונית קריאה"
             >
               <FileText className="h-5 w-5" />
-            </button>
+            </Otip>
           )}
 
           {isShasBook && (
             <>
               {/* Daf Navigation & Select */}
               <div className="flex items-center gap-0.5 rounded-lg bg-surface-2 p-0.5">
-                <button
+                <Otip
                   onClick={handlePrevDaf}
                   className="rounded-lg p-2 text-on-variant transition hover:bg-surface-3 cursor-pointer"
-                  title="דף קודם"
+                  label="דף קודם"
                 >
                   <ChevronRight className="w-4 h-4" />
-                </button>
+                </Otip>
 
                 <select
                   value={`${dafNum}_${amud}`}
@@ -883,29 +862,29 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                   ])}
                 </select>
 
-                <button
+                <Otip
                   onClick={handleNextDaf}
                   className="rounded-lg p-2 text-on-variant transition hover:bg-surface-3 cursor-pointer"
-                  title="דף הבא"
+                  label="דף הבא"
                 >
                   <ChevronLeft className="w-4 h-4" />
-                </button>
+                </Otip>
               </div>
 
               {/* Search the page itself */}
-              <button
+              <Otip
                 onClick={() => (sidebarTab === 'search' ? setSidebarTab('commentary') : openSearch())}
                 className={`rounded-lg p-2 cursor-pointer transition-colors ${
                   sidebarTab === 'search'
                     ? 'bg-primary/10 text-primary'
                     : 'text-on-variant hover:bg-surface-3'
                 }`}
-                title="חיפוש בצורת הדף (OCR)"
+                label="חיפוש בצורת הדף (OCR)"
               >
                 <Search className="w-4 h-4" />
-              </button>
+              </Otip>
 
-              <button
+              <Otip
                 type="button"
                 onClick={() => {
                   setHtmlFrameStatus({ message: 'טוען את תצוגת HTML…', error: false });
@@ -915,12 +894,12 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                 className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors ${htmlView
                   ? 'bg-primary/10 text-primary'
                   : 'text-on-variant hover:bg-surface-3'}`}
-                title={htmlView ? 'חזור לתצוגת PDF' : 'הצג תצוגת HTML ניסיונית'}
+                label={htmlView ? 'חזור לתצוגת PDF' : 'הצג תצוגת HTML ניסיונית'}
               >
                 {htmlView ? <FileText className="w-4 h-4" /> : <Code2 className="w-4 h-4" />}
                 <span>HTML</span>
                 <span className="text-[10px] font-medium">ניסיוני</span>
-              </button>
+              </Otip>
 
               {htmlView && (
                 <label className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2 py-1.5 text-xs text-on-variant">
@@ -939,7 +918,7 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
               )}
 
               {/* Show / hide the commentary sidebar, as in the ordinary reader */}
-              <button
+              <Otip
                 onClick={() => setCommentaryOpen(open => !open)}
                 aria-pressed={commentaryOpen}
                 className={`rounded-lg p-2 cursor-pointer transition-colors ${
@@ -947,36 +926,36 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                     ? 'bg-primary/10 text-primary'
                     : 'text-on-variant hover:bg-surface-3'
                 }`}
-                title={commentaryOpen ? 'הסתר מפרשים' : 'הצג מפרשים'}
+                label={commentaryOpen ? 'הסתר מפרשים' : 'הצג מפרשים'}
               >
                 <MessageSquareText className="w-4 h-4" />
-              </button>
+              </Otip>
 
               {/* Invert Dark Mode */}
-              <button
+              <Otip
                 onClick={() => setPdfInvert(!pdfInvert)}
                 className={`rounded-lg p-2 cursor-pointer transition-colors ${
                   pdfInvert
                     ? 'bg-stone-800 text-amber-300 border-amber-700'
                     : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
                 }`}
-                title={pdfInvert ? 'מצב תצוגה רגיל' : 'מצב לילה (ניגודיות הפוכה)'}
+                label={pdfInvert ? 'מצב תצוגה רגיל' : 'מצב לילה (ניגודיות הפוכה)'}
               >
                 {pdfInvert ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              </button>
+              </Otip>
 
               {/* Rotation */}
-              <button
+              <Otip
                 onClick={() => setRotation(r => (r + 90) % 360)}
                 className="rounded-lg p-2 text-on-variant transition hover:bg-surface-3 cursor-pointer"
-                title="סובב דף 90°"
+                label="סובב דף 90°"
               >
                 <RotateCw className="w-4 h-4" />
-              </button>
+              </Otip>
 
               {/* Fit to width / fit to height */}
               <div className="flex items-center gap-0.5 rounded-lg bg-surface-2 p-0.5">
-                <button
+                <Otip
                   type="button"
                   onClick={() => { setFitMode('width'); setZoomLevel(100); }}
                   aria-pressed={fitMode === 'width'}
@@ -985,11 +964,11 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                       ? 'bg-primary/10 text-primary'
                       : 'text-on-variant hover:bg-surface-3'
                   }`}
-                  title="התאם לרוחב"
+                  label="התאם לרוחב"
                 >
                   <MoveHorizontal className="w-4 h-4" />
-                </button>
-                <button
+                </Otip>
+                <Otip
                   type="button"
                   onClick={() => { setFitMode('height'); setZoomLevel(100); }}
                   aria-pressed={fitMode === 'height'}
@@ -998,52 +977,52 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                       ? 'bg-primary/10 text-primary'
                       : 'text-on-variant hover:bg-surface-3'
                   }`}
-                  title="התאם לגובה"
+                  label="התאם לגובה"
                 >
                   <MoveVertical className="w-4 h-4" />
-                </button>
+                </Otip>
               </div>
 
               {/* Zoom Controls */}
               <div className="flex items-center gap-0.5 rounded-lg bg-surface-2 p-0.5">
-                <button
+                <Otip
                   onClick={() => setZoomLevel(z => Math.min(300, z + 15))}
                   className="rounded-lg p-2 text-on-variant transition hover:bg-surface-3 cursor-pointer"
-                  title="הגדל"
+                  label="הגדל"
                 >
                   <ZoomIn className="w-4 h-4" />
-                </button>
+                </Otip>
                 <span className="px-1.5 text-xs tabular-nums text-on-variant">
                   {zoomLevel}%
                 </span>
-                <button
+                <Otip
                   onClick={() => setZoomLevel(z => Math.max(50, z - 15))}
                   className="rounded-lg p-2 text-on-variant transition hover:bg-surface-3 cursor-pointer"
-                  title="הקטן"
+                  label="הקטן"
                 >
                   <ZoomOut className="w-4 h-4" />
-                </button>
+                </Otip>
               </div>
 
               {/* Fullscreen Toggle */}
-              <button
+              <Otip
                 onClick={toggleFullscreen}
                 className="rounded-lg p-2 text-on-variant transition hover:bg-surface-3 cursor-pointer"
-                title={isFullscreen ? 'צא ממסך מלא' : 'מסך מלא'}
+                label={isFullscreen ? 'צא ממסך מלא' : 'מסך מלא'}
               >
                 {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-              </button>
+              </Otip>
             </>
           )}
 
           {onCloseTab && (
-            <button
+            <Otip
               onClick={onCloseTab}
               className="rounded-lg p-2 text-on-variant cursor-pointer transition-colors hover:bg-error/10 hover:text-error"
-              title="סגור כרטיסייה"
+              label="סגור כרטיסייה"
             >
               <X className="w-4 h-4" />
-            </button>
+            </Otip>
           )}
         </div>
       </div>
@@ -1178,14 +1157,14 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                         className="h-9 w-full rounded-lg border border-outline-variant bg-surface pr-9 pl-8 text-sm outline-none focus:border-primary"
                       />
                       {query && (
-                        <button
+                        <Otip
                           type="button"
                           onClick={() => { setQuery(''); setResults(null); setSearchError(''); setMatchTarget(null); setActiveResult(-1); }}
                           className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-variant"
-                          title="נקה"
+                          label="נקה"
                         >
                           <X size={15} />
-                        </button>
+                        </Otip>
                       )}
                     </div>
                   </form>
@@ -1203,12 +1182,12 @@ export const TzuratHaDafView: React.FC<TzuratHaDafViewProps> = ({
                       <span className="flex-1">
                         {activeResult >= 0 ? `${activeResult + 1} / ${results.length}` : `${results.length} תוצאות`}
                       </span>
-                      <button onClick={() => stepResult(-1)} className="rounded-lg p-1 hover:bg-surface-3" title="תוצאה קודמת">
+                      <Otip onClick={() => stepResult(-1)} className="rounded-lg p-1 hover:bg-surface-3" label="תוצאה קודמת">
                         <ChevronUp size={16} />
-                      </button>
-                      <button onClick={() => stepResult(1)} className="rounded-lg p-1 hover:bg-surface-3" title="תוצאה הבאה">
+                      </Otip>
+                      <Otip onClick={() => stepResult(1)} className="rounded-lg p-1 hover:bg-surface-3" label="תוצאה הבאה">
                         <ChevronDown size={16} />
-                      </button>
+                      </Otip>
                     </div>
                   )}
                   <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4 pt-1">

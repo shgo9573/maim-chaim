@@ -1,7 +1,8 @@
-import { Library, FileSearch, BookOpen, Search, LayoutGrid, Settings } from 'lucide-react';
+import { Library, FileSearch, BookOpen, Search, LayoutGrid, Settings } from './fluentIcons';
 import type { ReactNode } from 'react';
 import { useApp } from '../store';
 import { useWindowLayout } from '../hooks/useWindowLayout';
+import { Otip } from './ui';
 
 // ─── מסילת הניווט — מידות קומפקטיות/רגילות לפי AppDensity במקור ───
 interface Item {
@@ -21,22 +22,23 @@ export default function NavRail() {
   const pillMinWidth = isCompact ? 40 : 56;
 
   const top: Item[] = [
-    { key: 'library', label: 'ספרייה', icon: <Library size={iconSize} />, tip: 'Ctrl+L', selected: screen === 'library', onClick: () => setScreen('library') },
-    { key: 'find', label: 'איתור', icon: <FileSearch size={iconSize} />, tip: 'Ctrl+O', selected: screen === 'find', onClick: () => setScreen('find') },
-    { key: 'reading', label: 'עיון', icon: <BookOpen size={iconSize} />, tip: '', selected: screen === 'reading', onClick: () => setScreen('reading') },
+    { key: 'library', label: 'ספרייה', icon: <Library size={iconSize} filled={screen === 'library'} />, tip: 'Ctrl+L', selected: screen === 'library', onClick: () => setScreen('library') },
+    { key: 'find', label: 'איתור', icon: <FileSearch size={iconSize} filled={screen === 'find'} />, tip: 'Ctrl+O', selected: screen === 'find', onClick: () => setScreen('find') },
+    { key: 'reading', label: 'עיון', icon: <BookOpen size={iconSize} filled={screen === 'reading'} />, tip: '', selected: screen === 'reading', onClick: () => setScreen('reading') },
     { key: 'search', label: 'חיפוש', icon: <Search size={iconSize} />, tip: 'Ctrl+Q', selected: false, onClick: () => openSearch() },
-    { key: 'tools', label: 'כלים', icon: <LayoutGrid size={iconSize} />, tip: 'Ctrl+M', selected: screen === 'more', onClick: () => { setScreen('reading'); toggleToolsLauncher(); } },
+    { key: 'tools', label: 'כלים', icon: <LayoutGrid size={iconSize} filled={screen === 'more'} />, tip: 'Ctrl+M', selected: screen === 'more', onClick: () => { setScreen('reading'); toggleToolsLauncher(); } },
   ];
   const bottom: Item[] = [
-    { key: 'settings', label: 'הגדרות', icon: <Settings size={iconSize} />, tip: 'Ctrl+,', selected: screen === 'settings', onClick: () => setScreen('settings') },
+    { key: 'settings', label: 'הגדרות', icon: <Settings size={iconSize} filled={screen === 'settings'} />, tip: 'Ctrl+,', selected: screen === 'settings', onClick: () => setScreen('settings') },
   ];
 
   const renderSide = (item: Item) => (
-    <button
+    <Otip
       key={item.key}
       type="button"
       onClick={item.onClick}
-      title={item.tip || item.label}
+      label={item.label}
+      shortcut={item.tip || undefined}
       aria-label={item.label}
       aria-current={item.selected ? 'page' : undefined}
       className="flex w-full flex-col items-center"
@@ -60,7 +62,7 @@ export default function NavRail() {
           {item.label}
         </span>
       )}
-    </button>
+    </Otip>
   );
 
   return (
@@ -72,11 +74,12 @@ export default function NavRail() {
           aria-label="ניווט ראשי"
         >
           {[...top, ...bottom].map((item) => (
-            <button
+            <Otip
               key={item.key}
               type="button"
               onClick={item.onClick}
-              title={item.tip || item.label}
+              label={item.label}
+              shortcut={item.tip || undefined}
               aria-label={item.label}
               aria-current={item.selected ? 'page' : undefined}
               className="flex h-full min-w-[56px] flex-1 flex-col items-center justify-center px-1"
@@ -94,7 +97,7 @@ export default function NavRail() {
                   {item.label}
                 </span>
               )}
-            </button>
+            </Otip>
           ))}
         </nav>
       )}

@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  BookText, ChevronDown, FileSearch, History, Lightbulb, List,
-  Loader2, Search, X,
-} from 'lucide-react';
+import { BookText, ChevronDown, FileSearch, History, Lightbulb, List, Search, X } from './fluentIcons';
+import { Loader2 } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { BookItem, FindRefResult } from '../types';
 import { findShasTractate, parseDafString } from './TzuratHaDafModal';
+import { Otip } from './ui';
 
 // ─── מסך איתור מקורות — שחזור הדיאלוג המקורי (lib/find_ref/view/find_ref_dialog.dart) ───
 
@@ -76,9 +75,9 @@ function IdleState({ onApply }: { onApply: (s: string) => void }) {
         {suggestionsAreRecent ? <History size={14} /> : <Lightbulb size={14} />}
         <span>{suggestionsAreRecent ? 'האיתורים האחרונים' : 'דוגמאות'}</span>
         {suggestionsAreRecent && (
-          <button
+          <Otip
             type="button"
-            title="נקה"
+            label="נקה"
             aria-label="נקה את האיתורים האחרונים"
             onClick={() => {
               localStorage.removeItem(RECENTS_STORAGE_KEY);
@@ -87,7 +86,7 @@ function IdleState({ onApply }: { onApply: (s: string) => void }) {
             className="rounded p-0.5 hover:bg-surface-3"
           >
             <X size={13} />
-          </button>
+          </Otip>
         )}
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
@@ -100,9 +99,9 @@ function IdleState({ onApply }: { onApply: (s: string) => void }) {
               {s}
             </button>
             {suggestionsAreRecent && (
-              <button
+              <Otip
                 type="button"
-                title="הסר"
+                label="הסר"
                 aria-label={`הסר ${s}`}
                 onClick={() => {
                   const remaining = loadRecents().filter((e) => e !== s);
@@ -112,7 +111,7 @@ function IdleState({ onApply }: { onApply: (s: string) => void }) {
                 className="rounded p-0.5 text-on-variant hover:bg-surface-3"
               >
                 <X size={12} />
-              </button>
+              </Otip>
             )}
           </span>
         ))}
@@ -298,15 +297,15 @@ export default function FindScreen() {
             <h1 className="truncate text-[20px] font-bold leading-tight text-on-surface">איתור מקורות</h1>
             <div className="mt-0.5 truncate text-xs text-on-variant">הקלד מקור מדויק והספר ייפתח במקומו</div>
           </div>
-          <button
+          <Otip
             type="button"
-            title="סגור"
+            label="סגור"
             aria-label="סגור את האיתור"
             onClick={() => setScreen('library')}
             className="rounded-lg p-2 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface"
           >
             <X size={20} />
-          </button>
+          </Otip>
         </div>
       </div>
 
@@ -326,15 +325,15 @@ export default function FindScreen() {
               className="h-12 w-full rounded-lg border border-outline bg-surface-2 pr-11 pl-10 text-[15px] text-on-surface outline-none transition-colors placeholder:text-on-variant/70 focus:border-primary"
             />
             {query && (
-              <button
+              <Otip
                 type="button"
-                title="נקה"
+                label="נקה"
                 aria-label="נקה את השדה"
                 onClick={() => setQuery('')}
                 className="absolute left-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-on-variant hover:bg-surface-3 hover:text-on-surface"
               >
                 <X size={16} />
-              </button>
+              </Otip>
             )}
           </div>
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -424,16 +423,16 @@ export default function FindScreen() {
             Enter פותח את המקור המסומן, מקשי החצים מנווטים בין התוצאות
           </span>
           <span className="flex-1 min-[560px]:hidden" />
-          <button
+          <Otip
             type="button"
-            title="גלול עד הסוף"
+            label="גלול עד הסוף"
             aria-label="גלול את התוצאות עד הסוף"
             disabled={!hasMoreBelow}
             onClick={() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })}
             className="rounded-lg p-2 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface disabled:opacity-30"
           >
             <ChevronDown size={18} />
-          </button>
+          </Otip>
           <button
             type="button"
             onClick={() => setScreen('library')}

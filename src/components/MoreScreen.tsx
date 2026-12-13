@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { Activity, Bookmark, BookOpen, Calculator, CalendarCheck, CalendarDays, Check, DatabaseBackup, Download, FolderOpen, History, MessageSquare, PenLine, Ruler, ScrollText, Search, Trash2, Upload, X } from 'lucide-react';
+import { Activity, Bookmark, BookOpen, Calculator, CalendarCheck, CalendarDays, Check, DatabaseBackup, Download, FolderOpen, History, MessageSquare, PenLine, Ruler, ScrollText, Search, Trash2, Upload, X } from './fluentIcons';
 import DailyStudy from './DailyStudy';
 import CalendarZmanim from './CalendarZmanim';
 import TzuratHaDaf from './TzuratHaDaf';
@@ -9,7 +9,7 @@ import ShamorZachor from './ShamorZachor';
 import { createPortal } from 'react-dom';
 import { api } from '../api';
 import { useApp } from '../store';
-import { Btn, EmptyState, Select, Spinner } from './ui';
+import { Btn, EmptyState, Select, Spinner, Otip } from './ui';
 import { gematria, timeAgo } from '../utils/text';
 import type { BookmarkItem, PersonalNote, ServerStatus } from '../types';
 import { filterAndSortPersonalNotes, type PersonalNotesSortOrder } from '../utils/personalNotes';
@@ -329,7 +329,7 @@ export function Bookmarks() {
           <Search size={28} className="mx-auto mb-2 text-on-variant" />
           <div className="text-sm font-medium text-on-surface">לא נמצאו סימניות מתאימות</div>
           <div className="mt-1 text-xs text-on-variant">נסה לשנות את מילות החיפוש או לאפס את הסינון.</div>
-          <button type="button" onClick={() => setBookmarkQuery('')} className="mt-3 rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">נקה חיפוש</button>
+          <Otip type="button" onClick={() => setBookmarkQuery('')} className="mt-3 rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-surface-3">נקה חיפוש</Otip>
         </div>
       )}
       {bookmarks.length === 0 && (
@@ -383,7 +383,7 @@ export function Bookmarks() {
             event.stopPropagation();
             longPressTriggeredRef.current = false;
           }}
-          className="mb-2 flex min-w-0 items-center gap-3 rounded-lg border border-outline-variant bg-surface-1 px-3 py-2 transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+          className="mb-2 flex min-w-0 items-center gap-3 rounded-lg border border-outline-variant bg-surface-1 px-3 py-2 transition-colors hover:bg-surface-2 motion-reduce:transition-none"
         >
           <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-container text-on-primary-container">
             <BookOpen size={20} strokeWidth={1.8} />
@@ -409,16 +409,16 @@ export function Bookmarks() {
             {b.textSnippet && <div className="mt-0.5 line-clamp-2 text-sm text-on-variant" style={{ fontFamily: '"Frank Ruhl Libre"' }}>{b.textSnippet}</div>}
             <div className="mt-0.5 text-xs text-on-variant/80">{timeAgo(b.createdAt)}</div>
           </button>
-          <button
+          <Otip
             type="button"
             data-bookmark-delete-control="true"
             onClick={() => void deleteBookmark(b.id)}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-on-variant transition-colors hover:bg-surface-3 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40 motion-reduce:transition-none"
-            title="מחק"
+            label="מחק"
             aria-label={`מחק סימניה של ${b.bookTitle}`}
           >
             <Trash2 size={20} />
-          </button>
+          </Otip>
         </div>
               ))}
             </div>
@@ -466,7 +466,7 @@ export function Bookmarks() {
       )}
       {editingBookmark && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/13 p-4"
           role="presentation"
           onPointerDown={(event) => {
             if (event.target === event.currentTarget && !savingDescription) {
@@ -957,7 +957,7 @@ function NotesView() {
               <div className="flex flex-col gap-2">
                 {visibleNotes.map(({ note, bookTitle, categoryPath }) => (
                   <article key={note.id} className="group flex items-start gap-2 rounded-lg border border-outline-variant bg-surface-1 p-2 transition hover:border-primary/40 hover:bg-surface-2">
-                    <button type="button" onClick={() => openNote(note)} className="min-w-0 flex-1 rounded-lg px-2 py-1 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                    <button type="button" onClick={() => openNote(note)} className="min-w-0 flex-1 rounded-lg px-2 py-1 text-start/40">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-primary">
                         <BookOpen size={14} className="shrink-0" />
                         <span>{bookTitle}</span>
@@ -968,12 +968,12 @@ function NotesView() {
                       <div className="mt-2 text-[10px] text-on-variant">{timeAgo(note.updatedAt)}</div>
                     </button>
                     <div className="flex shrink-0 flex-col gap-1 pt-1">
-                      <button type="button" onClick={() => { setEditing(note); setDraft(note.text); }} className="rounded-lg p-2 text-on-variant transition hover:bg-surface-3 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" title="ערוך חידוש" aria-label="ערוך חידוש">
+                      <Otip type="button" onClick={() => { setEditing(note); setDraft(note.text); }} className="rounded-lg p-2 text-on-variant transition hover:bg-surface-3 hover:text-primary/40" label="ערוך חידוש" aria-label="ערוך חידוש">
                         <PenLine size={16} />
-                      </button>
-                      <button type="button" onClick={() => removeNote(note)} className="rounded-lg p-2 text-on-variant transition hover:bg-error/10 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40" title="מחק חידוש" aria-label="מחק חידוש">
+                      </Otip>
+                      <Otip type="button" onClick={() => removeNote(note)} className="rounded-lg p-2 text-on-variant transition hover:bg-error/10 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40" label="מחק חידוש" aria-label="מחק חידוש">
                         <Trash2 size={16} />
-                      </button>
+                      </Otip>
                     </div>
                   </article>
                 ))}
@@ -984,7 +984,7 @@ function NotesView() {
       </div>
 
       {editing && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/45 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditing(null); }}>
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/13 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditing(null); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="edit-personal-note-title" className="w-full max-w-xl overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface shadow-2xl">
             <header className="flex items-center justify-between border-b border-outline-variant px-5 py-4">
               <div>
@@ -1015,7 +1015,7 @@ function NotesView() {
       )}
 
       {pendingImport && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/45 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingImport(null); }}>
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/13 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingImport(null); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="import-personal-notes-title" className="w-full max-w-lg overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface shadow-2xl">
             <header className="border-b border-outline-variant px-5 py-4">
               <h3 id="import-personal-notes-title" className="font-semibold">ייבוא הערות אישיות</h3>
@@ -1100,7 +1100,7 @@ export function HistoryView() {
             <button
               type="button"
               onClick={clearReadingHistory}
-              className="rounded-lg px-3 py-2 text-xs text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="rounded-lg px-3 py-2 text-xs text-on-variant hover:bg-surface-3"
             >
               נקה קריאה
             </button>
@@ -1109,7 +1109,7 @@ export function HistoryView() {
             <button
               type="button"
               onClick={clearSearchHistory}
-              className="rounded-lg px-3 py-2 text-xs text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="rounded-lg px-3 py-2 text-xs text-on-variant hover:bg-surface-3"
             >
               נקה חיפושים
             </button>
@@ -1155,7 +1155,7 @@ export function HistoryView() {
               type="button"
               aria-pressed={filter === option.value}
               onClick={() => setFilter(option.value)}
-              className={`rounded-lg border px-3 py-1.5 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              className={`rounded-lg border px-3 py-1.5 text-xs transition ${
                 filter === option.value
                   ? 'border-primary bg-primary-container text-on-primary-container'
                   : 'border-outline-variant bg-surface-1 text-on-variant hover:bg-surface-3'
@@ -1201,15 +1201,15 @@ export function HistoryView() {
                       </span>
                     </span>
                   </button>
-                  <button
+                  <Otip
                     type="button"
                     onClick={() => void removeHistoryItem(entry.item)}
                     className="rounded-lg p-2 text-on-variant hover:bg-surface-3 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40"
-                    title="הסר מההיסטוריה"
+                    label="הסר מההיסטוריה"
                     aria-label={`הסר את ${entry.item.bookTitle} מההיסטוריה`}
                   >
                     <Trash2 size={17} />
-                  </button>
+                  </Otip>
                 </>
               ) : (
                 <>
@@ -1226,15 +1226,15 @@ export function HistoryView() {
                       </span>
                     </span>
                   </button>
-                  <button
+                  <Otip
                     type="button"
                     onClick={() => removeRecentSearch(entry.item.query)}
                     className="rounded-lg p-2 text-on-variant hover:bg-surface-3 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/40"
-                    title="הסר חיפוש"
+                    label="הסר חיפוש"
                     aria-label={`הסר את החיפוש ${entry.item.query}`}
                   >
                     <Trash2 size={17} />
-                  </button>
+                  </Otip>
                 </>
               )}
             </div>

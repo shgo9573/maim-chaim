@@ -1,19 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  ZoomIn,
-  ZoomOut,
-  Eye,
-  EyeOff,
-  Filter,
-  Layers,
-  Sparkles,
-  Info,
-  Maximize2,
-  RefreshCw
-} from 'lucide-react';
+import { ZoomIn, ZoomOut, Eye, EyeOff, Filter, Layers, Sparkles, Info, Maximize2, RefreshCw } from './fluentIcons';
 import { ClassifiedPageOverlay, ClassifiedWord, WordType } from '../services/classifier';
 import { getCommentary, CommentaryApiResponse } from '../services/apiClient';
 import { CommentaryPanel } from './CommentaryPanel';
+import { Otip } from './ui';
 
 interface PageOverlayProps {
   bookId: number | string;
@@ -127,25 +117,25 @@ export const PageOverlay: React.FC<PageOverlayProps> = ({
         {/* Floating Controls Bar */}
         <div className="absolute top-3 right-1/2 translate-x-1/2 z-30 flex items-center gap-1.5 px-3 py-1.5 rounded-lg shadow-2xl border bg-white/95 dark:bg-stone-900/95 border-amber-300/80 dark:border-stone-700 backdrop-blur-md transition-all flex-wrap">
           {/* Zoom controls */}
-          <button
+          <Otip
             onClick={() => setZoomScale(s => Math.min(2.5, +(s + 0.15).toFixed(2)))}
             className="p-1.5 rounded-lg hover:bg-amber-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300 transition-colors cursor-pointer"
-            title="הגדל (+)"
+            label="הגדל (+)"
           >
             <ZoomIn className="w-4 h-4" />
-          </button>
+          </Otip>
 
           <span className="text-xs font-mono font-bold min-w-10 text-center text-amber-950 dark:text-amber-300">
             {Math.round(zoomScale * 100)}%
           </span>
 
-          <button
+          <Otip
             onClick={() => setZoomScale(s => Math.max(0.6, +(s - 0.15).toFixed(2)))}
             className="p-1.5 rounded-lg hover:bg-amber-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300 transition-colors cursor-pointer"
-            title="הקטן (-)"
+            label="הקטן (-)"
           >
             <ZoomOut className="w-4 h-4" />
-          </button>
+          </Otip>
 
           <div className="w-px h-4 bg-stone-300 dark:bg-stone-700 mx-1" />
 
@@ -196,17 +186,17 @@ export const PageOverlay: React.FC<PageOverlayProps> = ({
           <div className="w-px h-4 bg-stone-300 dark:bg-stone-700 mx-1" />
 
           {/* Toggle outlines */}
-          <button
+          <Otip
             onClick={() => setShowOutlines(!showOutlines)}
             className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
               showOutlines
                 ? 'bg-amber-800 text-white border-amber-700'
                 : 'text-stone-700 dark:text-stone-300 hover:bg-amber-100 dark:hover:bg-stone-800 border-transparent'
             }`}
-            title={showOutlines ? 'הסתר מסגרות מילים' : 'הצג מסגרות מילים (BBoxes)'}
+            label={showOutlines ? 'הסתר מסגרות מילים' : 'הצג מסגרות מילים (BBoxes)'}
           >
             {showOutlines ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-          </button>
+          </Otip>
         </div>
 
         {/* Viewport */}

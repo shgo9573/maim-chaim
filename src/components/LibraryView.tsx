@@ -6,27 +6,9 @@ import { CustomStudyModal } from './CustomStudyModal';
 import { sysLogger } from '../services/logger';
 import { getBookToc } from '../services/api';
 import { stripNikud } from '../utils/gematria';
-import {
-  Search,
-  Folder,
-  BookOpen,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  ExternalLink,
-  BookMarked,
-  LayoutGrid,
-  List as ListIcon,
-  Plus,
-  Settings as SettingsIcon,
-  Sparkles,
-  Layers,
-  RotateCcw,
-  X,
-  Loader2,
-  ChevronDown,
-  ListTree
-} from 'lucide-react';
+import { Search, Folder, BookOpen, ChevronLeft, ChevronRight, Clock, ExternalLink, BookMarked, LayoutGrid, List as ListIcon, Plus, Settings as SettingsIcon, Sparkles, Layers, RotateCcw, X, ChevronDown, ListTree } from './fluentIcons';
+import { Loader2 } from 'lucide-react';
+import { Otip } from './ui';
 
 interface LibraryViewProps {
   catalog: CatalogData | null;
@@ -191,20 +173,20 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           >
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
               {hasChildren ? (
-                <button
+                <Otip
                   type="button"
                   onClick={(e) => toggleExpandNode(nodeKey, e)}
                   className={`p-0.5 rounded hover:bg-stone-200 dark:hover:bg-stone-800 transition-colors shrink-0 text-stone-400 ${
                     isExpanded ? 'text-amber-600 dark:text-amber-400' : ''
                   }`}
-                  title={isExpanded ? 'סגור תת-סעיפים' : 'פתח תת-סעיפים'}
+                  label={isExpanded ? 'סגור תת-סעיפים' : 'פתח תת-סעיפים'}
                 >
                   {isExpanded ? (
                     <ChevronDown className="w-3.5 h-3.5" />
                   ) : (
                     <ChevronLeft className="w-3.5 h-3.5" />
                   )}
-                </button>
+                </Otip>
               ) : (
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-600/50 group-hover:bg-amber-600 shrink-0 ml-1 mr-0.5 transition-colors" />
               )}
@@ -561,39 +543,39 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   לימוד יומי
                 </span>
 
-                <button
+                <Otip
                   onClick={() => setIsCustomModalOpen(true)}
                   className="p-1 text-amber-800 hover:text-amber-900 dark:text-amber-300 dark:hover:text-amber-100 hover:bg-amber-800/10 rounded-lg transition-colors cursor-pointer"
-                  title="הוסף לימוד יומי מותאם אישית"
+                  label="הוסף לימוד יומי מותאם אישית"
                 >
                   <Plus className="w-4 h-4" />
-                </button>
+                </Otip>
 
                 {onOpenSettings && (
-                  <button
+                  <Otip
                     onClick={onOpenSettings}
                     className={`p-1 rounded-lg transition-colors cursor-pointer ${
                       isDark
                         ? 'text-stone-400 hover:text-stone-200 hover:bg-stone-800'
                         : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60'
                     }`}
-                    title="הגדרות סדרי לימוד"
+                    label="הגדרות סדרי לימוד"
                   >
                     <SettingsIcon className="w-3.5 h-3.5" />
-                  </button>
+                  </Otip>
                 )}
               </div>
 
               {/* Scroll Right Button */}
-              <button
+              <Otip
                 onClick={() => handleScrollBanner('right')}
                 className={`p-1 rounded-lg transition-colors cursor-pointer shrink-0 ${
                   isDark ? 'hover:bg-stone-800 text-stone-400' : 'hover:bg-amber-100 text-stone-600'
                 }`}
-                title="גלול ימינה"
+                label="גלול ימינה"
               >
                 <ChevronRight className="w-4 h-4" />
-              </button>
+              </Otip>
 
               {/* Single-row Horizontal Scrollable Track Capsules */}
               <div
@@ -629,28 +611,28 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     </div>
 
                     {/* Direct Open Button */}
-                    <button
+                    <Otip
                       onClick={() => handleOpenDailyStudy(item)}
                       className="mr-1 px-2.5 py-1 bg-amber-800 hover:bg-amber-900 text-white rounded text-xs font-semibold shadow-2xs flex items-center gap-1 transition-all active:scale-95 cursor-pointer shrink-0"
-                      title={`פתח את ${item.bookTitle}`}
+                      label={`פתח את ${item.bookTitle}`}
                     >
                       <span>פתח</span>
                       <ExternalLink className="w-3 h-3" />
-                    </button>
+                    </Otip>
                   </div>
                 ))}
               </div>
 
               {/* Scroll Left Button */}
-              <button
+              <Otip
                 onClick={() => handleScrollBanner('left')}
                 className={`p-1 rounded-lg transition-colors cursor-pointer shrink-0 ${
                   isDark ? 'hover:bg-stone-800 text-stone-400' : 'hover:bg-amber-100 text-stone-600'
                 }`}
-                title="גלול שמאלה"
+                label="גלול שמאלה"
               >
                 <ChevronLeft className="w-4 h-4" />
-              </button>
+              </Otip>
             </div>
           )}
 
@@ -882,15 +864,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <BookMarked className="w-3.5 h-3.5" />
                   <span>פרטי ספר וראשי פרקים</span>
                 </span>
-                <button
+                <Otip
                   onClick={() => setPreviewBook(null)}
                   className={`w-6 h-6 flex items-center justify-center rounded-lg cursor-pointer transition-colors ${
                     isDark ? 'text-stone-400 hover:text-stone-200 hover:bg-stone-800' : 'text-stone-500 hover:text-stone-800 hover:bg-stone-200/60'
                   }`}
-                  title="סגור חלונית"
+                  label="סגור חלונית"
                 >
                   <X className="w-4 h-4" />
-                </button>
+                </Otip>
               </div>
 
               <div>
@@ -911,14 +893,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               </div>
 
               <div className="mt-3">
-                <button
+                <Otip
                   onClick={() => onOpenBook(previewBook.id, previewBook.title)}
                   className="w-full py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-xs font-bold shadow-2xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  title="פתח ספר מתחילתו בלשונית קריאה"
+                  label="פתח ספר מתחילתו בלשונית קריאה"
                 >
                   <BookOpen className="w-3.5 h-3.5" />
                   <span>פתח ספר מתחילתו</span>
-                </button>
+                </Otip>
               </div>
             </div>
 

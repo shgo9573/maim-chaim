@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { Workspace } from '../types';
 import { snapshotWorkspaceList } from '../utils/workspaces';
-import { Check, Download, FileJson, Upload, X } from 'lucide-react';
+import { Check, Download, FileJson, Upload, X } from './fluentIcons';
 import { api } from '../api';
 import { useApp } from '../store';
 import { Btn, Select } from './ui';

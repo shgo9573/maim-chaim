@@ -1,12 +1,9 @@
 import { useMemo, useRef, useState, useEffect, useLayoutEffect, useCallback, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  ArrowLeft, ArrowRight, ArrowUp, ChevronRight, RefreshCw, House, Search, X, Eye, EyeOff, Settings as SettingsIcon, FileSearch,
-  CalendarDays, BookText, Folder, FolderOpen, Info, MoreVertical, ChevronLeft, BookOpen,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUp, ChevronRight, RefreshCw, House, Search, X, Eye, EyeOff, Settings as SettingsIcon, FileSearch, CalendarDays, BookText, Folder, FolderOpen, Info, MoreVertical, ChevronLeft, BookOpen } from './fluentIcons';
 import { useApp } from '../store';
 import { useWindowLayout } from '../hooks/useWindowLayout';
-import { Btn, EmptyState, Spinner } from './ui';
+import { Btn, EmptyState, Spinner, Otip } from './ui';
 import { normalizeHe } from '../utils/text';
 import { filterBookSearchEntries, normalizeBookSearchText, type BookSearchEntry } from '../utils/bookSearch';
 import { api } from '../api';
@@ -155,9 +152,9 @@ function BarIconBtn({ title, onClick, disabled, selected, children }: {
   // BarButton.icon (bar_button.dart): גודל 40, פינות 8, אייקון 20;
   // נבחר: רקע onSurface@12% (AppSurfaces.barButtonSelected) וטקסט onSecondaryContainer.
   return (
-    <button
+    <Otip
       type="button"
-      title={title}
+      label={title}
       aria-label={title}
       disabled={disabled}
       onClick={onClick}
@@ -170,7 +167,7 @@ function BarIconBtn({ title, onClick, disabled, selected, children }: {
       }`}
     >
       {children}
-    </button>
+    </Otip>
   );
 }
 
@@ -178,16 +175,16 @@ function BarTextBtn({ text, icon, onClick, title, disabled }: { text: string; ic
   // BarButton.text (bar_button.dart FilledButton עם תווית): גובה 40, ריפוד אופקי 14,
   // גופן 14, טקסט onSurfaceVariant.
   return (
-    <button
+    <Otip
       type="button"
-      title={title}
+      label={title}
       onClick={onClick}
       disabled={disabled}
       className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-[14px] text-[14px] text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
     >
       {icon}
       <span className="max-w-[180px] truncate">{text}</span>
-    </button>
+    </Otip>
   );
 }
 
@@ -296,39 +293,39 @@ function CategoryGridCard({ name, onOpen, onDoubleClick, compact = false, parent
   // אייקון info 15px onSurfaceVariant; ריחוף = השהות onSurface@8%. Tooltip עם
   // תיאור הקטגוריה מושמט — אין נתוני תיאור באתר (מתועד ב-newbottons.md).
   const infoButton = (
-    <button
+    <Otip
       type="button"
       data-category-action
       onClick={(e) => { e.stopPropagation(); onInfo?.(); }}
       onDoubleClick={(e) => e.stopPropagation()}
-      title="מידע על הקטגוריה"
+      label="מידע על הקטגוריה"
       aria-label={`מידע על הקטגוריה ${name}`}
       className={compact
         ? 'absolute left-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-lg bg-surface-4 text-on-variant transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary'
         : 'ms-[14px] flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-4 text-on-variant transition-colors hover:bg-hover'}
     >
       <Info size={15} />
-    </button>
+    </Otip>
   );
   if (compact) {
     // כרטיס דחוס: הכרטיס וכפתור המידע הם אחים (לא מקוננים) — HTML תקין.
     return (
       <div className="relative h-full w-full">
-        <button
+        <Otip
           type="button"
           data-grid-card
           aria-pressed={selected}
           onClick={onOpen}
           onDoubleClick={onDoubleClick}
           onKeyDown={onKeyDown}
-          title={name}
+          label={name}
           className={`flex h-full w-full items-center rounded-lg border text-start transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'border-outline-variant bg-sec-container' : 'border-outline-variant'} gap-3 bg-surface-3 px-3 py-1.5`}
         >
           <span className="flex min-w-0 flex-1 flex-col pl-8">
             <span className="min-w-0 shrink-0 truncate text-[16px] font-extrabold leading-tight text-on-surface">{name}</span>
             {parentPath ? <span className="min-w-0 flex-1 truncate text-xs text-secondary">{parentPath}</span> : <span className="flex-1" />}
           </span>
-        </button>
+        </Otip>
         {onInfo && infoButton}
       </div>
     );
@@ -412,28 +409,28 @@ function BookGridCard({ b, showTopics, selected, onCardClick, onCardDoubleClick,
             </span>
             {/* מקור: 28×28, surfaceContainerHighest, radius 8, אייקון 15px onSurfaceVariant;
                 ריחוף = השהות onSurface@8% (InkHover) — hover:bg-hover */}
-            <button
+            <Otip
               type="button"
               data-book-action
               onClick={(e) => { e.stopPropagation(); onInfo(); }}
-              title="מידע על הספר"
+              label="מידע על הספר"
               aria-label={`מידע על הספר ${b.title}`}
               className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-4 text-on-variant transition-colors hover:bg-hover"
             >
               <Info size={15} />
-            </button>
+            </Otip>
             {/* מקור: AppPopupMenuButton 28×28, אייקון more_vertical 15px בצבע cs.secondary */}
-            <button
+            <Otip
               type="button"
               data-book-action
               onClick={(e) => { e.stopPropagation(); onMore(e.clientX, e.clientY, e.currentTarget); }}
               aria-label={`אפשרויות לספר ${b.title}`}
               aria-haspopup="menu"
-              title="אפשרויות נוספות"
+              label="אפשרויות נוספות"
               className="flex h-7 w-7 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-hover"
             >
               <MoreVertical size={15} />
-            </button>
+            </Otip>
           </span>
         </div>
       </div>
@@ -539,28 +536,28 @@ function BookListRow({ b, level, style, selected, showPath, onRowClick, onRowDou
         {b.author && <span className="block truncate text-[13px] text-on-sec-container">{b.author}</span>}
         {showPath && b.categoryPath && <span className="block truncate text-[13px] text-secondary">{b.categoryPath}</span>}
       </span>
-      <button
+      <Otip
         type="button"
         data-book-action
         onClick={(e) => { e.stopPropagation(); onInfo(); }}
-        title="מידע על הספר"
+        label="מידע על הספר"
         aria-label={`מידע על הספר ${b.title}`}
         className="shrink-0 rounded-lg p-1.5 text-on-variant transition-colors hover:bg-hover"
       >
         <Info size={15} />
-      </button>
+      </Otip>
       {/* מקור: אייקון more_vertical 15px בצבע cs.secondary (BookActionsMenuButton) */}
-      <button
+      <Otip
         type="button"
         data-book-action
         onClick={(e) => { e.stopPropagation(); onMore(e.clientX, e.clientY, e.currentTarget); }}
         aria-label={`אפשרויות לספר ${b.title}`}
         aria-haspopup="menu"
-        title="אפשרויות נוספות"
+        label="אפשרויות נוספות"
         className="shrink-0 rounded-lg p-1.5 text-secondary transition-colors hover:bg-hover"
       >
         <MoreVertical size={15} />
-      </button>
+      </Otip>
     </div>
   );
   if (style === 'root') {
@@ -653,9 +650,9 @@ function BreadcrumbBar({ crumbs, onNavigate, onHome }: { crumbs: string[]; onNav
       ];
   return (
     <div data-library-swipe-exclusion className="flex items-center overflow-x-auto whitespace-nowrap px-3 pt-1">
-      <button type="button" onClick={onHome} title="חזרה לתיקיה הראשית" className="rounded-lg p-1.5 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface">
+      <Otip type="button" onClick={onHome} label="חזרה לתיקיה הראשית" className="rounded-lg p-1.5 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface">
         <House size={16} />
-      </button>
+      </Otip>
       {segments.map((seg) => (
         <span key={`${seg.index}`} className="flex items-center">
           <ChevronLeft size={13} className="text-outline" />
@@ -710,7 +707,7 @@ function CategoryPreviewPanel({ node, parentPath, onClose, onOpen, onOpenCategor
           <button
             type="button"
             onClick={onOpen}
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 focus-visible:ring-offset-2"
           >
             <FolderOpen size={17} />
             פתח תיקייה
@@ -764,7 +761,7 @@ function CategoryPreviewPanel({ node, parentPath, onClose, onOpen, onOpenCategor
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg px-4 py-2 text-sm font-medium text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="rounded-lg px-4 py-2 text-sm font-medium text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface"
         >
           סגור תצוגה מקדימה
         </button>
@@ -783,16 +780,16 @@ function ChapterGrid({ label, nodes, selectedIndex, onPick, onOpen }: { label: s
       <div className="mb-2 text-xs font-medium text-on-variant">{label} ({nodes.length})</div>
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         {shown.map((item) => (
-          <button
+          <Otip
             key={item.entry.index}
             type="button"
             onClick={() => onPick(item)}
             onDoubleClick={() => onOpen(item)}
             className={`min-h-12 rounded-lg border px-2 py-2 text-sm transition ${selectedIndex === item.entry.index ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant bg-surface hover:bg-surface-3'}`}
-            title={`שורה ${item.entry.index}`}
+            label={`שורה ${item.entry.index}`}
           >
             <span className="line-clamp-2">{item.entry.title.replace(/^(פרק|סימן|דף|הלכה|משנה|פסוק|סעיף)\s+/u, '')}</span>
-          </button>
+          </Otip>
         ))}
       </div>
       {nodes.length > 250 && <button type="button" onClick={() => setShowAll(v => !v)} className="mt-2 text-xs text-primary hover:underline">{showAll ? 'הצג פחות' : `הצג עוד (${nodes.length - 250})`}</button>}
@@ -1576,14 +1573,14 @@ export default function LibraryBrowser() {
                   style={{ height: chrome.fieldHeight }}
                 />
                 {query && (
-                  <button
+                  <Otip
                     type="button"
                     onClick={() => setQuery('')}
-                    title="נקה"
+                    label="נקה"
                     className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface"
                   >
                     <X size={18} />
-                  </button>
+                  </Otip>
                 )}
               </div>
             </div>
@@ -1802,14 +1799,14 @@ export default function LibraryBrowser() {
                       setSelectionAnchorId(null);
                       selectionGestureRef.current = false;
                     }}
-                    className="rounded-lg px-3 py-2 text-sm text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="rounded-lg px-3 py-2 text-sm text-on-variant hover:bg-surface-3"
                   >
                     {lang === 'en' ? 'Clear selection' : 'ביטול בחירה'}
                   </button>
                   <button
                     type="button"
                     onClick={handleOpenSelectedBooks}
-                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:brightness-95 focus-visible:ring-offset-2"
                   >
                     <BookOpen size={16} />
                     {lang === 'en' ? 'Open selected' : 'פתח נבחרים'}
@@ -1841,7 +1838,7 @@ export default function LibraryBrowser() {
                   <h2 className="truncate text-base font-bold text-on-surface">{previewBook.title}</h2>
                   <p className="truncate text-xs text-on-variant">{[previewBook.author, previewBook.categoryPath].filter(Boolean).join(' · ')}</p>
                 </div>
-                <button type="button" onClick={() => setPreviewBook(null)} className="rounded-lg p-2 text-on-variant hover:bg-surface-3 hover:text-on-surface" title="סגור"><X size={18} /></button>
+                <Otip type="button" onClick={() => setPreviewBook(null)} className="rounded-lg p-2 text-on-variant hover:bg-surface-3 hover:text-on-surface" label="סגור"><X size={18} /></Otip>
               </div>
               <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
                 {tocLoading && <Spinner label="טוען תוכן עניינים..." />}
@@ -1905,7 +1902,7 @@ export default function LibraryBrowser() {
                 type="button"
                 role="menuitemcheckbox"
                 aria-checked={isSelected}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-start hover:bg-surface-3 focus:bg-surface-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-start hover:bg-surface-3 focus:bg-surface-3 focus:outline-none"
                 onClick={() => {
                   setSelectedBookIds((current) => toggleLibraryBookSelection(current, bookContextMenu.bookId));
                   setSelectionAnchorId(bookContextMenu.bookId);
@@ -1920,7 +1917,7 @@ export default function LibraryBrowser() {
                 <button
                   type="button"
                   role="menuitem"
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-start hover:bg-surface-3 focus:bg-surface-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-start hover:bg-surface-3 focus:bg-surface-3 focus:outline-none"
                   onClick={() => {
                     closeBookContextMenu(false);
                     openBooksInReadingTabs([contextBook]);

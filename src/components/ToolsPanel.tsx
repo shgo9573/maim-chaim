@@ -10,23 +10,8 @@ import {
   ReadingHistoryItem,
   PersonalNoteItem
 } from '../services/userService';
-import {
-  Calendar,
-  Calculator,
-  Bookmark,
-  BookOpen,
-  Clock,
-  Sparkles,
-  History,
-  ChevronLeft,
-  Trash2,
-  ExternalLink,
-  Search,
-  CheckCircle2,
-  FileText,
-  Save,
-  Plus
-} from 'lucide-react';
+import { Calendar, Calculator, Bookmark, BookOpen, Clock, Sparkles, History, ChevronLeft, Trash2, ExternalLink, Search, CheckCircle2, FileText, Save, Plus } from './fluentIcons';
+import { Otip } from './ui';
 
 interface ToolsPanelProps {
   bookmarks: BookmarkItem[];
@@ -357,14 +342,14 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
                     <span>ספרים אחרונים שקראת ({readingHistory.length})</span>
                   </h3>
                   {readingHistory.length > 0 && (
-                    <button
+                    <Otip
                       onClick={() => clearReadingHistoryFromCloud()}
                       className="text-xs text-stone-400 hover:text-red-500 flex items-center gap-1 cursor-pointer transition-colors"
-                      title="נקה היסטוריית קריאה"
+                      label="נקה היסטוריית קריאה"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>נקה היסטוריה</span>
-                    </button>
+                    </Otip>
                   )}
                 </div>
                 <p className="text-xs text-stone-400 mb-4">
@@ -451,20 +436,20 @@ export const ToolsPanel: React.FC<ToolsPanelProps> = ({
                         </div>
 
                         <div className="flex items-center gap-1">
-                          <button
+                          <Otip
                             onClick={() => onOpenBookAtLine(bm.bookId, bm.bookTitle, bm.lineIndex)}
                             className={`p-1.5 rounded-lg ${isDark ? 'text-amber-400 hover:bg-stone-800' : 'text-amber-800 hover:bg-amber-50'} cursor-pointer`}
-                            title="פתח בספר"
+                            label="פתח בספר"
                           >
                             <ExternalLink className="w-4 h-4" />
-                          </button>
-                          <button
+                          </Otip>
+                          <Otip
                             onClick={() => onRemoveBookmark(bm.id)}
                             className="p-1.5 rounded-lg text-stone-400 hover:text-red-500 hover:bg-red-50/20 cursor-pointer"
-                            title="מחק סימנייה"
+                            label="מחק סימנייה"
                           >
                             <Trash2 className="w-4 h-4" />
-                          </button>
+                          </Otip>
                         </div>
                       </div>
                     ))}

@@ -113,8 +113,7 @@ export function parseReaderLinkTarget(value: string): ReaderLinkTarget | null {
         if (
           Number.isSafeInteger(endLine) && endLine >= Number(rawIndex) &&
           Number.isSafeInteger(startOffset) && startOffset >= 0 &&
-          Number.isSafeInteger(endOffset) && endOffset > 0 &&
-          (endLine > Number(rawIndex) || endOffset > startOffset)
+          Number.isSafeInteger(endOffset) && endOffset > startOffset
         ) {
           graphemeRange = { startLine: Number(rawIndex), endLine, startOffset, endOffset };
         }

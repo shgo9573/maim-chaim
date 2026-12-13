@@ -1,17 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Maximize2,
-  Minimize2,
-  ChevronRight,
-  ChevronLeft,
-  Download,
-  ExternalLink,
-  BookOpen
-} from 'lucide-react';
+import { Maximize2, Minimize2, ChevronRight, ChevronLeft, Download, ExternalLink, BookOpen } from './fluentIcons';
 import { numberToHebrew, hebrewToNumber } from '../utils/gematria';
 import { findShasTractate } from './TzuratHaDafModal';
 import { OtzariaPdfCanvasViewer } from './OtzariaPdfCanvasViewer';
 import { ReaderSettings } from '../types/otzaria';
+import { Otip } from './ui';
 
 interface TzuratHaDafTabViewProps {
   bookTitle: string;
@@ -139,14 +132,14 @@ export const TzuratHaDafTabView: React.FC<TzuratHaDafTabViewProps> = ({
         <div className="flex items-center gap-2 flex-wrap">
           {/* Daf Selector & Next/Prev */}
           <div className="flex items-center bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded-lg p-0.5 shadow-2xs">
-            <button
+            <Otip
               onClick={handlePrevDaf}
               disabled={dafNum <= startDaf && amud === 'a'}
               className="p-1.5 hover:bg-amber-100 dark:hover:bg-stone-800 disabled:opacity-30 rounded cursor-pointer text-stone-700 dark:text-stone-200 transition-colors"
-              title="דף קודם"
+              label="דף קודם"
             >
               <ChevronRight className="w-4 h-4" />
-            </button>
+            </Otip>
 
             <select
               value={`${dafNum}_${amud}`}
@@ -168,25 +161,25 @@ export const TzuratHaDafTabView: React.FC<TzuratHaDafTabViewProps> = ({
               ])}
             </select>
 
-            <button
+            <Otip
               onClick={handleNextDaf}
               disabled={dafNum >= maxDappim && amud === 'b'}
               className="p-1.5 hover:bg-amber-100 dark:hover:bg-stone-800 disabled:opacity-30 rounded cursor-pointer text-stone-700 dark:text-stone-200 transition-colors"
-              title="דף הבא"
+              label="דף הבא"
             >
               <ChevronLeft className="w-4 h-4" />
-            </button>
+            </Otip>
           </div>
 
           {/* Fullscreen Button */}
-          <button
+          <Otip
             onClick={() => setIsFullscreen(!isFullscreen)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer shadow-2xs ${
               isFullscreen
                 ? 'bg-amber-800 text-white border-amber-700 ring-2 ring-amber-400'
                 : 'bg-white dark:bg-stone-900 hover:bg-amber-50 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-300 dark:border-stone-700'
             }`}
-            title={isFullscreen ? 'צא ממסך מלא (Esc או F)' : 'מסך מלא (F)'}
+            label={isFullscreen ? 'צא ממסך מלא (Esc או F)' : 'מסך מלא (F)'}
           >
             {isFullscreen ? (
               <>
@@ -199,7 +192,7 @@ export const TzuratHaDafTabView: React.FC<TzuratHaDafTabViewProps> = ({
                 <span>מסך מלא</span>
               </>
             )}
-          </button>
+          </Otip>
         </div>
       </div>
 

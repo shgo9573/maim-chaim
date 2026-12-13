@@ -1,19 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Users,
-  Clock,
-  BookOpen,
-  TrendingUp,
-  BarChart3,
-  Calendar,
-  Activity,
-  RefreshCw,
-  Award,
-  Sparkles
-} from 'lucide-react';
+import { Users, Clock, BookOpen, TrendingUp, BarChart3, Calendar, Activity, RefreshCw, Award, Sparkles } from './fluentIcons';
 import { fetchAnalyticsStats } from '../services/analyticsService';
 import { AnalyticsStatsResponse } from '../services/analyticsStore';
 import { ReaderSettings } from '../types/otzaria';
+import { Otip } from './ui';
 
 interface AnalyticsStatsViewProps {
   settings?: ReaderSettings;
@@ -91,7 +81,7 @@ export const AnalyticsStatsView: React.FC<AnalyticsStatsViewProps> = ({ settings
           </p>
         </div>
 
-        <button
+        <Otip
           onClick={() => loadData(true)}
           disabled={isRefreshing}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
@@ -99,11 +89,11 @@ export const AnalyticsStatsView: React.FC<AnalyticsStatsViewProps> = ({ settings
               ? 'bg-stone-800 border-stone-700 text-stone-200 hover:bg-stone-700'
               : 'bg-white border-stone-300 text-stone-700 hover:bg-stone-50 shadow-2xs'
           }`}
-          title="רענן נתונים"
+          label="רענן נתונים"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-amber-600' : ''}`} />
           <span>רענן נתונים</span>
-        </button>
+        </Otip>
       </div>
 
       {/* 4 Metric Cards */}

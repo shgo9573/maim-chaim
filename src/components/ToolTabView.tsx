@@ -1,6 +1,6 @@
 // ── תצוגת לשונית כלי (ToolTab) — מרכזת את מסכי הכלים המובנים ──
 import React, { useCallback, useMemo, useState } from 'react';
-import { PenLine, Search, Trash2 } from 'lucide-react';
+import { PenLine, Search, Trash2 } from './fluentIcons';
 import { useApp } from '../store';
 import type { ToolTab } from '../types';
 import CalendarZmanim from './CalendarZmanim';
@@ -10,6 +10,7 @@ import GematriaSearch from './GematriaSearch';
 import TikkunKorim from './TikkunKorim';
 import LexiconSearchTool, { ARAMAIC_CONFIG, ACRONYMS_CONFIG, BIOGRAPHIES_CONFIG } from './LexiconSearchTool';
 import { filterAndSortPersonalNotes } from '../utils/personalNotes';
+import { Otip } from './ui';
 
 export default function ToolTabView({ tab }: { tab: ToolTab }) {
   const { updateTab } = useApp();
@@ -117,24 +118,24 @@ function NotesTool() {
                     >
                       {n.heRef ? `${book?.title || n.bookId} — ${n.heRef}` : book?.title || n.bookId}
                     </button>
-                    <button
+                    <Otip
                       type="button"
                       onClick={() => { setEditingId(editingId === n.id ? null : n.id); setDraft(n.text); }}
-                      title="ערוך"
+                      label="ערוך"
                       aria-label="ערוך"
                       className="rounded-lg p-1.5 text-on-variant hover:bg-hover"
                     >
                       <PenLine size={16} />
-                    </button>
-                    <button
+                    </Otip>
+                    <Otip
                       type="button"
                       onClick={() => deleteNote(n.id)}
-                      title="מחק"
+                      label="מחק"
                       aria-label="מחק"
                       className="rounded-lg p-1.5 text-on-variant hover:bg-error/10 hover:text-error"
                     >
                       <Trash2 size={16} />
-                    </button>
+                    </Otip>
                   </div>
                   {editingId === n.id ? (
                     <div className="mt-2 flex flex-col gap-2">

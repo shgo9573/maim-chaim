@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Search, X } from './fluentIcons';
 import type { CommentarySearchMatch } from '../utils/commentarySearch';
+import { Otip } from './ui';
 
 export default function CommentarySearchPane({
   query,
@@ -63,40 +64,40 @@ export default function CommentarySearchPane({
             className="h-9 w-full rounded-lg border border-outline-variant bg-surface pr-9 pl-9 text-sm outline-none focus:border-primary"
           />
           {query && (
-            <button
+            <Otip
               type="button"
               onClick={() => onQueryChange('')}
               aria-label="נקה חיפוש"
-              title="נקה חיפוש"
+              label="נקה חיפוש"
               className="absolute left-2 top-1/2 -translate-y-1/2 rounded p-1 text-on-variant hover:bg-surface-3"
             >
               <X size={14} />
-            </button>
+            </Otip>
           )}
         </div>
         <div className="mt-2 flex items-center justify-between gap-2">
           <span className="text-xs text-on-variant" aria-live="polite">{countLabel}</span>
           <div className="flex items-center gap-1">
-            <button
+            <Otip
               type="button"
               onClick={onPrevious}
               disabled={!hasMatches || activeIndex <= 0}
               aria-label="תוצאה קודמת"
-              title="תוצאה קודמת"
+              label="תוצאה קודמת"
               className="flex h-7 w-7 items-center justify-center rounded-md text-on-variant hover:bg-surface-3 disabled:opacity-35"
             >
               <ChevronUp size={16} />
-            </button>
-            <button
+            </Otip>
+            <Otip
               type="button"
               onClick={onNext}
               disabled={!hasMatches || activeIndex >= matches.length - 1}
               aria-label="תוצאה הבאה"
-              title="תוצאה הבאה"
+              label="תוצאה הבאה"
               className="flex h-7 w-7 items-center justify-center rounded-md text-on-variant hover:bg-surface-3 disabled:opacity-35"
             >
               <ChevronDown size={16} />
-            </button>
+            </Otip>
           </div>
         </div>
       </div>

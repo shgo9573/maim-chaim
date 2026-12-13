@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowLeft, BookMarked, BookOpen, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Folder, FolderOpen, Library, LoaderCircle, Plus, Search, Trash2, X } from 'lucide-react';
+import { ArrowLeft, BookMarked, BookOpen, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Folder, FolderOpen, Library, Plus, Search, Trash2, X } from './fluentIcons';
+import { LoaderCircle } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { BookItem, ShamorZachorTrackedBook } from '../types';
@@ -167,7 +168,7 @@ export default function ShamorZachor() {
             checked={checked}
             disabled={tracked || Boolean(addingProgress)}
             onChange={(event) => toggleAddBook(id, event.target.checked)}
-            className="h-[18px] w-[18px] shrink-0 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="h-[18px] w-[18px] shrink-0 accent-primary"
             aria-label={tracked ? `${book.title}, כבר במעקב` : `בחר ${book.title}`}
           />
           <BookOpen size={16} className="shrink-0 text-on-variant" aria-hidden="true" />
@@ -317,7 +318,7 @@ export default function ShamorZachor() {
     {visible.length===0?<div className="rounded-lg border-dashed border-outline-variant p-10 text-center"><BookOpen size={34} className="mx-auto text-on-variant/60"/><h3 className="mt-2 font-semibold">{books.length ? 'אין תוצאות לסינון' : 'עדיין אין ספרים במעקב'}</h3><p className="mt-1 text-sm text-on-variant">הוסף ספר כדי לנהל לימוד וחזרות.</p><button type="button" onClick={openAddDialog} disabled={!library||libraryLoading} className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm text-on-primary disabled:opacity-50">הוסף ספר</button></div>:<div className="grid gap-3 xl:grid-cols-2">{visible.map((book)=>{const p=summary(book);return <article key={String(book.bookId)} className="rounded-lg border border-outline-variant bg-surface-1 p-4"><div className="flex items-start justify-between gap-3"><button type="button" onClick={()=>selectTrackedBook(String(book.bookId))} className="min-w-0 flex-1 text-right"><strong className="block truncate hover:text-primary">{book.title}</strong><span className="text-xs text-on-variant">{book.categoryPath} · {book.units.length} יחידות</span></button>{p.isComplete?<CheckCircle2 className="text-primary" size={20}/>:<span className="text-xs text-on-variant">{p.learningPercent}% לימוד</span>}</div><div className="mt-3 h-2 rounded-full bg-surface-3"><div className="h-full rounded-full bg-primary" style={{width:`${p.learningPercent}%`}}/></div><div className="mt-3 flex items-center justify-between gap-2 text-xs"><span className="text-on-variant">לימוד {p.learningCompleted}/{p.totalUnits} · הושלמו בכל העמודות {p.fullyCompletedUnits}</span><div className="flex items-center gap-2"><button type="button" onClick={()=>openAt(book,book.units.find((unit)=>unit.id===book.lastTouchedUnitId)?.lineIndex||book.units[0].lineIndex)} className="text-primary">פתח ספר</button><button type="button" onClick={()=>selectTrackedBook(String(book.bookId))} aria-label={`נהל ${book.title}`}><ChevronLeft size={17}/></button><button type="button" onClick={()=>removeBook(book)} aria-label={`הסר ${book.title}`} className="text-error"><Trash2 size={15}/></button></div></div></article>;})}</div>}
     {adding && (
       <div
-        className="fixed inset-0 z-[140] flex items-center justify-center bg-black/45 p-0 sm:p-4"
+        className="fixed inset-0 z-[140] flex items-center justify-center bg-black/13 p-0 sm:p-4"
         onMouseDown={(event) => {
           if (event.target === event.currentTarget && !addingProgress) setAdding(false);
         }}
@@ -344,7 +345,7 @@ export default function ShamorZachor() {
                 נבחרו {selectedAddIds.length}
               </span>
             )}
-            <button type="button" onClick={() => setAdding(false)} disabled={Boolean(addingProgress)} aria-label="סגור" className="shrink-0 rounded-lg p-2 text-on-variant hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40">
+            <button type="button" onClick={() => setAdding(false)} disabled={Boolean(addingProgress)} aria-label="סגור" className="shrink-0 rounded-lg p-2 text-on-variant hover:bg-surface-2 disabled:opacity-40">
               <X size={20} />
             </button>
           </header>
@@ -381,12 +382,12 @@ export default function ShamorZachor() {
             </div>
           </div>
           <footer className="flex justify-end gap-2 border-t border-outline-variant px-6 pb-4 pt-0">
-            <button type="button" onClick={() => setAdding(false)} disabled={Boolean(addingProgress)} className="min-h-10 rounded-lg bg-sec-container px-4 py-2 text-sm font-medium text-on-sec-container transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40">ביטול</button>
+            <button type="button" onClick={() => setAdding(false)} disabled={Boolean(addingProgress)} className="min-h-10 rounded-lg bg-sec-container px-4 py-2 text-sm font-medium text-on-sec-container transition-colors hover:brightness-95 disabled:opacity-40">ביטול</button>
             <button
               type="button"
               disabled={selectedAddIds.length === 0 || Boolean(addingProgress)}
               onClick={() => void addSelectedBooks()}
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary transition-colors hover:brightness-95 disabled:opacity-40"
             >
               {addingProgress ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> : <Plus size={18} aria-hidden="true" /> }
               {addingProgress ? "מוסיף…" : `הוסף (${selectedAddIds.length})`}

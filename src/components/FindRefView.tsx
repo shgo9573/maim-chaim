@@ -3,7 +3,8 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { CatalogData, BookItem, ReaderSettings, TocNode } from '../types/otzaria';
 import { getBookToc } from '../services/api';
 import { sysLogger } from '../services/logger';
-import { Search, Compass, BookOpen, ArrowRight, CornerDownLeft, Loader2, ListTree } from 'lucide-react';
+import { Search, Compass, BookOpen, ArrowRight, CornerDownLeft, ListTree } from './fluentIcons';
+import { Loader2 } from 'lucide-react';
 import { buildOtzariaCatalogueOrder } from '../utils/catalogueOrder';
 
 import { ORDERED_TOP_CATEGORIES } from '../utils/catalogueOrder';

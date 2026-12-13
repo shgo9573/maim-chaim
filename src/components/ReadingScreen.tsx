@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { BookOpen, ChevronDown, Copy, Folder, MessageSquareText, PanelLeft, Pin, Search as SearchIcon, X } from 'lucide-react';
+import { BookOpen, ChevronDown, Copy, Folder, MessageSquareText, PanelLeft, Pin, Search as SearchIcon, X } from './fluentIcons';
 import { getRecentReadingBooks } from '../utils/recentReadingBooks';
 import { useApp } from '../store';
 import BookViewer from './BookViewer';
@@ -11,7 +11,7 @@ import TzuratHaDafView from './TzuratHaDafView';
 import ToolTabView from './ToolTabView';
 import CommentatorsTabView from './CommentatorsTabView';
 import { toolMetaById } from '../utils/toolsCatalog';
-import { Btn, EmptyState } from './ui';
+import { Btn, EmptyState, Otip } from './ui';
 import { t } from '../i18n';
 import { placeReaderContextMenu } from '../utils/readerContextMenu';
 import { useWindowLayout } from '../hooks/useWindowLayout';
@@ -607,7 +607,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
               <button
                 type="button"
                 onClick={() => setDialog('history')}
-                className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-surface-2"
               >
                 {lang === 'en' ? 'Full history' : 'היסטוריה מלאה'}
               </button>
@@ -622,7 +622,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                     title: item.bookTitle,
                     categoryPath: item.category ?? '',
                   }, item.lastPosition)}
-                  className="flex min-w-0 items-center gap-3 rounded-lg border border-outline-variant bg-surface-1 px-3 py-2.5 text-start transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+                  className="flex min-w-0 items-center gap-3 rounded-lg border border-outline-variant bg-surface-1 px-3 py-2.5 text-start transition-colors hover:border-primary/50 hover:bg-surface-2 motion-reduce:transition-none"
                 >
                   <BookOpen size={18} className="shrink-0 text-primary" />
                   <span className="min-w-0 flex-1">
@@ -910,15 +910,15 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                     className={`pointer-events-none absolute inset-y-1 z-20 w-[3px] rounded-full bg-primary ${dropTarget.position === 'before' ? 'start-0' : 'end-0'}`}
                   />
                 )}
-                <button
+                <Otip
                   data-tab-control="true"
                   onClick={() => closeTab(t.id)}
-                  className="reader-tab-close shrink-0 rounded-full text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                  className="reader-tab-close shrink-0 rounded-full text-on-variant hover:bg-surface-3/50"
                   aria-label={lang === 'en' ? 'Close tab' : 'סגור לשונית'}
-                  title={lang === 'en' ? 'Close tab' : 'סגור לשונית'}
+                  label={lang === 'en' ? 'Close tab' : 'סגור לשונית'}
                 >
                   <X size={12} />
-                </button>
+                </Otip>
               </div>
             );
           })}
@@ -926,16 +926,16 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
         <TabSearch tabs={tabs} recentlyClosedTabs={recentlyClosedTabs} activeTabId={active?.id ?? null} language={lang} onSelect={setActiveTab} onClose={closeTab} onRestoreClosed={restoreClosedTab} onClearRecentlyClosed={clearRecentlyClosedTabs} />
         {/* Closing every tab only means something once there is more than one. */}
         {!isMobile && closableTabs.length > 0 && tabs.length > 1 && (
-          <button
+          <Otip
             type="button"
             onClick={() => setConfirmCloseAll(true)}
-            className="group mx-1 inline-flex h-6 shrink-0 items-center gap-1 rounded-lg border border-outline bg-surface-2 px-2 text-[11px] font-semibold text-primary shadow-sm transition duration-150 hover:bg-surface-3 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            title={lang === 'en' ? 'Close all tabs' : 'סגור את כל הלשוניות'}
+            className="group mx-1 inline-flex h-6 shrink-0 items-center gap-1 rounded-lg border border-outline bg-surface-2 px-2 text-[11px] font-semibold text-primary shadow-sm transition duration-150 hover:bg-surface-3 hover:shadow-md/40"
+            label={lang === 'en' ? 'Close all tabs' : 'סגור את כל הלשוניות'}
             aria-label={lang === 'en' ? 'Close all tabs' : 'סגור את כל הלשוניות'}
           >
             <X size={12} strokeWidth={2.5} />
             <span className="whitespace-nowrap">{lang === 'en' ? 'Close all' : 'סגור הכול'}</span>
-          </button>
+          </Otip>
         )}
       </div>
   );
@@ -996,7 +996,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                 disabled={action.disabled}
                 aria-expanded={action.id === 'open-tabs' ? openTabsExpanded : undefined}
                 onClick={() => handleTabMenuAction(action.id)}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {action.id === 'toggle-pin' ? <Pin size={15} className="shrink-0" /> : action.id === 'duplicate' ? <Copy size={15} className="shrink-0" /> : action.id === 'open-tabs' ? <ChevronDown size={15} className={openTabsExpanded ? 'shrink-0 rotate-180' : 'shrink-0'} /> : <X size={15} className="shrink-0" />}
                 <span className="min-w-0 flex-1">{action.label}</span>
@@ -1010,7 +1010,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                 role="menuitem"
                 aria-expanded={sideBySideExpanded}
                 onClick={() => setSideBySideExpanded((expanded) => !expanded)}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2"
               >
                 <PanelLeft size={15} className="shrink-0" />
                 <span className="min-w-0 flex-1">{lang === 'en' ? 'Show alongside' : 'הצג לצד'}</span>
@@ -1022,7 +1022,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                   type="button"
                   role="menuitem"
                   onClick={() => showTabAlongside(otherTab.id)}
-                  className="flex w-full items-center rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="flex w-full items-center rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2"
                 >
                   <span className="min-w-0 flex-1 truncate">{otherTab.kind === 'search' ? (otherTab.query || (lang === 'en' ? 'Search' : 'חיפוש')) : otherTab.title}</span>
                 </button>
@@ -1038,7 +1038,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                   setSplitState((current) => current ? swapSplitPaneOrder(current) : current);
                   dismissTabContextMenu(false);
                 }}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2"
               >
                 <PanelLeft size={15} />
                 {lang === 'en' ? 'Swap sides' : 'החלף צדדים'}
@@ -1053,7 +1053,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                   setActiveTab(remainingId);
                   dismissTabContextMenu(false);
                 }}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2"
               >
                 <X size={15} />
                 {lang === 'en' ? 'Close this pane' : 'סגור חלונית זו'}
@@ -1062,7 +1062,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                 type="button"
                 role="menuitem"
                 onClick={() => { setSplitState(null); dismissTabContextMenu(false); }}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-2"
               >
                 <X size={15} />
                 {lang === 'en' ? 'Return to normal view' : 'חזרה לתצוגה רגילה'}
@@ -1080,7 +1080,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                       setActiveTab(tab.id);
                       dismissTabContextMenu(false);
                     }}
-                    className="min-w-0 flex-1 truncate rounded-lg px-3 py-2 text-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="min-w-0 flex-1 truncate rounded-lg px-3 py-2 text-start text-sm"
                   >
                     <span>{tab.kind === 'search' ? (lang === 'en' ? 'Search' : 'חיפוש') + (tab.query ? ': ' + tab.query : '') : tab.title}</span>
                     {tab.id === active?.id && <span className="ms-2 text-xs text-primary">{lang === 'en' ? 'Current' : 'פעילה'}</span>}
@@ -1090,7 +1090,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                     role="menuitem"
                     onClick={() => closeTab(tab.id)}
                     aria-label={(lang === 'en' ? 'Close ' : 'סגור ') + (tab.kind === 'search' ? tab.query || (lang === 'en' ? 'search tab' : 'חיפוש') : tab.title)}
-                    className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3"
                   >
                     <X size={14} />
                   </button>
@@ -1120,7 +1120,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                       ? (lang === 'en' ? `Moved to ${workspace.name}` : `הכרטיסיות הועברו אל ${workspace.name}`)
                       : (lang === 'en' ? 'Could not move tabs' : 'לא ניתן להעביר את הכרטיסיות'));
                   }}
-                  className="flex w-full items-center rounded-lg px-3 py-2 text-start text-sm transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="flex w-full items-center rounded-lg px-3 py-2 text-start text-sm transition-colors hover:bg-surface-2"
                 >
                   <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
                   <span className="text-xs text-on-variant">{workspace.tabs.length}</span>
@@ -1158,15 +1158,15 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                 <span className="min-w-0 flex-1 truncate font-medium text-on-variant">
                   {lang === 'en' ? 'Side by side' : 'תצוגה זה לצד זה'}: {splitFirst.title} | {splitSecond.title}
                 </span>
-                <button
+                <Otip
                   type="button"
                   onClick={() => setSplitState((current) => current ? swapSplitPaneOrder(current) : current)}
-                  className="shrink-0 rounded-md px-2 py-1 text-on-variant hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  title={lang === 'en' ? 'Swap pane sides' : 'החלף צדדים'}
+                  className="shrink-0 rounded-md px-2 py-1 text-on-variant hover:bg-surface-2"
+                  label={lang === 'en' ? 'Swap pane sides' : 'החלף צדדים'}
                 >
                   {lang === 'en' ? 'Swap sides' : 'החלף צדדים'}
-                </button>
-                <button
+                </Otip>
+                <Otip
                   type="button"
                   onClick={() => {
                     const remainingId = activeTabId === splitFirst.id ? splitSecond.id : splitFirst.id;
@@ -1174,15 +1174,15 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
                     setSplitState(null);
                     setActiveTab(remainingId);
                   }}
-                  className="shrink-0 rounded-md px-2 py-1 text-on-variant hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  title={lang === 'en' ? 'Close active pane' : 'סגור את החלונית הפעילה'}
+                  className="shrink-0 rounded-md px-2 py-1 text-on-variant hover:bg-surface-2"
+                  label={lang === 'en' ? 'Close active pane' : 'סגור את החלונית הפעילה'}
                 >
                   {lang === 'en' ? 'Close pane' : 'סגור חלונית'}
-                </button>
+                </Otip>
                 <button
                   type="button"
                   onClick={() => setSplitState(null)}
-                  className="shrink-0 rounded-md px-2 py-1 text-primary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="shrink-0 rounded-md px-2 py-1 text-primary hover:bg-surface-2"
                 >
                   {lang === 'en' ? 'Return to normal' : 'חזרה לתצוגה רגילה'}
                 </button>
@@ -1281,7 +1281,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
       </div>
       {confirmCloseAll && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/13 p-4 backdrop-blur-[2px]"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setConfirmCloseAll(false);
           }}
@@ -1316,7 +1316,7 @@ export default function ReadingScreen({ onInitialContentReady, showVerticalTabs 
               <button
                 type="button"
                 onClick={() => setConfirmCloseAll(false)}
-                className="rounded-lg border border-outline-variant px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="rounded-lg border border-outline-variant px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-surface-2/40"
               >
                 {lang === 'en' ? 'Cancel' : 'ביטול'}
               </button>

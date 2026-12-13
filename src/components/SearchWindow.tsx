@@ -1,18 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Bookmark,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  History,
-  Minus,
-  Plus,
-  Search,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, History, Minus, Plus, Search, Trash2, X } from './fluentIcons';
 import { useApp } from '../store';
+import { Otip } from './ui';
 import { cn } from '../utils/cn';
 import type { LibNode } from '../utils/library';
 import {
@@ -69,21 +58,21 @@ function TogglePill({ label, value, onChange, tooltip }: { label: string; value:
       title={tooltip}
       aria-pressed={value}
       className={cn(
-        'flex h-8 items-center gap-1.5 rounded-lg px-2.5 transition-colors motion-reduce:transition-none',
+        'flex h-10 items-center gap-2 rounded-lg px-2.5 transition-colors motion-reduce:transition-none',
         value ? 'bg-sec-container text-on-sec-container' : 'bg-surface-2 text-on-variant hover:bg-surface-3',
       )}
     >
       <span className={cn('text-[13px] font-medium', value ? 'text-primary' : '')}>{label}</span>
       <span
         className={cn(
-          'relative inline-flex h-4 w-8 shrink-0 items-center rounded-full transition-colors motion-reduce:transition-none',
-          value ? 'bg-primary' : 'bg-outline-variant',
+          'relative inline-flex h-8 w-[52px] shrink-0 items-center rounded-full border-2 transition-colors motion-reduce:transition-none',
+          value ? 'border-primary bg-primary' : 'border-outline bg-surface-3',
         )}
       >
         <span
           className={cn(
-            'absolute h-3 w-3 rounded-full bg-surface shadow transition-all motion-reduce:transition-none',
-            value ? 'right-[2px]' : 'right-[18px]',
+            'absolute rounded-full transition-all motion-reduce:transition-none',
+            value ? 'h-6 w-6 bg-on-primary right-[4px]' : 'h-4 w-4 bg-outline right-[26px]',
           )}
         />
       </span>
@@ -94,10 +83,10 @@ function TogglePill({ label, value, onChange, tooltip }: { label: string; value:
 // כרטיסיית אפשרות — FilterChip בסגנון Material 3 (בלי סימון צ'ק, מצב נבחר מודגש)
 function OptionChip({ label, selected, onToggle, tooltip }: { label: string; selected: boolean; onToggle: () => void; tooltip?: string }) {
   return (
-    <button
+    <Otip
       type="button"
       onClick={onToggle}
-      title={tooltip}
+      label={tooltip}
       aria-pressed={selected}
       className={cn(
         'h-8 rounded-lg border px-3 text-[13px] font-medium transition-colors motion-reduce:transition-none',
@@ -107,7 +96,7 @@ function OptionChip({ label, selected, onToggle, tooltip }: { label: string; sel
       )}
     >
       {label}
-    </button>
+    </Otip>
   );
 }
 
@@ -139,16 +128,16 @@ function LabeledField({
     <div className={cn('relative', disabled && 'opacity-60')}>
       <div className="flex h-12 items-center gap-1 rounded-lg border border-outline-variant bg-surface-2 px-2">
         {onAdd && (
-          <button
+          <Otip
             type="button"
             onClick={onAdd}
             disabled={disabled}
             className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3 disabled:opacity-40"
             aria-label={`הוסף ${label}`}
-            title={`הוסף ${label}`}
+            label={`הוסף ${label}`}
           >
             <Plus size={20} />
-          </button>
+          </Otip>
         )}
         <input
           type={numeric ? 'text' : 'text'}
@@ -171,15 +160,15 @@ function LabeledField({
           className="min-w-0 flex-1 bg-transparent px-1 text-sm text-on-surface outline-none placeholder:text-on-variant/70"
         />
         {onClear && value !== '' && (
-          <button
+          <Otip
             type="button"
             onClick={onClear}
             className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3"
             aria-label={`נקה ${label}`}
-            title="נקה"
+            label="נקה"
           >
             <X size={18} />
-          </button>
+          </Otip>
         )}
       </div>
       <span className="absolute right-3 bg-surface-2 px-1 text-xs text-on-variant" style={{ top: -9 }}>{label}</span>
@@ -494,16 +483,16 @@ export default function SearchWindow() {
       <>
         {/* שורת ניווט בין מילים + מתגי היקף ההגדרות */}
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <button
+          <Otip
             type="button"
             disabled={!selected || (caret ?? 0) <= 0}
             onClick={() => navigateToWord((caret ?? 0) - 1, isNegative)}
             className="rounded-lg p-2 text-on-variant hover:bg-surface-3 disabled:opacity-35"
             aria-label="מילה קודמת"
-            title="מילה קודמת"
+            label="מילה קודמת"
           >
             <ChevronRight size={22} />
-          </button>
+          </Otip>
           <div
             className={cn(
               'rounded-lg px-4 py-2 text-lg font-bold',
@@ -512,16 +501,16 @@ export default function SearchWindow() {
           >
             {selected ? word : 'בחר מילה'}
           </div>
-          <button
+          <Otip
             type="button"
             disabled={!selected || (caret ?? 0) >= wordList.length - 1}
             onClick={() => navigateToWord((caret ?? 0) + 1, isNegative)}
             className="rounded-lg p-2 text-on-variant hover:bg-surface-3 disabled:opacity-35"
             aria-label="מילה הבאה"
-            title="מילה הבאה"
+            label="מילה הבאה"
           >
             <ChevronLeft size={22} />
-          </button>
+          </Otip>
           {!isNegative && (
             <div className="flex flex-wrap items-center gap-2">
               <TogglePill
@@ -581,15 +570,15 @@ export default function SearchWindow() {
                 {alts.map((alt, i) => (
                   <div key={alt} className="flex items-center justify-between px-3 py-1.5 text-sm text-on-surface odd:bg-surface-1">
                     <span>{alt}</span>
-                    <button
+                    <Otip
                       type="button"
                       onClick={() => removeAlternative(i)}
                       className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3"
                       aria-label={`מחק ${alt}`}
-                      title="מחק"
+                      label="מחק"
                     >
                       <Trash2 size={16} />
-                    </button>
+                    </Otip>
                   </div>
                 ))}
               </div>
@@ -602,7 +591,7 @@ export default function SearchWindow() {
 
   return (
     <div
-      className="dialog-backdrop fixed inset-0 z-[130] flex items-center justify-center bg-black/45 p-3 backdrop-blur-[2px]"
+      className="dialog-backdrop fixed inset-0 z-[130] flex items-center justify-center bg-black/13 p-3 backdrop-blur-[2px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) closeSearchWindow();
       }}
@@ -627,7 +616,7 @@ export default function SearchWindow() {
           <button
             type="button"
             onClick={closeSearchWindow}
-            className="rounded-lg p-2 text-on-variant transition hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+            className="rounded-lg p-2 text-on-variant transition hover:bg-surface-2 motion-reduce:transition-none"
             aria-label="סגור חיפוש"
           >
             <X size={20} />
@@ -637,14 +626,14 @@ export default function SearchWindow() {
         {/* גוף גולל */}
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-2">
           {/* בורר מצב החיפוש — מקטעים ברוחב מלא */}
-          <div className="mt-2 flex h-10 w-full items-stretch overflow-hidden rounded-full border border-outline-variant" role="tablist" aria-label="סוג חיפוש">
+          <div className="mt-2 flex h-10 w-full items-stretch overflow-hidden rounded-lg border border-outline-variant" role="tablist" aria-label="סוג חיפוש">
             {MODE_SEGMENTS.map((seg, i) => (
-              <button
+              <Otip
                 key={seg.mode}
                 type="button"
                 role="tab"
                 aria-selected={mode === seg.mode}
-                title={seg.tooltip}
+                label={seg.tooltip}
                 onClick={() => setMode(seg.mode)}
                 className={cn(
                   'flex-1 text-sm font-medium transition-colors motion-reduce:transition-none',
@@ -653,7 +642,7 @@ export default function SearchWindow() {
                 )}
               >
                 {seg.label}
-              </button>
+              </Otip>
             ))}
           </div>
 
@@ -661,16 +650,16 @@ export default function SearchWindow() {
             {/* שדה החיפוש + כפתורי היסטוריה וניקוי */}
             <div className="relative">
               <div className="flex h-12 w-full items-center gap-1 rounded-lg border border-outline-variant bg-surface-2 pr-3">
-                <button
+                <Otip
                   type="button"
                   onClick={submit}
                   disabled={!text.trim()}
                   className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3 disabled:opacity-40"
                   aria-label="חפש"
-                  title="חפש"
+                  label="חפש"
                 >
                   <Search size={20} />
-                </button>
+                </Otip>
                 <input
                   ref={inputRef}
                   dir="rtl"
@@ -689,17 +678,17 @@ export default function SearchWindow() {
                   aria-label="חיפוש"
                   className="min-w-0 flex-1 bg-transparent text-[15px] text-on-surface outline-none placeholder:text-on-variant/70"
                 />
-                <button
+                <Otip
                   type="button"
                   onClick={() => setHistoryOpen((o) => !o)}
                   className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3"
                   aria-label="היסטוריית חיפושים"
                   aria-expanded={historyOpen}
-                  title="היסטוריית חיפושים"
+                  label="היסטוריית חיפושים"
                 >
                   <History size={19} />
-                </button>
-                <button
+                </Otip>
+                <Otip
                   type="button"
                   onClick={() => {
                     setText('');
@@ -710,10 +699,10 @@ export default function SearchWindow() {
                   }}
                   className="rounded-lg p-1.5 text-on-variant hover:bg-surface-3"
                   aria-label="נקה חיפוש"
-                  title="נקה"
+                  label="נקה"
                 >
                   <X size={18} />
-                </button>
+                </Otip>
               </div>
               <span className="absolute right-4 bg-surface-2 px-1 text-xs text-on-variant" style={{ top: -9 }}>חיפוש</span>
               {historyOpen && (
@@ -789,7 +778,7 @@ export default function SearchWindow() {
                       </span>
                       {(scope.length > 0 || scopeBooks.length > 0) && (
                         <>
-                          <button
+                          <Otip
                             type="button"
                             onClick={() => {
                               const name = scopeNav.length > 0 ? scopeNav[scopeNav.length - 1].name : 'היקף';
@@ -802,11 +791,11 @@ export default function SearchWindow() {
                             }}
                             className="rounded-lg p-1 text-on-variant hover:bg-surface-2"
                             aria-label="שמור היקף"
-                            title="שמור היקף"
+                            label="שמור היקף"
                           >
                             <Bookmark size={16} />
-                          </button>
-                          <button
+                          </Otip>
+                          <Otip
                             type="button"
                             onClick={() => {
                               setScope([]);
@@ -814,10 +803,10 @@ export default function SearchWindow() {
                             }}
                             className="rounded-lg p-1 text-on-variant hover:bg-surface-2"
                             aria-label="נקה היקף"
-                            title="נקה היקף"
+                            label="נקה היקף"
                           >
                             <X size={16} />
-                          </button>
+                          </Otip>
                         </>
                       )}
                     </div>
@@ -931,15 +920,15 @@ export default function SearchWindow() {
                             ))}
                             {books.map((bk) => (
                               <div key={String(bk.id)} className="flex items-center px-4 hover:bg-surface-2">
-                                <button
+                                <Otip
                                   type="button"
                                   onClick={() => setScopeBooks((ids) => (ids.includes(Number(bk.id)) ? ids.filter((x) => x !== Number(bk.id)) : [...ids, Number(bk.id)]))}
                                   className="min-w-0 flex-1 truncate py-2.5 text-start text-sm text-on-surface"
-                                  title={bk.title}
+                                  label={bk.title}
                                 >
                                   <input type="checkbox" checked={scopeBooks.includes(Number(bk.id))} readOnly className="me-2 h-4 w-4 accent-[var(--c-primary)]" />
                                   {bk.title}
-                                </button>
+                                </Otip>
                               </div>
                             ))}
                           </>
@@ -951,15 +940,15 @@ export default function SearchWindow() {
                         <>
                           {cur.children.map((child) => (
                             <div key={child.path} className="flex items-center hover:bg-surface-2">
-                              <button
+                              <Otip
                                 type="button"
                                 onClick={() => setScopeNav((nav) => [...nav, child])}
                                 className="min-w-0 flex-1 truncate px-2 py-2.5 text-start text-sm text-on-surface"
-                                title={child.name}
+                                label={child.name}
                               >
                                 <span className="text-on-variant">›</span> {child.name}
                                 <span className="ms-1 text-xs text-on-variant">({child.count})</span>
-                              </button>
+                              </Otip>
                               <button
                                 type="button"
                                 onClick={() => setScope((s) => (s.includes(child.name) ? s.filter((c) => c !== child.name) : [...s, child.name]))}
@@ -972,15 +961,15 @@ export default function SearchWindow() {
                           ))}
                           {cur.books.map((bk) => (
                             <div key={String(bk.id)} className="flex items-center px-4 hover:bg-surface-2">
-                              <button
+                              <Otip
                                 type="button"
                                 onClick={() => setScopeBooks((ids) => (ids.includes(Number(bk.id)) ? ids.filter((x) => x !== Number(bk.id)) : [...ids, Number(bk.id)]))}
                                 className="min-w-0 flex-1 truncate py-2.5 text-start text-sm text-on-surface"
-                                title={bk.title}
+                                label={bk.title}
                               >
                                 <input type="checkbox" checked={scopeBooks.includes(Number(bk.id))} readOnly className="me-2 h-4 w-4 accent-[var(--c-primary)]" />
                                 {bk.title}
-                              </button>
+                              </Otip>
                             </div>
                           ))}
                         </>
@@ -1181,19 +1170,19 @@ export default function SearchWindow() {
               )}
             </div>
             <div className="flex-1" />
-            <button
+            <Otip
               type="button"
               onClick={submit}
               disabled={!text.trim()}
               className={cn(
-                'flex h-10 items-center gap-2 rounded-lg px-5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                'flex h-10 items-center gap-2 rounded-lg px-5 text-sm font-semibold transition/40',
                 text.trim() ? 'bg-primary text-on-primary hover:opacity-90' : 'bg-surface-3 text-on-variant opacity-60',
               )}
-              title="חפש"
+              label="חפש"
             >
               <Search size={18} />
               חפש
-            </button>
+            </Otip>
           </div>
         </div>
       </section>

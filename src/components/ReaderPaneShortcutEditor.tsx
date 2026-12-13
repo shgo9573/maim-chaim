@@ -82,7 +82,7 @@ export default function ReaderPaneShortcutEditor({
 
   return (
     <div
-      className="fixed inset-0 z-[150] flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-[150] flex items-center justify-center bg-black/13 p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

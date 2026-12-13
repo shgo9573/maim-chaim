@@ -9,29 +9,14 @@ import {
   removeSearchQuery,
   clearSearchHistory
 } from '../services/userService';
-import {
-  Search,
-  Filter,
-  BookOpen,
-  ChevronLeft,
-  ChevronRight,
-  Hash,
-  Clock,
-  SlidersHorizontal,
-  Settings2,
-  ArrowUpDown,
-  X,
-  ExternalLink,
-  Maximize2,
-  Minimize2,
-  Loader2,
-  AlertTriangle
-} from 'lucide-react';
+import { Search, Filter, BookOpen, ChevronLeft, ChevronRight, Hash, Clock, SlidersHorizontal, Settings2, ArrowUpDown, X, ExternalLink, Maximize2, Minimize2, AlertTriangle } from './fluentIcons';
+import { Loader2 } from 'lucide-react';
 // Lazy load SmartSearchView for optimized bundle sizing
 const SmartSearchView = lazy(() => import('./SmartSearchView').then(m => ({ default: m.SmartSearchView })));
 import { FoundationalBookClassifier } from '../utils/foundationalBookClassifier';
 import { sanitizeSnippetHtml, sanitizeBookHtml } from '../utils/sanitizeHtml';
 import { buildHebrewSearchRegex, highlightSearchText } from '../utils/searchHelpers';
+import { Otip } from './ui';
 
 interface SearchViewProps {
   settings?: ReaderSettings;
@@ -802,13 +787,13 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                       <Clock className="w-3 h-3 text-amber-600" />
                       <span>חיפושים אחרונים:</span>
                     </div>
-                    <button
+                    <Otip
                       onClick={() => clearSearchHistory()}
                       className="text-[11px] text-stone-400 hover:text-red-500 transition-colors cursor-pointer"
-                      title="מחק הכל"
+                      label="מחק הכל"
                     >
                       מחק הכל
-                    </button>
+                    </Otip>
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {recentSearches.slice(0, 6).map(s => (
@@ -822,16 +807,16 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                         }`}
                       >
                         <span>{s.query}</span>
-                        <button
+                        <Otip
                           onClick={(e) => {
                             e.stopPropagation();
                             removeSearchQuery(s.id);
                           }}
                           className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 hover:text-red-500 text-stone-400 cursor-pointer"
-                          title="הסר חיפוש"
+                          label="הסר חיפוש"
                         >
                           <X className="w-3 h-3" />
-                        </button>
+                        </Otip>
                       </div>
                     ))}
                   </div>
@@ -933,7 +918,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                       </span>
 
                       <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-900 p-0.5 rounded-lg border border-stone-200 dark:border-stone-800 text-xs font-medium">
-                        <button
+                        <Otip
                           type="button"
                           onClick={() => setActiveSortOrder('relevance')}
                           className={`px-2 py-0.5 rounded-lg transition-colors cursor-pointer ${
@@ -941,11 +926,11 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                               ? 'bg-amber-800 text-white font-bold shadow-xs'
                               : 'text-stone-700 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-800'
                           }`}
-                          title="לפי כמות מופעים ורלוונטיות"
+                          label="לפי כמות מופעים ורלוונטיות"
                         >
                           רלוונטיות
-                        </button>
-                        <button
+                        </Otip>
+                        <Otip
                           type="button"
                           onClick={() => setActiveSortOrder('generation')}
                           className={`px-2 py-0.5 rounded-lg transition-colors cursor-pointer ${
@@ -953,11 +938,11 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                               ? 'bg-amber-800 text-white font-bold shadow-xs'
                               : 'text-stone-700 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-800'
                           }`}
-                          title="סדר הדורות: תנ״ך, משנה, ש״ס, ראשונים"
+                          label="סדר הדורות: תנ״ך, משנה, ש״ס, ראשונים"
                         >
                           סדר דורות
-                        </button>
-                        <button
+                        </Otip>
+                        <Otip
                           type="button"
                           onClick={() => setActiveSortOrder('title')}
                           className={`px-2 py-0.5 rounded-lg transition-colors cursor-pointer ${
@@ -965,10 +950,10 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                               ? 'bg-amber-800 text-white font-bold shadow-xs'
                               : 'text-stone-700 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-800'
                           }`}
-                          title="לפי שם הספר א-ת"
+                          label="לפי שם הספר א-ת"
                         >
                           שם ספר
-                        </button>
+                        </Otip>
                       </div>
                     </div>
                   </div>
@@ -1021,7 +1006,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                       </div>
 
                       {/* Button to open directly in full reader tab */}
-                      <button
+                      <Otip
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -1034,10 +1019,10 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                             ? 'bg-stone-800/80 hover:bg-amber-900/60 border-stone-700 text-amber-300'
                             : 'bg-stone-100 hover:bg-amber-100 border-stone-300 text-amber-900'
                         }`}
-                        title="פתח בלשונית חדשה בקורא"
+                        label="פתח בלשונית חדשה בקורא"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                      </button>
+                      </Otip>
                     </div>
 
                     {/* Sub-hits pill buttons if multiple hits already fetched */}
@@ -1197,7 +1182,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                   </button>
 
                   {/* Toggle back to full width search */}
-                  <button
+                  <Otip
                     type="button"
                     onClick={() => setShowPreviewPane(false)}
                     className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
@@ -1205,11 +1190,11 @@ export const SearchView: React.FC<SearchViewProps> = ({ settings, onOpenBookAtLi
                         ? 'bg-stone-800 border-stone-700 text-stone-300 hover:bg-stone-700'
                         : 'bg-stone-100 border-stone-300 text-stone-800 hover:bg-stone-200'
                     }`}
-                    title="חזור למצב חיפוש במסך מלא"
+                    label="חזור למצב חיפוש במסך מלא"
                   >
                     <span>מסך מלא</span>
                     <ChevronLeft className="w-4 h-4" />
-                  </button>
+                  </Otip>
                 </div>
               </div>
 

@@ -1,13 +1,5 @@
 import React from 'react';
-import {
-  Library,
-  Compass,
-  BookOpen,
-  Search,
-  Sparkles,
-  Settings,
-  LucideIcon
-} from 'lucide-react';
+import { Library, Compass, BookOpen, Search, Sparkles, Settings, LucideIcon } from './fluentIcons';
 
 export type MainNavScreen = 'library' | 'find' | 'reading' | 'search' | 'tools' | 'settings' | 'admin';
 

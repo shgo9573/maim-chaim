@@ -2,6 +2,7 @@ import React, { type ReactNode, type Ref } from 'react';
 import type { ReaderDirectLinkMenuItem } from '../utils/readerDirectLinkMenu';
 import ReaderDirectLinkMenu from './ReaderDirectLinkMenu';
 import ReaderActionIcon from './ReaderActionIcon';
+import { Otip } from './ui';
 
 function ReaderContextIconAction({
   buttonRef,
@@ -19,19 +20,19 @@ function ReaderContextIconAction({
   onClick: () => void;
 }) {
   return (
-    <button
+    <Otip
       ref={buttonRef}
       type="button"
       role="menuitem"
       aria-label={ariaLabel}
-      title={ariaLabel}
+      label={ariaLabel}
       disabled={disabled}
-      className="flex min-w-12 max-w-24 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[11px] leading-4 text-on-surface hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40"
+      className="flex min-w-12 max-w-24 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[11px] leading-4 text-on-surface hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40"
       onClick={onClick}
     >
       {icon}
       <span className="max-w-full truncate whitespace-nowrap">{label}</span>
-    </button>
+    </Otip>
   );
 }
 

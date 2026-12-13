@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronUp, List, Search, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronUp, List, Search, X } from './fluentIcons';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { api } from '../api';
 import { useApp } from '../store';
@@ -16,7 +16,7 @@ import {
   getTocTreeDepth,
   getVisibleActiveTocIndex,
 } from '../utils/tocNavigation';
-import { Spinner } from './ui';
+import { Spinner, Otip } from './ui';
 
 export default function BookSidebar({
   bookId,
@@ -361,15 +361,15 @@ export default function BookSidebar({
           {tabBtn('search', isEnglish ? 'Book search' : 'חיפוש בספר', <Search size={16} />)}
         </div>
         {onClose && (
-          <button
+          <Otip
             type="button"
             onClick={onClose}
-            title={isEnglish ? 'Close panel' : 'סגור חלונית'}
+            label={isEnglish ? 'Close panel' : 'סגור חלונית'}
             aria-label={isEnglish ? 'Close panel' : 'סגור חלונית'}
-            className="mx-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+            className="mx-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-variant transition-colors hover:bg-surface-3 hover:text-on-surface motion-reduce:transition-none"
           >
             <X size={16} />
-          </button>
+          </Otip>
         )}
       </div>
 
@@ -392,18 +392,18 @@ export default function BookSidebar({
             </div>
             {hasExpandableNodes && !normalizedFilter && (
               <div ref={expandMenuRef} className="relative shrink-0">
-                <button
+                <Otip
                   ref={expandTriggerRef}
                   type="button"
                   onClick={() => setExpandMenuOpen((open) => !open)}
                   aria-label="הרחבה וכיווץ של הכותרות"
                   aria-haspopup="menu"
                   aria-expanded={expandMenuOpen}
-                  title="הרחבה וכיווץ של הכותרות"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  label="הרחבה וכיווץ של הכותרות"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-on-variant hover:bg-surface-3"
                 >
                   <ChevronDown size={18} />
-                </button>
+                </Otip>
                 {expandMenuOpen && (
                   <div
                     ref={expandMenuItemsRef}
@@ -418,7 +418,7 @@ export default function BookSidebar({
                       role="menuitemradio"
                       aria-checked={expansionLevel === 1}
                       onClick={() => applyExpansionLevel(1)}
-                      className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-3"
                     >
                       <span>כווץ הכל</span>
                       {expansionLevel === 1 && <Check size={16} />}
@@ -430,7 +430,7 @@ export default function BookSidebar({
                         role="menuitemradio"
                         aria-checked={expansionLevel === level}
                         onClick={() => applyExpansionLevel(level)}
-                        className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-3"
                       >
                         <span>הצג עד רמה {level}</span>
                         {expansionLevel === level && <Check size={16} />}
@@ -441,7 +441,7 @@ export default function BookSidebar({
                       role="menuitemradio"
                       aria-checked={expansionLevel === 0}
                       onClick={() => applyExpansionLevel(0)}
-                      className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-3"
                     >
                       <span>הרחב הכל</span>
                       {expansionLevel === 0 && <Check size={16} />}
@@ -452,7 +452,7 @@ export default function BookSidebar({
                       role="menuitemcheckbox"
                       aria-checked={autoExpand}
                       onClick={toggleAutoExpansion}
-                      className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-3"
                     >
                       <span>פתיחה אוטומטית לפי מיקום הקריאה</span>
                       {autoExpand && <Check size={16} />}
@@ -517,21 +517,21 @@ export default function BookSidebar({
                             }))}
                             aria-label={row.expanded ? `כווץ ${node.entry.title}` : `הרחב ${node.entry.title}`}
                             aria-expanded={row.expanded}
-                            className="shrink-0 rounded p-1.5 text-on-variant hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            className="shrink-0 rounded p-1.5 text-on-variant hover:bg-surface-3"
                           >
                             {row.expanded ? <ChevronDown size={16} /> : <ChevronLeft size={16} />}
                           </button>
                         ) : (
                           <span className="w-[28px] shrink-0" />
                         )}
-                        <button
+                        <Otip
                           type="button"
                           onClick={() => onGo(node.entry.index)}
-                          title={node.entry.title}
-                          className={`min-w-0 flex-1 truncate py-1.5 pl-2 text-start text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${node.matchesFilter ? 'font-semibold' : ''}`}
+                          label={node.entry.title}
+                          className={`min-w-0 flex-1 truncate py-1.5 pl-2 text-start text-[15px] ${node.matchesFilter ? 'font-semibold' : ''}`}
                         >
                           {node.entry.title}
-                        </button>
+                        </Otip>
                       </div>
                     </div>
                   );
@@ -571,12 +571,12 @@ export default function BookSidebar({
               <span className="flex-1">
                 {cursor >= 0 ? `${cursor + 1} / ${results.length}` : `${results.length} תוצאות`}
               </span>
-              <button type="button" onClick={() => goResult(cursor <= 0 ? results.length - 1 : cursor - 1)} className="rounded-lg p-1 hover:bg-surface-3" title="תוצאה קודמת">
+              <Otip type="button" onClick={() => goResult(cursor <= 0 ? results.length - 1 : cursor - 1)} className="rounded-lg p-1 hover:bg-surface-3" label="תוצאה קודמת">
                 <ChevronUp size={16} />
-              </button>
-              <button type="button" onClick={() => goResult(cursor >= results.length - 1 ? 0 : cursor + 1)} className="rounded-lg p-1 hover:bg-surface-3" title="תוצאה הבאה">
+              </Otip>
+              <Otip type="button" onClick={() => goResult(cursor >= results.length - 1 ? 0 : cursor + 1)} className="rounded-lg p-1 hover:bg-surface-3" label="תוצאה הבאה">
                 <ChevronDown size={16} />
-              </button>
+              </Otip>
             </div>
           )}
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4 pt-1">
