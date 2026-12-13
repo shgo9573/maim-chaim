@@ -3,9 +3,18 @@ import { parseReaderAnchorHref } from './readerAnchors';
 export type ReaderLinkTarget =
   | { kind: 'book'; title: string; headings: string[] }
   | { kind: 'inline-book'; title: string; line: number; reference: string }
-  | { kind: 'book-id'; id: string; line?: number; source?: string; highlightText?: string; wholeLine?: boolean; selectLine?: boolean }
+  | { kind: 'book-id'; id: string; line?: number; source?: string; highlightText?: string; wholeLine?: boolean; selectLine?: boolean; graphemeRange?: ReaderGraphemeRange }
   | { kind: 'anchor'; anchor: string; headings: string[] }
   | { kind: 'external'; href: string };
+
+export interface ReaderGraphemeRange {
+  /** Zero-based source line indexes; endLine is inclusive. */
+  startLine: number;
+  endLine: number;
+  /** Zero-based Unicode grapheme offsets; endOffset is exclusive. */
+  startOffset: number;
+  endOffset: number;
+}
 
 function safeDecode(value: string): string {
   try {
@@ -90,6 +99,27 @@ export function parseReaderLinkTarget(value: string): ReaderLinkTarget | null {
         }
       }
 
+      // Native text-mark links may carry an exact grapheme range spanning lines.
+      // Treat it as optional metadata: malformed/partial ranges fall back to the
+      // native text marker instead of making an otherwise valid link unusable.
+      let graphemeRange: ReaderGraphemeRange | undefined;
+      const rawEndIndex = url.searchParams.get('endIndex');
+      const rawStartOffset = url.searchParams.get('startOffset');
+      const rawEndOffset = url.searchParams.get('endOffset');
+      if (validIndex && rawEndIndex !== null && rawStartOffset !== null && rawEndOffset !== null) {
+        const endLine = Number(rawEndIndex);
+        const startOffset = Number(rawStartOffset);
+        const endOffset = Number(rawEndOffset);
+        if (
+          Number.isSafeInteger(endLine) && endLine >= Number(rawIndex) &&
+          Number.isSafeInteger(startOffset) && startOffset >= 0 &&
+          Number.isSafeInteger(endOffset) && endOffset > 0 &&
+          (endLine > Number(rawIndex) || endOffset > startOffset)
+        ) {
+          graphemeRange = { startLine: Number(rawIndex), endLine, startOffset, endOffset };
+        }
+      }
+
       const rawSource = url.searchParams.get('source');
       const source = rawSource === null ? undefined : rawSource.trim().toLowerCase();
       const markText = (url.searchParams.get('m') ?? '').trim();
@@ -105,6 +135,7 @@ export function parseReaderLinkTarget(value: string): ReaderLinkTarget | null {
         ...(highlightText ? { highlightText } : {}),
         ...(!markText && markSection ? { wholeLine: true } : {}),
         ...(validIndex && url.searchParams.has('select') ? { selectLine: true } : {}),
+        ...(graphemeRange ? { graphemeRange } : {}),
       };
     }
 
