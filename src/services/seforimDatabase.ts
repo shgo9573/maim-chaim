@@ -1624,6 +1624,60 @@ export async function getBookLinksFromDbAsync(
 }
 
 
+/**
+ * Retrieves commentary links for a bounded range of source lines.
+ * Each returned link carries the Gemara source line that owns it, so the
+ * PDF bubble layer can align the commentary text and still open the right
+ * Gemara line when the reader selects it.
+ */
+export async function getBookLinksForRangeFromDbAsync(
+  bookId: number | string,
+  startLine: number,
+  endLine: number,
+): Promise<{
+  id: number | string;
+  start: number;
+  end: number;
+  links: Array<CommentaryLink & { sourceLineIndex: number }>;
+} | null> {
+  if (!isSeforimDbAvailable() || isExcludedBook(bookId)) return null;
+  if (
+    !Number.isSafeInteger(startLine) ||
+    !Number.isSafeInteger(endLine) ||
+    startLine < 1 ||
+    endLine < startLine ||
+    endLine - startLine > 199
+  ) {
+    throw new Error('Invalid commentary line range');
+  }
+
+  const rows = await Promise.all(
+    Array.from({ length: endLine - startLine + 1 }, (_, offset) =>
+      getBookLinksFromDbAsync(bookId, startLine + offset),
+    ),
+  );
+  if (rows.every((row) => row === null)) return null;
+
+  const links: Array<CommentaryLink & { sourceLineIndex: number }> = [];
+  rows.forEach((row, offset) => {
+    if (!row) return;
+    const sourceLineIndex = row.line || startLine + offset;
+    for (const link of [...(row.links || []), ...(row.references || [])]) {
+      if (!link || typeof link.sourceBook !== 'string' || typeof link.text !== 'string') continue;
+      if (!Number.isSafeInteger(Number(link.line)) || Number(link.line) < 1) continue;
+      links.push({ ...link, sourceLineIndex });
+    }
+  });
+
+  return {
+    id: rows.find((row) => row !== null)?.id ?? bookId,
+    start: startLine,
+    end: endLine,
+    links,
+  };
+}
+
+
 export function getBookAnchorsFromDb(
   bookId: number | string,
   startLine: number,
