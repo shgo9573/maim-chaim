@@ -60,6 +60,7 @@ function rgba(hex: string, alpha: number): string {
 const WHITE_SURFACES = ['#FFFFFF', '#FFFFFF', '#FEFEFE', '#FDFDFD', '#FCFCFC', '#F5F5F5'];
 const PARCHMENT_SURFACES = ['#F5EDDC', '#FAF5EA', '#F2E8D5', '#EEE3CD', '#E9DDC5', '#E3D6BC'];
 const WHITE_SELECTED_FILL = '#E0E0E0';
+const PARCHMENT_SELECTED_FILL = '#D8C6A3';
 const DARK_SCAFFOLD = '#242424';
 
 /**
@@ -96,6 +97,7 @@ export function paletteFor(seed: string, theme: ThemeName, brightness = 0): Reco
     secContainer = WHITE_SELECTED_FILL;
   } else if (!dark && isParchment) {
     surfaces = [...PARCHMENT_SURFACES];
+    secContainer = PARCHMENT_SELECTED_FILL;
   }
   const [srf, scrLowest, scrLow, scr, scrHigh, scrHighest] = surfaces;
 

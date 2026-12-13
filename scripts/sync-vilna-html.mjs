@@ -1,4 +1,5 @@
 import { mkdir, readFile, writeFile, copyFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
@@ -15,7 +16,13 @@ const [template, tractatesText] = await Promise.all([
   readFile(tractatesPath, "utf8"),
 ]);
 const tractates = JSON.parse(tractatesText);
-const html = template.replace("__TRACTATES__", JSON.stringify(tractates));
+// גרסת pdf.js בתור פרמטר מטמון על קובצי ה-vendor: עדכון חבילה = כתובת חדשה,
+// וכך מטמון דפדפן רעיל (קובץ שנשמר פעם כשגיאה) לא תוקע את התצוגה לנצח.
+const pdfjsVersion = JSON.parse(readFileSync(path.join(root, "node_modules/pdfjs-dist/package.json"), "utf8")).version;
+const html = template
+  .replaceAll("__TRACTATES__", JSON.stringify(tractates))
+  .replaceAll("__PDFJS_VERSION__", pdfjsVersion);
+if (html.includes("__PDFJS_VERSION__")) throw new Error("The local Vilna HTML template has an unresolved PDF.js version placeholder.");
 if (html.includes("__TRACTATES__")) throw new Error("The local Vilna HTML template has an unresolved tractate placeholder.");
 await mkdir(vendorDir, { recursive: true });
 
@@ -24,14 +31,20 @@ function firstExisting(candidates) {
   if (!found) throw new Error("Could not find a local PDF.js browser module. Tried: " + candidates.join(", "));
   return found;
 }
-const pdfjsRoot = path.join(root, "node_modules/pdfjs-dist/build");
+const pdfjsRoot = path.join(root, "node_modules/pdfjs-dist");
+// ה-build ה-legacy תומך בדפדפנים ישנים בהרבה מה-modern — עדיף ל-viewer שרץ
+// בתוך iframe אצל משתמשים בסביבות מגוונות. נופל ל-modern רק אם legacy אינו קיים.
 const pdfModule = firstExisting([
-  path.join(pdfjsRoot, "pdf.min.mjs"),
-  path.join(pdfjsRoot, "pdf.mjs"),
+  path.join(pdfjsRoot, "legacy/build/pdf.min.mjs"),
+  path.join(pdfjsRoot, "legacy/build/pdf.mjs"),
+  path.join(pdfjsRoot, "build/pdf.min.mjs"),
+  path.join(pdfjsRoot, "build/pdf.mjs"),
 ]);
 const pdfWorker = firstExisting([
-  path.join(pdfjsRoot, "pdf.worker.min.mjs"),
-  path.join(pdfjsRoot, "pdf.worker.mjs"),
+  path.join(pdfjsRoot, "legacy/build/pdf.worker.min.mjs"),
+  path.join(pdfjsRoot, "legacy/build/pdf.worker.mjs"),
+  path.join(pdfjsRoot, "build/pdf.worker.min.mjs"),
+  path.join(pdfjsRoot, "build/pdf.worker.mjs"),
 ]);
 await Promise.all([
   copyFile(pdfModule, path.join(vendorDir, "pdf.mjs")),

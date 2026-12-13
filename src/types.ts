@@ -314,9 +314,9 @@ export interface ReaderSettings {
 }
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
-  fontFamily: 'Frank Ruhl Hofshi',
-  fontSize: 22,
-  commentaryFontFamily: 'Frank Ruhl Hofshi',
+  fontFamily: 'FrankRuhlCLM',
+  fontSize: 25,
+  commentaryFontFamily: 'NotoRashiHebrew',
   commentaryFontSize: 17,
   theme: 'light',
   lineHeight: 1.7,

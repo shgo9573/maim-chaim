@@ -79,7 +79,7 @@
   --color-outline: var(--c-outline);
   --color-outline-variant: var(--c-outline-variant);
   --color-error: var(--c-error);
-  --font-ui: "Heebo", "Assistant", system-ui, sans-serif;
+  --font-ui: system-ui, "Segoe UI", "SF Pro Text", "Noto Sans Hebrew", Arial, sans-serif;
 }
 
 :root,
@@ -202,6 +202,14 @@ button {
   cursor: pointer;
 }
 
+/* צבע בחירת טקסט (AppThemeData.textSelection): primary ב-38% בהיר, 28% כהה */
+::selection {
+  background: color-mix(in srgb, var(--c-primary) 38%, transparent);
+}
+[data-theme="dark"] ::selection {
+  background: color-mix(in srgb, var(--c-primary) 28%, transparent);
+}
+
 /* טבעת פוקוס מקלדת (AppFocusRing, DD-07): primary 2px מחוץ לכפתור במרווח 2px,
    רק בניווט מקלדת (:focus-visible) — על כל פקדי הלחיצה */
 :where(button, [role="button"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="switch"], a):focus-visible {
@@ -303,6 +311,58 @@ mark.hl {
   font-style: normal;
   font-display: swap;
 }
+
+/* גופני הספרייה הרשמיים (pubspec.yaml של האוצריא) — קבצים מקוריים ב-woff2 */
+@font-face {
+  font-family: 'FrankRuhlCLM';
+  src: url('./assets/fonts/FrankRuehlCLM-Medium.woff2') format('woff2');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'FrankRuhlCLM';
+  src: url('./assets/fonts/FrankRuehlCLM-Bold.woff2') format('woff2');
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'NotoRashiHebrew';
+  src: url('./assets/fonts/NotoRashiHebrew-VariableFont_wght.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'TaameyDavidCLM';
+  src: url('./assets/fonts/TaameyDavidCLM-Medium.woff2') format('woff2');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'TaameyAshkenaz';
+  src: url('./assets/fonts/TaameyAshkenaz-Medium.woff2') format('woff2');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'KeterYG';
+  src: url('./assets/fonts/KeterYG-Medium.woff2') format('woff2');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Shofar';
+  src: url('./assets/fonts/ShofarRegular.woff2') format('woff2');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
 
 /* ── אפקטי פתיחה של חלוניות ודיאלוגים — כמו בתוכנה:
    showDialog של Flutter: דהיית רקע 150ms + קנה מידה 0.95→1 של הכרטיס (AppMotion.animFast) ── */

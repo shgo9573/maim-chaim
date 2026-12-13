@@ -133,6 +133,8 @@ import {
   Grid20Filled,
   TextBulletList20Regular,
   TextBulletList20Filled,
+  AppsList20Regular,
+  AppsList20Filled,
   Library20Regular,
   Library20Filled,
   Lightbulb20Regular,
@@ -356,6 +358,7 @@ export const Library = make(Library20Regular, Library20Filled);
 export const Lightbulb = make(Lightbulb20Regular, Lightbulb20Filled);
 export const Link2 = make(Link20Regular, Link20Filled);
 export const List = make(TextBulletList20Regular, TextBulletList20Filled);
+export const AppsList = make(AppsList20Regular, AppsList20Filled);
 export const ListChecks = make(TaskListLtr20Regular, TaskListLtr20Filled);
 export const ListTree = make(Flowchart20Regular, Flowchart20Filled);
 export const LogOut = make(SignOut20Regular, SignOut20Filled);
