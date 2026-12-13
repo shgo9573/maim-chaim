@@ -365,6 +365,8 @@ export interface Highlight {
   wholeLine?: boolean;
   /** Selects the target line and opens its commentary panel when requested by a direct link. */
   selectLine?: boolean;
+  /** Exact native link range in zero-based grapheme offsets (end exclusive). */
+  graphemeRange?: { startLine: number; endLine: number; startOffset: number; endOffset: number };
   /** Changes on each bookmark open so the target-line flash can restart. */
   flashId?: number;
 }
