@@ -75,7 +75,7 @@ jobs:
             ['HTML document is served separately with explicit missing-file error', server.includes("app.get('/vilna-html/index.html'") && server.includes('Tzurat HaDaf HTML unavailable')],
             ['HTML reader assets bypass the one-year immutable cache', server.includes("app.use('/vilna-html', express.static(vilnaHtmlRoot") && server.includes("Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate'")],
             ['missing PDF.js modules return 404 instead of the app shell', server.includes("req.path.endsWith('.mjs')")],
-            ['deploy explicitly copies the standalone HTML and local PDF.js files', deploy.includes('cp public/vilna-html/index.html dist/vilna-html/index.html') && deploy.includes('cp public/vilna-html/vendor/pdf.worker.mjs dist/vilna-html/vendor/pdf.worker.mjs')],
+            ['deploy explicitly copies the standalone HTML and local PDF.js files', deploy.includes('cp public/vilna-html/index.html dist/vilna-html/index.html') && deploy.includes('cp public/vilna-html/vendor/pdf.worker.js dist/vilna-html/vendor/pdf.worker.js')],
             ['existing commentary bridge exists', source.includes('selectBubble(best)')],
             ['saved snapshot has no unresolved placeholder', !html.includes('__TRACTATES__')],
             ['embed DOM helper is defined before use', html.indexOf('const $ = (id)') >= 0 && html.indexOf('const $ = (id)') < html.indexOf('if (EMBED)')],

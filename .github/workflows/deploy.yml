@@ -40,15 +40,15 @@ jobs:
 
             echo "📚 Verifying and copying the standalone Tzurat HaDaf HTML bundle..."
             test -s public/vilna-html/index.html
-            test -s public/vilna-html/vendor/pdf.mjs
-            test -s public/vilna-html/vendor/pdf.worker.mjs
+            test -s public/vilna-html/vendor/pdf.js
+            test -s public/vilna-html/vendor/pdf.worker.js
             mkdir -p dist/vilna-html/vendor
             cp public/vilna-html/index.html dist/vilna-html/index.html
-            cp public/vilna-html/vendor/pdf.mjs dist/vilna-html/vendor/pdf.mjs
-            cp public/vilna-html/vendor/pdf.worker.mjs dist/vilna-html/vendor/pdf.worker.mjs
+            cp public/vilna-html/vendor/pdf.js dist/vilna-html/vendor/pdf.js
+            cp public/vilna-html/vendor/pdf.worker.js dist/vilna-html/vendor/pdf.worker.js
             test -s dist/vilna-html/index.html
-            test -s dist/vilna-html/vendor/pdf.mjs
-            test -s dist/vilna-html/vendor/pdf.worker.mjs
+            test -s dist/vilna-html/vendor/pdf.js
+            test -s dist/vilna-html/vendor/pdf.worker.js
             cmp -s public/vilna-html/index.html dist/vilna-html/index.html
 
             node --input-type=module <<'NODE'

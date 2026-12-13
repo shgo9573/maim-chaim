@@ -229,8 +229,8 @@ body:not(.embed) .sheet{box-shadow:none!important}
 </script>
 <script type="module">
 window.__vilnaModuleBooted = true;
-import * as pdfjs from "./vendor/pdf.mjs?v=__PDFJS_VERSION__";
-pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.mjs?v=__PDFJS_VERSION__", import.meta.url).href;
+import * as pdfjs from "./vendor/pdf.js?v=__PDFJS_VERSION__";
+pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.js?v=__PDFJS_VERSION__", import.meta.url).href;
 
 const TRACTATES = __TRACTATES__;
 const DEFAULT_SOURCE = window.location.origin;
