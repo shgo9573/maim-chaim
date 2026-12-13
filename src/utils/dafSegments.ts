@@ -4,7 +4,13 @@ import type { Segment } from './dafDetection';
 import { hebrewToNumber } from './gematria';
 import { parseDafHeading } from './talmud';
 
-type DafHeading = { daf: number; amud: 'a' | 'b'; index: number };
+export type DafHeading = { daf: number; amud: 'a' | 'b'; index: number };
+type DafCommentaryGroup = {
+  layer: 'rashi' | 'tosafot';
+  title: string;
+  bookId: number | string | null;
+  records: DafCommentaryLink[];
+};
 export type DafLineRange = { start: number; end: number };
 
 export type DafCommentaryLink = {
@@ -94,12 +100,7 @@ export function buildDafCommentarySegments(
   tractate: string,
 ): { rashi: Segment[]; tosafot: Segment[] } {
   const tractateKey = compactBookTitle(tractate);
-  const groups = new Map<string, {
-    layer: 'rashi' | 'tosafot';
-    title: string;
-    bookId: number | string | null;
-    records: DafCommentaryLink[];
-  }>();
+  const groups = new Map<string, DafCommentaryGroup>();
 
   for (const link of links) {
     const layer = commentaryLayer(String(link.sourceBook || ''));
@@ -121,7 +122,7 @@ export function buildDafCommentarySegments(
     groups.set(key, group);
   }
 
-  const chosen = new Map<'rashi' | 'tosafot', typeof groups extends Map<string, infer V> ? V : never>();
+  const chosen = new Map<'rashi' | 'tosafot', DafCommentaryGroup>();
   for (const group of groups.values()) {
     const titleKey = compactBookTitle(group.title);
     const score =
