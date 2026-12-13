@@ -67,6 +67,34 @@ test('builds separate Rashi and Tosafot segments linked to their Gemara source l
   });
 });
 
+test('does not mistake shiurim, Tosafot HaRosh or Piskei Tosafot for the standard Vilna columns', () => {
+  const result = buildDafCommentarySegments([
+    {
+      sourceLineIndex: 3,
+      targetBookId: 801,
+      sourceBook: 'רשימות שיעורים על ברכות',
+      line: 4,
+      text: 'שיעור על הסוגיא',
+    },
+    {
+      sourceLineIndex: 3,
+      targetBookId: 802,
+      sourceBook: 'תוספות הרא"ש על ברכות',
+      line: 4,
+      text: 'ביאור תוספות הרא"ש',
+    },
+    {
+      sourceLineIndex: 3,
+      targetBookId: 803,
+      sourceBook: 'פסקי תוספות על ברכות',
+      line: 4,
+      text: 'פסק תוספות',
+    },
+  ], 'ברכות');
+
+  assert.deepEqual(result, { rashi: [], tosafot: [] });
+});
+
 test('deduplicates a printed commentary line and keeps the first Gemara source line', () => {
   const result = buildDafCommentarySegments([
     {
