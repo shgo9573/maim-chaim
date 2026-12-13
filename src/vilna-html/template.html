@@ -196,24 +196,41 @@ body:not(.embed) .sheet{box-shadow:none!important}
 
 <script>
 /* Apply embed layout before module dependencies load. If PDF.js fails to import,
-   the editing tools must not spill into the embedded reader. */
+   the editing tools must not spill into the embedded reader.
+   The watchdog distinguishes two cases:
+   - the module never booted (stale/cached broken vendor file, 404, old browser)
+     → one cache-busting reload, and only then an error with a manual retry;
+   - the module booted and is still working (analyze allows up to 45s)
+     → patient waiting, no false error. */
 (() => {
   const params = new URLSearchParams(window.location.search);
   if (params.get("embed") !== "1") return;
   document.body.classList.add("embed");
+  const status = document.getElementById("status");
+  let retried = false;
   window.setTimeout(() => {
-    const status = document.getElementById("status");
-    if (status && status.textContent.trim() === "טוען…") {
-      status.textContent = "תצוגת HTML לא נטענה. אפשר לרענן או לעבור לתצוגת PDF.";
-      status.classList.add("err");
-      window.parent.postMessage({ source:"vilna-html", type:"html-status", message:status.textContent, error:true }, "*");
+    if (!status || status.textContent.trim() !== "טוען…") return; // succeeded or a real error already shown
+    if (window.__vilnaModuleBooted) return; // module is alive; analyze may take up to 45s
+    if (!retried) {
+      // The vendor script may be a poisoned cache entry (served once as HTML/404
+      // under a long cache). Reload this document once with a fresh cache key so
+      // the versioned vendor URL is fetched from the network.
+      retried = true;
+      const url = new URL(window.location.href);
+      url.searchParams.set("bootRetry", String(Date.now()));
+      window.location.replace(url.toString());
+      return;
     }
+    status.textContent = "תצוגת HTML לא נטענה. אפשר לרענן או לעבור לתצוגת PDF.";
+    status.classList.add("err");
+    window.parent.postMessage({ source:"vilna-html", type:"html-status", message:status.textContent, error:true }, "*");
   }, 12000);
 })();
 </script>
 <script type="module">
-import * as pdfjs from "./vendor/pdf.mjs";
-pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.mjs", import.meta.url).href;
+window.__vilnaModuleBooted = true;
+import * as pdfjs from "./vendor/pdf.mjs?v=__PDFJS_VERSION__";
+pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.mjs?v=__PDFJS_VERSION__", import.meta.url).href;
 
 const TRACTATES = __TRACTATES__;
 const DEFAULT_SOURCE = window.location.origin;

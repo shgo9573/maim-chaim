@@ -1894,9 +1894,12 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     const move = (ev: MouseEvent) => {
       if (!dragging.current || !bodyRef.current) return;
       const r = bodyRef.current.getBoundingClientRect();
-      const min = Math.max(16, 220 / r.width * 100);
-      const textMin = Math.max(24, 320 / r.width * 100);
-      const max = Math.min(60, 100 - (sidebarOpen ? sidebarWidthRef.current : 0) - textMin);
+      // SidePaneSpecs.splitView: minPaneWidth 280, minMainContentWidth 200,
+      // maxPaneFraction 0.75 מהרוחב הפנוי, dragLeavesForMain 300
+      const min = Math.max(16, 280 / r.width * 100);
+      const mainMin = Math.max(16, 200 / r.width * 100);
+      const free = 100 - (sidebarOpen ? sidebarWidthRef.current : 0);
+      const max = Math.max(min, Math.min(free * 0.75, free - 300 / r.width * 100));
       setCommentWidth(Math.max(min, Math.min(max, (ev.clientX - r.left) / r.width * 100)));
     };
     const up = () => {
@@ -2470,7 +2473,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
               className={
                 viewMode === 'below'
                   ? `commentary-pane commentary-pane--below absolute inset-x-0 bottom-0 z-10 border-t border-outline-variant shadow-[0_-4px_16px_rgba(0,0,0,0.15)] ${commentOpen ? '' : 'pointer-events-none'}`
-                  : `commentary-pane commentary-pane--side absolute inset-y-0 left-0 z-10 w-[min(360px,88vw)] overflow-hidden shadow-xl md:static md:z-auto md:shrink-0 md:shadow-none ${commentOpen ? '' : 'pointer-events-none'}`
+                  : `commentary-pane commentary-pane--side absolute inset-y-0 left-0 z-10 w-[min(360px,88vw)] overflow-hidden shadow-xl md:static md:z-auto md:shrink-0 md:shadow-none ${commentOpen ? 'md:min-w-[280px]' : 'pointer-events-none'}`
               }
               style={
                 viewMode === 'below'

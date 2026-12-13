@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, ChevronsDownUp, Filter, List, MessageSquareText, MoreVertical, PanelRightClose, PanelRightOpen, Printer, Search, Type, ZoomIn, ZoomOut } from './fluentIcons';
+import { AppsList, Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsLeft, ChevronsRight, ChevronsUpDown, Filter, List, MessageSquareText, MoreVertical, PanelRightClose, PanelRightOpen, Printer, Search, Type, ZoomIn, ZoomOut } from './fluentIcons';
 import { api } from '../api';
 import { useApp } from '../store';
 import type { CommentatorsTab, TocEntry } from '../types';
@@ -317,11 +317,11 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
       <div className="relative flex min-h-0 flex-1">
         {sidePaneOpen && <button type="button" tabIndex={-1} aria-label="סגור חלונית מפרשים" onClick={() => setSidePaneOpen(false)} className="absolute inset-0 z-10 cursor-default bg-black/30 md:hidden" />}
         {sidePaneOpen && (
-          <aside className="absolute inset-y-0 right-0 z-20 flex w-[min(320px,88vw)] shrink-0 flex-col border-l border-outline-variant bg-surface-1 shadow-xl md:relative md:inset-auto md:z-0 md:w-[300px] md:shadow-none">
+          <aside className="absolute inset-y-0 right-0 z-20 flex w-[min(320px,88vw)] shrink-0 flex-col border-l border-outline-variant bg-surface-1 shadow-xl md:relative md:inset-auto md:z-0 md:w-[320px] md:shadow-none">
             <div role="tablist" aria-label="חלונית מפרשים" className="flex h-11 shrink-0 border-b border-outline-variant">
-              {tabButton('navigation', 'ניווט', <List size={15} />)}
-              {tabButton('filter', 'סינון מפרשים', <Filter size={15} />)}
-              {tabButton('search', 'חיפוש', <Search size={15} />)}
+              {tabButton('navigation', 'ניווט', <List size={16} filled={sideTab === 'navigation'} />)}
+              {tabButton('filter', 'סינון מפרשים', <AppsList size={16} filled={sideTab === 'filter'} />)}
+              {tabButton('search', 'חיפוש', <Search size={16} filled={sideTab === 'search'} />)}
             </div>
             {sideTab === 'navigation' && (
               <>
