@@ -19,8 +19,10 @@ export type Bubble = {
   id: string;
   layer: LayerKind;
   /** Otzaria book that holds this bubble's text (Gemara, Rashi or Tosafot of the tractate). */
-  bookId?: number | null;
+  bookId?: number | string | null;
   lineIndex: number | null;
+  /** Gemara source line that this commentary line explains. */
+  sourceLineIndex?: number | null;
   segmentIndex: number;
   text: string;
   preview: string;
