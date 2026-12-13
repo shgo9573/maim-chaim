@@ -10,8 +10,12 @@ const MIN_COVERAGE = 0.68;
 const SMALL_GAP = 14;
 
 export type Segment = {
+  /** Line number in the source book of this text layer. */
   lineIndex: number;
   text: string;
+  bookId?: number | string | null;
+  /** Original Gemara line used to open the regular commentary panel. */
+  sourceLineIndex?: number;
 };
 
 export type LayerInput = {
@@ -974,6 +978,8 @@ function buildLayerBubbles(
           id: `${idPrefix}-${segment.lineIndex}`,
           layer,
           lineIndex: segment.lineIndex,
+          bookId: segment.bookId ?? null,
+          sourceLineIndex: segment.sourceLineIndex ?? null,
           segmentIndex: placement.segment + 1,
           text: stripTags(segment.text),
           preview: plainPreview(segment.text),
@@ -990,6 +996,8 @@ function buildLayerBubbles(
         id: `${idPrefix}-${segment.lineIndex}`,
         layer,
         lineIndex: segment.lineIndex,
+        bookId: segment.bookId ?? null,
+        sourceLineIndex: segment.sourceLineIndex ?? null,
         segmentIndex: placement.segment + 1,
         text: stripTags(segment.text),
         preview: plainPreview(segment.text),
@@ -1038,6 +1046,8 @@ function buildLayerBubbles(
                 id: `${idPrefix}-${segment.lineIndex}`,
                 layer,
                 lineIndex: segment.lineIndex,
+                bookId: segment.bookId ?? null,
+                sourceLineIndex: segment.sourceLineIndex ?? null,
                 segmentIndex: resolved.index + 1,
                 text: stripTags(segment.text),
                 preview: plainPreview(segment.text),
