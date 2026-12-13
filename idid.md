@@ -6569,3 +6569,12 @@ Commits חדשים ב־main שנבדקו:
 3. לאחר השגת checkout/דפדפן להריץ npm run lint, npm run typecheck:frontend, npm run test:frontend, npm run build, ואז round-trip בדפדפן ב-/beta וב-/new כולל refresh ו-back/forward.
 4. להמשיך בבדיקות Android/touch, RTL, keyboard, Ctrl/Cmd-click, middle-click, Workspaces ו-preview. לא לחזור על מימוש מפרשי-על וקיצור Ctrl+Shift+R שכבר נכנסו ב-ab45ea7.
 5. כתיבה רק ל-shgo9573/maim-chaim:main; Otzaria/otzaria:dev לקריאה בלבד. אין שינוי במנוע/שירות/API חיפוש, PDF, שרת או DNS.
+
+## 13 בדצמבר 2026 — שימור טווחי grapheme בקישורי טקסט native
+
+- אומת מקור `Otzaria/otzaria:dev` בראש `6f249543c08cc54c8e7f844d6af20ff882f2f513`: `buildTextMarkLink` מקודד `index/endIndex/startOffset/endOffset`; `TextHighlightRange` מגדיר offsets בגבולות grapheme והסוף בלעדי.
+- ביעד `main` תוקן אובדן המידע ב-parser: `ReaderLinkTarget` שומר כעת טווח אופציונלי, עם אימות מספרים, סדר שורות וגבולות offsets. טווח חלקי/פגום אינו מבטל קישור תקין אלא נופל חזרה להדגשת הטקסט הקיימת.
+- `BookViewer` מעביר את הטווח אל מודל `Highlight` של הכרטיסייה, כך שהמידע אינו נזרק בעת פתיחת הקישור. אין שינוי ב-API או במנוע החיפוש.
+- נוספו בדיקות parser לטווח רב-שורות, לטווח באותה שורה, ולפרמטרים חסרים/שליליים/הפוכים/לא מספריים.
+- מגבלה שנותרה: שכבת הצגת הטקסט עדיין משתמשת בהדגשת phrase הקיימת; רינדור מדויק של תת-מחרוזת לפי grapheme offsets (במיוחד טווח רב-שורות, ניקוד וטעמים) דורש התאמת renderer ובדיקות DOM/דפדפן. הטווח נשמר בנתוני הניווט אך אינו מוצג עדיין כבחירה מדויקת.
+- לא הורצו בדיקות מקומיות: אין checkout זמין בסביבה זו. יש להמתין ל-CI של ה-commit ולוודא `npm run lint`, `npm run typecheck:frontend`, `npm run test:frontend` ו-`npm run build` לפני פריסה.
