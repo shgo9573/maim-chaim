@@ -51,6 +51,18 @@ export interface CommentaryLink {
   isLineMatch?: boolean;
 }
 
+export interface CommentaryRangeLink extends CommentaryLink {
+  /** שורת הגמרא שממנה נוצר הקישור למפרש. */
+  sourceLineIndex: number;
+}
+
+export interface LinksRangeResponse {
+  id: number | string;
+  start: number;
+  end: number;
+  links: CommentaryRangeLink[];
+}
+
 export interface BookFacetCount {
   bookId: number | string;
   title: string;
