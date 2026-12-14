@@ -6668,3 +6668,45 @@ Commits חדשים ב־main שנבדקו:
 4. בדפדפן: anchor hover/touch/Preview, יעד חסר, ביטול בקשה ישנה, פתיחת יעד בטאב קדמי/רקע; inline-link ו-book-note/note-marker; Workspaces ו-History.
 5. לאחר כל יחידה: lint, typecheck, בדיקות חזית, build, בדיקות browser; רק לאחר תוצאות אמיתיות ליצור commit ב-main.
 6. להשלים Android/touch, RTL, מקלדת, Ctrl/Cmd-click ו-middle-click. אין לשנות API, מנוע חיפוש, PDF, שרת או מאגר מקור.
+
+## 15 בדצמבר 2026 — «קישור מדויק» בתפריט הקישור הישיר: טווחי grapheme בצד השולח (round-trip מלא אתר↪תוכנה)
+
+### נקודת הפתיחה ואימות התשתית
+- נקראו `idid.md` (הרשומות האחרונות ו«המשך מתועד») ו-`newbugs.md` — אין דיווחי מוצר פתוחים.
+- המפתח ב-`.secrets/github_token` (600) אומת בשיטת ה-probe: יצירת ref זמני `_perm-check-tmp` החזירה 201 ומחיקתו 204.
+- `git fetch origin`: אין commits מקומיים שלא נדחפו; הענף המקומי קודם ב-fast-forward ל-`ab9b82f` (תיעוד אימות הקישורים של 14.12). Deploy Beta על `d2b5b1b` — success (ריצה 49158903864, run #412).
+- הפער שנבחר מ«המשך מתועד» של 14.12 (פריט 1, תחום קישורים פנימיים/תפריטי הקשר): תפריט הקישור הישיר באתר בנה קישורי מילים (`from/to`) בלבד ולא `otzaria://` עם `startOffset/endOffset` — בעוד שהאתר כבר יודע לפתוח קישורים כאלה מריצת 14.12.
+
+### החוזה שאומת מול המקור (Otzaria/otzaria:dev, קריאה בלבד)
+- `lib/utils/book_link_builder.dart` — `buildTextMarkLink`: `otzaria://open/book/{id}?index={startLine}&m={Uri.encodeComponent(text)}&endIndex={endLine}&startOffset={startOffset}&endOffset={endOffset}` כשהטווח תקין; הטקסט נחתך (trim) ומקודד; בלי טווח תקין — רק `index` ו-`m`.
+- `buildDirectLinkSubmenuEntries`: 2 פריטים ללא בחירה, 3 עם בחירה; במקור הפריט השלישי (textMark) עצמו מייצר את הקישור המדויק. באתר הפריט השלישי היה קישור web בלבד, ולכן נוסף פריט רביעי ייעודי לפורמט native מבלי לשנות את שלושת הפריטים הקיימים.
+
+### מימוש
+- `src/utils/graphemeHighlight.ts`: נוספו `buildDisplayText` (טקסט התצוגה ומספר מקטעי ה-grapheme שלו, נבנים עם אותן טרנספורמציות ואותם גבולות בדיוק כמו `mapGraphemeOffsetsToDisplay`) ו-`locateDisplayOffsetsInSource` — המיפוי ההפוך (תצוגה→מקור): גבול שנופל בתוך שם קודש מוחלף מתרחב לכל השם (אי אפשר לפצל שם קודש במקור), מקטעי פיסוק שנעלמו אינם נכללים בטווח, וכל קלט פגום מחזיר null.
+- `src/utils/readerExactLink.ts` (חדש): `computeReaderExactLinkRange` — חישוב הטווח מהבחירה הקפואה, חד-שורתי ורב-שורתי. ההיסטים מה-DOM מאומתים מול טקסט התצוגה המחושב מהמקור (השוואה מנורמלת לרווחים); בחירה רב-שורתית מאומתת שנפתחת בחלק שורת ההתחלה ונסגרת בחלק שורת הסיום; כל אי-התאמה, היסט חסר או מחוץ לטווח → null (fail-closed).
+- `src/utils/readerSelectionGraphemes.ts` (חדש): `getReaderDisplayGraphemeOffset` — מדידת היסט grapheme בטקסט התצוגה מתחילת השורה עד לגבול הבחירה (container, offset), עם החרגת סמני העוגנים הנקודתיים (`a.reader-anchor.link-anchor` — הטקסט היחיד שנוסף לתצוגה ואינו קיים במקור). כל שאר הקישוטים עוטפים טקסט קיים ואינם משפיעים.
+- `src/utils/readerLinks.ts`: נוספו `isValidGraphemeRange` (חוזה `TextHighlightRange` — משותף ל-parser ולבנייה) ו-`buildNativeTextMarkLink` — מקבילה ישירה ל-`buildTextMarkLink` של המקור (trim, `encodeURIComponent`, סדר הפרמטרים index→m→endIndex→startOffset→endOffset).
+- `src/utils/readerDirectLinkMenu.ts`: פריט רביעי `text-mark-exact` («העתק קישור מדויק (אוצריא)») — פעיל כשטווח מדויק חושב מהבחירה, וכבוי כשהחישוב נכשל (fail-closed; אין קישור שגוי בשקט). מיפוי האייקון ממשיך ל-alef כמו פריט הדגשת הטקסט.
+- `src/components/BookViewer.tsx`: לכידת הבחירה (עכשיו גם `endLine` והיסטי תצוגה) מחשבת את הטווח המדויק בזמן פתיחת התפריט — לפני שהבחירה נעלמת — ומקפיאה אותו במצב התפריט (`contextMenu.exact`); `onCopyDirectLink` בונה עבור הפריט המדויק קישור `otzaria://` עם `buildNativeTextMarkLink` ומודיע «הקישור המדויק הועתק»; שלושת הפריטים הקיימים ושאר התפריט ללא שינוי.
+- לא שונו API/payload, backend, מנוע/שירות/חוזה חיפוש, Rust/Tantivy, PDF, שרת, DNS. Otzaria נשאר לקריאה בלבד.
+
+### בדיקות
+- `test/frontend/readerExactLink.test.ts` (חדש, 8 בדיקות): זהות בהגדרות מלאות; מיפוי מטקסט תצוגה חשוף-ניקוד אל היסטי מקור עם ניקוד (והיפוך מלא דרך `mapGraphemeOffsetsToDisplay`); בחירה אמצע-מילה; טווח רב-שורות; בחירה שחוצה שם קודש מוחלף מתרחבת לכל השם; פיסוק מוסתר נדילג; רווחי גבול; fail-closed (טקסט לא תואם, היסטים חסרים/חוץ-תחומיים, קלט ריק, מספרי שורה פגומים, רב-שורות בלי שורת סיום).
+- `test/frontend/graphemeHighlight.test.ts` (+5): `buildDisplayText` מול הטרנספורמציות בכל הגדרות התצוגה; `locateDisplayOffsetsInSource` כהיפוך המדויק של `mapGraphemeOffsetsToDisplay` — מדגימה של כל זוגות הגבולות החוקיים בשורה על חמש קבוצות הגדרות; הרחבת גבול שנחתך בתוך שם קודש; fail-closed לקלט פגום.
+- `test/frontend/readerLinks.test.ts` (+3): `buildNativeTextMarkLink` מול המחרוזת המדויקת של המקור (כולל encoding) לחד-שורתי ולרב-שורתי; דחיות (טקסט ריק, מזהה לא מספרי, טווחים פגומים); round-trip של הקישור שנבנה מול ה-parser של האתר.
+- `test/frontend/readerDirectLinkMenu.test.ts` (+4): הפריט המדויק פעיל עם טווח, כבוי בלי טווח, נעדר ללא בחירה; מיפוי האייקון.
+- `npm run lint` — עבר. `npm run typecheck:frontend` — עבר. `npm run test:frontend` — 661 עברו, 0 נכשלו. `npx vite build` — עבר.
+- אימות בדפדפן אמיתי (agent-browser + שרת production מקומי על פורט 3000 + `seforim.db` מינימלי, REMOTE_OTZARIA_URL מנותק), על בראשית שורה א:
+  - בחירת «ברא» (offsets תצוגה 7–10) → הפריט «העתק קישור מדויק (אוצריא)» מופיע ופעיל → הלוח מכיל `otzaria://open/book/1?index=0&m=%D7%91%D7%A8%D7%90&endIndex=0&startOffset=7&endOffset=10` — מבנה זהה ל-`buildTextMarkLink` של המקור, והאופסטים זהים לערכים שאומתו ב-14.12.
+  - Round-trip מלא: פתיחת הקישור המועתק באתר → `mark.hl` אחד בדיוק שמכיל «ברא».
+  - בחירת «השמים» שחוצה גבול `<mark>` קיים (טקסט מפוצל בין צמתי טקסט) → `startOffset=20&endOffset=25` → round-trip מדגיש בדיוק «השמים».
+  - רגרסיה: «העתק קישור עם הדגשת הטקסט» עדיין בונה קישור web (`#book=1&title=...&line=1&w=1-1`); «העתק קישור למקטע זה» ללא שינוי.
+  - לא נצפו שגיאות קונסולה או שגיאות עמוד.
+
+### המשך מתועד
+1. אימות fail-closed בדפדפן על שורות עם סמני עוגן נקודתיים (בחירה שחוצה אות עילית → הפריט כבוי) — בטווח הגלוי של המסד המינימלי לא היו סמנים; הנתיב מכוסה בבדיקות יחידה.
+2. Round-trip ב-/beta וב-/new (checkpoint 3 מ-12.12), ובחירה עם טקסט חוזר באותה שורה (ההיסטים נמדדים מה-DOM ומוכווני-מיקום, לכן צריכים להיות מדויקים גם כן — לאמת).
+3. אימות דפדפן שנותר מ-13.12: Preview, Workspaces, Android/touch, RTL מקלדת, Ctrl/Cmd-click ו-middle-click על קישורי הטווח המדויקים.
+4. `CommentatorsTabView` אינו מציע דיווח על טעות בספר — לשקול חיבור בהתאם למקור.
+5. טווחי index1End/index2End וספריות user/attached — חסומים עד חוזה API/תשתית תואם.
+6. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.
