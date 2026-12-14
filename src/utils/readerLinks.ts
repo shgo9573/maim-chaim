@@ -171,6 +171,50 @@ export interface ReaderNoteMarkerTarget {
   marker: string;
 }
 
+/**
+ * אימות טווח grapheme לפי החוזה של TextHighlightRange במקור:
+ * שורות אפס-בסיסיות (endLine >= startLine), היסטים אפס-בסיסיים, הסוף בלעדי,
+ * ובטווח חד-שורתי נדרש endOffset > startOffset (ברב-שורתי מספיק endOffset > 0).
+ * אותו חוזה משמש את ה-parser לעיל ואת בניית הקישורים בצד השולח.
+ */
+export function isValidGraphemeRange(range: ReaderGraphemeRange): boolean {
+  if (
+    !Number.isSafeInteger(range.startLine) ||
+    !Number.isSafeInteger(range.endLine) ||
+    !Number.isSafeInteger(range.startOffset) ||
+    !Number.isSafeInteger(range.endOffset)
+  ) {
+    return false;
+  }
+  if (range.startLine < 0 || range.endLine < range.startLine) return false;
+  if (range.startOffset < 0 || range.endOffset <= 0) return false;
+  if (range.endLine === range.startLine && range.endOffset <= range.startOffset) return false;
+  return true;
+}
+
+/**
+ * בניית קישור native מדויק עם טווח grapheme — מקבילה ל-buildTextMarkLink של המקור
+ * (lib/utils/book_link_builder.dart): otzaria://open/book/{id}?index={startLine}&m={text}
+ * &endIndex={endLine}&startOffset={startOffset}&endOffset={endOffset}.
+ * קישור כזה נפתח בדיוק באותו מקום הן בתוכנת אוצריא והן באתר.
+ */
+export function buildNativeTextMarkLink(input: {
+  bookId: string;
+  text: string;
+  range: ReaderGraphemeRange;
+}): string | null {
+  const bookId = input.bookId.trim();
+  if (!/^\d+$/u.test(bookId) || Number(bookId) <= 0) return null;
+  const trimmed = input.text.trim();
+  if (!trimmed) return null;
+  if (!isValidGraphemeRange(input.range)) return null;
+  const bounds =
+    `&endIndex=${input.range.endLine}` +
+    `&startOffset=${input.range.startOffset}` +
+    `&endOffset=${input.range.endOffset}`;
+  return `otzaria://open/book/${bookId}?index=${input.range.startLine}&m=${encodeURIComponent(trimmed)}${bounds}`;
+}
+
 /** Parses native numbered-note markers without treating them as book-opening links. */
 export function parseReaderNoteMarkerHref(value: string): ReaderNoteMarkerTarget | null {
   const href = value.trim();

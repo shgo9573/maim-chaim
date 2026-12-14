@@ -108,3 +108,45 @@ test('direct-link submenu retains the source minimum width without exceeding a v
   assert.equal(narrow.maxWidth, 104);
   assert.equal(narrow.maxHeight, 284);
 });
+test('a selection with a computed grapheme range enables the exact native link item', () => {
+  const items = getReaderDirectLinkMenuItems({
+    line: 12,
+    sectionWordCount: 9,
+    selection: {
+      text: 'מילים מסומנות',
+      line: 13,
+      from: 2,
+      to: 3,
+      exact: { startLine: 12, endLine: 12, startOffset: 7, endOffset: 17 },
+    },
+  });
+  assert.equal(items.length, 4);
+  assert.deepEqual(items[3], {
+    id: 'text-mark-exact',
+    label: 'העתק קישור מדויק (אוצריא)',
+    line: 13,
+    exact: { startLine: 12, endLine: 12, startOffset: 7, endOffset: 17 },
+    disabled: false,
+  });
+});
+
+test('when the exact range could not be computed the item stays visible but disabled', () => {
+  const items = getReaderDirectLinkMenuItems({
+    line: 12,
+    sectionWordCount: 9,
+    selection: { text: 'מילים מסומנות', line: 13, from: 2, to: 3, exact: null },
+  });
+  assert.equal(items.length, 4);
+  assert.equal(items[3].id, 'text-mark-exact');
+  assert.equal(items[3].disabled, true);
+  assert.equal(items[3].exact, undefined);
+});
+
+test('without a selection no exact link item is offered', () => {
+  const items = getReaderDirectLinkMenuItems({ line: 1, sectionWordCount: 2 });
+  assert.equal(items.length, 2);
+});
+
+test('the exact item maps to the alef icon like the text-mark item', () => {
+  assert.equal(getReaderDirectLinkIconKind('text-mark-exact'), 'alef');
+});

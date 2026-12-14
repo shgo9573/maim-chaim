@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildNativeTextMarkLink,
   findReaderLinkTocLine,
   isReaderExternalWebHref,
   isSafeReaderAnchorId,
@@ -260,4 +261,81 @@ test('fails closed on partial or invalid native grapheme ranges while retaining 
     assert.equal(target?.kind, 'book-id');
     if (target?.kind === 'book-id') assert.equal(target.graphemeRange, undefined);
   }
+});
+
+test('buildNativeTextMarkLink mirrors the native buildTextMarkLink contract', () => {
+  assert.equal(
+    buildNativeTextMarkLink({
+      bookId: '8154',
+      text: '  ברא  ',
+      range: { startLine: 0, endLine: 0, startOffset: 7, endOffset: 10 },
+    }),
+    'otzaria://open/book/8154?index=0&m=%D7%91%D7%A8%D7%90&endIndex=0&startOffset=7&endOffset=10',
+  );
+  // Multi-line range keeps its start line as index and raw offsets.
+  assert.equal(
+    buildNativeTextMarkLink({
+      bookId: '8154',
+      text: 'בראשית',
+      range: { startLine: 8, endLine: 10, startOffset: 7, endOffset: 2 },
+    }),
+    'otzaria://open/book/8154?index=8&m=%D7%91%D7%A8%D7%90%D7%A9%D7%99%D7%AA&endIndex=10&startOffset=7&endOffset=2',
+  );
+});
+
+test('buildNativeTextMarkLink rejects invalid input instead of building a wrong link', () => {
+  assert.equal(
+    buildNativeTextMarkLink({
+      bookId: '8154',
+      text: '   ',
+      range: { startLine: 0, endLine: 0, startOffset: 0, endOffset: 3 },
+    }),
+    null,
+  );
+  assert.equal(
+    buildNativeTextMarkLink({
+      bookId: 'not-a-number',
+      text: 'ברא',
+      range: { startLine: 0, endLine: 0, startOffset: 0, endOffset: 3 },
+    }),
+    null,
+  );
+  assert.equal(
+    buildNativeTextMarkLink({
+      bookId: '8154',
+      text: 'ברא',
+      range: { startLine: 0, endLine: 0, startOffset: 5, endOffset: 3 },
+    }),
+    null,
+  );
+  assert.equal(
+    buildNativeTextMarkLink({
+      bookId: '8154',
+      text: 'ברא',
+      range: { startLine: 0, endLine: 0, startOffset: 0, endOffset: 0 },
+    }),
+    null,
+  );
+  assert.equal(
+    buildNativeTextMarkLink({
+      bookId: '8154',
+      text: 'ברא',
+      range: { startLine: 4, endLine: 2, startOffset: 1, endOffset: 3 },
+    }),
+    null,
+  );
+});
+
+test('built native exact links round-trip through the site parser', () => {
+  const range = { startLine: 3, endLine: 3, startOffset: 7, endOffset: 10 };
+  const href = buildNativeTextMarkLink({ bookId: '8154', text: 'ברא', range });
+  assert.ok(href);
+  const parsed = parseReaderLinkTarget(href);
+  assert.deepEqual(parsed, {
+    kind: 'book-id',
+    id: '8154',
+    line: 4,
+    highlightText: 'ברא',
+    graphemeRange: range,
+  });
 });

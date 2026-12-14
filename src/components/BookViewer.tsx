@@ -15,7 +15,9 @@ import { EmptyState, IconBtn, Otip, Spinner } from './ui';
 import { hebrewNumber, masechtaForName, parseDafRef } from '../utils/talmud';
 import { EXCLUDED_BOOK_NOTICE, isExcludedBook } from '../utils/bookFilter';
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
-import { findReaderLinkTocLine, parseReaderBookNoteHref, parseReaderLinkTarget, parseReaderNoteMarkerHref, readerAnchorMatches, readerLinkCanOpenInBackground } from '../utils/readerLinks';
+import { buildNativeTextMarkLink, findReaderLinkTocLine, parseReaderBookNoteHref, parseReaderLinkTarget, parseReaderNoteMarkerHref, readerAnchorMatches, readerLinkCanOpenInBackground, type ReaderGraphemeRange } from '../utils/readerLinks';
+import { computeReaderExactLinkRange } from '../utils/readerExactLink';
+import { getReaderDisplayGraphemeOffset } from '../utils/readerSelectionGraphemes';
 import { planReaderLinkOpen } from '../utils/readerLinkOpen';
 import { formatReaderInlineLinkPreviewText, isReaderInlinePreviewHoverPointer, resolveReaderInlineLinkPreviewTarget, resolveReaderNumberedNotePreviewTarget } from '../utils/readerInlineLinkPreview';
 import { decorateReaderLineWithBookNoteLinks, resolveReaderBookNoteDatabaseIndex, resolveReaderBookNotePreview } from '../utils/readerBookNotes';
@@ -115,6 +117,8 @@ interface ReaderContextMenu {
   from: number;
   to: number;
   selectionSingleLine: boolean;
+  /** טווח grapheme מדויק שחושב בעת לכידת הבחירה (null כשהחישוב נכשל). */
+  exact: ReaderGraphemeRange | null;
   linkUrl?: string;
   word: string;
 }
@@ -164,7 +168,17 @@ function isPointInsideReaderSelection(range: Range, lineNode: HTMLElement, x: nu
   }
 }
 
-function getReaderSelectionForContextMenu(root: HTMLElement, lineNode: HTMLElement, rangeOverride?: Range) {
+interface ReaderExactCaptureContext {
+  getSanitizedLineHtml: (line: number) => string | undefined;
+  opts: TextOpts;
+}
+
+function getReaderSelectionForContextMenu(
+  root: HTMLElement,
+  lineNode: HTMLElement,
+  rangeOverride?: Range,
+  exactContext?: ReaderExactCaptureContext | null,
+) {
   const selection = window.getSelection();
   const range = rangeOverride ?? (
     selection && !selection.isCollapsed && selection.rangeCount > 0
@@ -198,12 +212,39 @@ function getReaderSelectionForContextMenu(root: HTMLElement, lineNode: HTMLEleme
     : range.endContainer.parentElement;
   const endLine = endElement?.closest<HTMLElement>('[data-line]');
   const selectedWords = text.split(/\s+/).filter(Boolean).length;
+  const endLineNumber = endLine ? Number(endLine.dataset.line) : NaN;
+  // היסטי grapheme בטקסט התצוגה עד לגבולות הבחירה — מחושבים כאן, בזמן לכידת הבחירה,
+  // לפני שהבחירה נעלמת; משמשים לחישוב הקישור המדויק בפורמט native.
+  const displayStartHint = startLine
+    ? getReaderDisplayGraphemeOffset(startLine, range.startContainer, range.startOffset)
+    : null;
+  const displayEndHint = endLine
+    ? getReaderDisplayGraphemeOffset(endLine, range.endContainer, range.endOffset)
+    : null;
+  const startLineNumber = Number(startLine.dataset.line) || Number(lineNode.dataset.line);
+  let exact: ReaderGraphemeRange | null = null;
+  if (exactContext && Number.isInteger(endLineNumber) && endLineNumber > 0) {
+    exact = computeReaderExactLinkRange({
+      startLine: startLineNumber,
+      endLine: endLineNumber,
+      sanitizedStartHtml: exactContext.getSanitizedLineHtml(startLineNumber) ?? '',
+      sanitizedEndHtml: exactContext.getSanitizedLineHtml(endLineNumber),
+      selectedText: text,
+      displayStartHint,
+      displayEndHint,
+      opts: exactContext.opts,
+    });
+  }
   return {
     text,
-    line: Number(startLine.dataset.line) || Number(lineNode.dataset.line),
+    line: startLineNumber,
     from,
     to: from + Math.max(1, selectedWords) - 1,
     sameLine: endLine === startLine,
+    endLine: Number.isInteger(endLineNumber) && endLineNumber > 0 ? endLineNumber : null,
+    displayStartHint,
+    displayEndHint,
+    exact,
   };
 }
 
@@ -804,6 +845,17 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   }, [settings.nikudPolicy, settings.showNikud, settings.teamimFollowNikud, settings.showTeamim, settings.showPunctuation, settings.holyNameReplacement, settings.holyNamesShown, isTanakh]);
   const optsKey = JSON.stringify(opts);
 
+  // מקור השורה לחישוב הקישור המדויק — אותו מקור ששכבת ההדגשה המדויקת משתמשת בו.
+  const getSanitizedLineHtml = useCallback((lineNumber: number): string | undefined => {
+    const line = lines.find((item) => item.lineIndex === lineNumber);
+    if (!line) return undefined;
+    return sanitize(decorateReaderLineWithBookNoteLinks(line.content, line.lineIndex - 1, line.notes ?? []));
+  }, [lines]);
+  const exactCaptureContext = useMemo(
+    () => ({ getSanitizedLineHtml, opts }),
+    [getSanitizedLineHtml, optsKey], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
   // ---- initial / jump load ----
   const target = tab.jump?.line ?? tab.line;
   const jumpN = tab.jump?.n ?? 0;
@@ -1293,6 +1345,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
               line: contextMenu.selectionLine,
               from: contextMenu.from,
               to: contextMenu.to,
+              exact: contextMenu.exact,
             }
           : null,
       })
@@ -1571,7 +1624,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     const clickedLine = Number(lineNode.dataset.line);
     if (!Number.isInteger(clickedLine) || clickedLine < 1) return;
     const selection = selectionOverride === undefined
-      ? (scRef.current ? getReaderSelectionForContextMenu(scRef.current, lineNode) : null)
+      ? (scRef.current ? getReaderSelectionForContextMenu(scRef.current, lineNode, undefined, exactCaptureContext) : null)
       : selectionOverride;
     commentaryMenuRequestRef.current += 1;
     setCommentaryMenuExpanded(false);
@@ -1593,6 +1646,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       from: selection?.from ?? 0,
       to: selection?.to ?? 0,
       selectionSingleLine: selection?.sameLine ?? false,
+      exact: selection?.exact ?? null,
       ...(linkUrl ? { linkUrl } : {}),
       word: hasSelectionText ? '' : getReaderWordAtPoint(x, y),
     });
@@ -1620,7 +1674,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       event.clientY,
     );
     selectionSnapshotRef.current = pointerIsInsideSelection
-      ? getReaderSelectionForContextMenu(root, lineNode, range)
+      ? getReaderSelectionForContextMenu(root, lineNode, range, exactCaptureContext)
       : null;
   };
 
@@ -1686,7 +1740,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     if (root && selection && !selection.isCollapsed && selection.rangeCount > 0) {
       const range = selection.getRangeAt(0);
       if (isPointInsideReaderSelection(range, lineNode, touch.clientX, touch.clientY)) {
-        selectionSnapshotRef.current = getReaderSelectionForContextMenu(root, lineNode, range);
+        selectionSnapshotRef.current = getReaderSelectionForContextMenu(root, lineNode, range, exactCaptureContext);
       }
     }
 
@@ -2662,6 +2716,20 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
               }}
               directLinkItems={directLinkMenuItems}
               onCopyDirectLink={(item) => {
+                if (item.id === 'text-mark-exact') {
+                  if (!item.exact) return;
+                  const nativeUrl = buildNativeTextMarkLink({
+                    bookId: String(tab.bookId),
+                    text: contextMenu.text,
+                    range: item.exact,
+                  });
+                  if (!nativeUrl) {
+                    toast('לא ניתן לבנות קישור מדויק עבור הבחירה');
+                    return;
+                  }
+                  void copy(nativeUrl, 'הקישור המדויק הועתק');
+                  return;
+                }
                 const url = buildDeepLink({
                   book: String(tab.bookId),
                   title,

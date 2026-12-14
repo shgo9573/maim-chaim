@@ -1,10 +1,14 @@
-export type ReaderDirectLinkKind = 'section' | 'section-mark' | 'text-mark';
+import type { ReaderGraphemeRange } from './readerLinks';
+
+export type ReaderDirectLinkKind = 'section' | 'section-mark' | 'text-mark' | 'text-mark-exact';
 
 export interface ReaderDirectLinkSelection {
   text: string;
   line: number;
   from: number;
   to: number;
+  /** טווח grapheme מדויק שחושב מהבחירה; null כשהחישוב נכשל (הפריט יוצג כבוי). */
+  exact?: ReaderGraphemeRange | null;
 }
 
 export interface ReaderDirectLinkMenuItem {
@@ -13,6 +17,8 @@ export interface ReaderDirectLinkMenuItem {
   line: number;
   from?: number;
   to?: number;
+  /** טווח grapheme מדויק עבור פריט הקישור המדויק. */
+  exact?: ReaderGraphemeRange;
   disabled: boolean;
 }
 
@@ -71,6 +77,15 @@ export function getReaderDirectLinkMenuItems(
       to: selection.to,
       disabled: false,
     });
+    // קישור מדויק בפורמט native (otzaria:// עם טווח grapheme) — נפתח בדיוק באותו מקום
+    // בתוכנת אוצריא ובאתר. כשחישוב הטווח נכשל הפריט מוצג כבוי (fail-closed).
+    items.push({
+      id: 'text-mark-exact',
+      label: 'העתק קישור מדויק (אוצריא)',
+      line: selection.line,
+      ...(selection.exact ? { exact: selection.exact } : {}),
+      disabled: !selection.exact,
+    });
   }
 
   return items;
@@ -87,6 +102,7 @@ export function getReaderDirectLinkIconKind(kind: ReaderDirectLinkKind): ReaderD
     case 'section-mark':
       return 'marker';
     case 'text-mark':
+    case 'text-mark-exact':
       return 'alef';
   }
 }
