@@ -6620,3 +6620,51 @@ Commits חדשים ב־main שנבדקו:
 4. טווחי index1End/index2End וספריות user/attached — חסומים עד חוזה API/תשתית תואם.
 5. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.
 6. בדיקות Android/touch, RTL מקלדת, Ctrl/Cmd-click ו-middle-click על קישורי הטווח המדויקים.
+
+
+## 14 בדצמבר 2026 — אימות המשך קישורים, עוגני מפרשים ו-CI
+
+### נקודת פתיחה מאומתת
+- ראש main בתחילת הריצה: d2b5b1b9db006f3ea0593491e14ede9f10f36bfd (commit תיעוד מ-13.12 20:20 UTC).
+- ראש Otzaria/otzaria:dev לפי רשימת commits: aa2dcb38d1970f237697fbb46bd62a515d526022 (13.12 23:23 UTC). קובצי המקור הרלוונטיים נשלפו ישירות מ-ref=dev; לא בוצעה כתיבה למאגר המקור.
+- newbugs.md נקרא מחדש: אין באגי מוצר פתוחים; קיימת רק רשומת CI היסטורית.
+- לא בוצעה סריקה מלאה של כל עמודי branches בריצה זו; אין להסיק שאין ענפים נוספים.
+
+### אימות המימוש שנכנס ב-13.12
+- נבדקו בפועל src/utils/graphemeHighlight.ts, src/utils/readerLinks.ts, src/components/BookViewer.tsx, src/utils/readerAnchors.ts, src/utils/readerInlineLinkPreview.ts, src/components/ReaderInlineLinkPreview.tsx, src/utils/readerDirectLinkMenu.ts, src/components/ReaderDirectLinkMenu.tsx והבדיקות המתאימות.
+- מימוש טווחי grapheme אכן קיים ב-main: parser שומר endIndex/startOffset/endOffset; BookViewer מעביר את הטווח ל-Highlight; graphemeHighlight.ts ממפה offsets של המקור לטקסט התצוגה ומרנדר mark מדויק. תיקון ולידציית טווח רב-שורות תואם ל-TextHighlightRange.isValid שבמקור.
+- commit הקוד: c91cd56d79f61d62d17e33bb8d2ad8e126f9a169. ה-commit המאוחר d2b5b1b הוא תיעוד checkpoint, לא שינוי קוד נוסף.
+- Preview של otzaria://anchor כבר ממומש באתר: showInlineLinkPreview פותר anchor מול anchorLinks, מזהה ספר יעד, טוען את שורת היעד ומציג מצב של יעד חסר/שגיאת טעינה. אין לפתוח משימת Preview כפולה.
+- מקור Otzaria שנבדק: lib/text_book/utils/link_preview_utils.dart כולל anchor בכתובות hoverable; lib/text_book/view/reader_line/reader_line_item.dart מנתב anchor tap; lib/widgets/commentary/panel_anchor_links.dart מנהל prefetch, timer generation, ביטול חלונית קודמת ופתיחה דרך Link. באתר קיימת מקבילה ל-preview/פתיחה, אך נותר לאמת בדפדפן hover, touch, ביטול בקשות ישנות ופתיחת anchor מתוך תוכן preview.
+- parser/renderer של anchor נבדקו: parseReaderAnchorHref, resolveReaderAnchorLink, resolveReaderAnchorBook, decorateReaderLineWithAnchors; הבדיקות test/frontend/readerAnchors.test.ts מכסות URL פגום, מפתח שורה/אינדקס, ספר חסר/כפול, מיזוג תוצאות, projection של הערות ויצירת סמנים. לא הורצה בדיקת דפדפן חדשה בריצה זו.
+
+### CI של הקוד הנוכחי
+- Deploy Beta עבור HEAD d2b5b1b: run 49158903864, workflow #412, completed / success.
+- כל שלבי ה-job עברו: Checkout main, התקנת תלויות, Typecheck project, Typecheck frontend, Run frontend tests, Build Beta frontend, Configure SSH ו-Deploy only to the Beta directory.
+- זו הוכחת CI/build לפרויקט במצב HEAD הנוכחי; לא בוצעה פריסה ידנית. אין לייחס ל-CI בדיקת Android/touch או בדיקת דפדפן ייעודית שלא הופעלה.
+
+### מטריצת המשך מעודכנת
+| משפחת קישור | מקור/התנהגות מקור | מצב אתר מאומת | הצעד שנותר |
+|---|---|---|---|
+| otzaria://open/book עם טווח grapheme | book_link_builder.dart, text_highlight_range.dart | parsing, העברה ל-Highlight ורינדור מדויק קיימים; commit c91cd56 | round-trip מהבחירה באתר לקישור native, במיוחד ניקוד/טעמים/DOM |
+| otzaria://anchor נקודתי/טווח | link_anchor_markers.dart, panel_anchor_links.dart | parser, סמנים, resolver ו-Preview קיימים | בדיקת browser ל-hover/touch, בקשות מתחרות, יעד חסר ופתיחה מתוך Preview |
+| otzaria://inline-link | link_preview_utils.dart, reader_line_item.dart | preview ופתיחה קיימים | round-trip touch/keyboard/hover ויעד חסר |
+| otzaria://book-note, note-marker, note | link_preview_utils.dart, panel_anchor_links.dart | preview/markers קיימים במסלולים נפרדים | בדיקות קצה עם הערה חסרה, ספר/שורה שנסגרו ורענון |
+| book://title#heading, HTML fragment | link_processing.dart | parser ופתיחת TOC/anchor קיימים | Back/Forward, כותרת היררכית חסרה ויעד שנטען באיחור |
+| קישורים חיצוניים http(s)/mailto | HTML link handler | sanitizer ופתיחה בטוחה קיימים | popup-block, מקלדת, Ctrl/Cmd-click ו-middle-click בדפדפן |
+| העתקת טקסט כקישור | direct-link menu + deep link web | אפשרות קיימת; קישור web שומר טווח מילים/טקסט | להשלים בדיקת round-trip ב-/beta וב-/new; תפריט native עדיין אינו מפיק grapheme range |
+| source=user / source=db:<slug> | book_link_builder.dart ו-BookSource | מזוהה ונדחה כהיעדר מקור נתונים תואם | חסום עד תמיכת ספרייה/מסד מצורף; אין לשנות API במסגרת המשימה |
+| index1End/index2End | מודל Link במקור | אין שדות תואמים בממשק API הקיים | חסום במפורש; אין לשנות API |
+
+### תוצאת הריצה והגבלות ביצוע
+- לא בוצע checkout מקומי: GitHub Contents/Actions API זמין, אך אין כלי shell/Node/Playwright מחובר להרצת קוד המאגר. לכן לא ניתן לבצע כאן שינוי קוד עם בדיקות מקומיות, ולא נוצר commit מוצר לא מאומת.
+- לא נמצאה סיבה לפתוח באג חדש ב-newbugs.md; לא שונה הקובץ.
+- לא שונו מנוע/שירות/חוזה חיפוש, API, backend, Rust/Tantivy, PDF, שרת, PM2, Nginx, TLS, DNS או מאגר המקור.
+
+### Checkpoint מדויק להמשך
+1. להשיג סביבת checkout והרצה של Node + Playwright; לא להתחיל בשינוי parser/renderer שכבר מומש.
+2. להשלים בצד השולח קישור ישיר native עם טווח grapheme אמיתי מתוך DOM selection, רק לאחר הוכחה שה-offsets מחושבים על טקסט המקור (כולל ניקוד/טעמים/החלפת שמות קודש). לא להמיר from/to של מילים ל-grapheme באופן משוער.
+3. לבצע round-trip של העתק טקסט כקישור ב-/beta וב-/new: בחירה עם טקסט חוזר, פתיחה ישירה, רענון, Back/Forward; לבדוק גם העתקה עשירה ו-fallback ל-text/plain.
+4. בדפדפן: anchor hover/touch/Preview, יעד חסר, ביטול בקשה ישנה, פתיחת יעד בטאב קדמי/רקע; inline-link ו-book-note/note-marker; Workspaces ו-History.
+5. לאחר כל יחידה: lint, typecheck, בדיקות חזית, build, בדיקות browser; רק לאחר תוצאות אמיתיות ליצור commit ב-main.
+6. להשלים Android/touch, RTL, מקלדת, Ctrl/Cmd-click ו-middle-click. אין לשנות API, מנוע חיפוש, PDF, שרת או מאגר מקור.
