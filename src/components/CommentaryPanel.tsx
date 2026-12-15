@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from 'react-dom';
 import { api, getUid } from '../api';
 import { useApp } from '../store';
-import type { ID, LinksResponse, CommentaryLink, BookItem } from '../types';
+import type { ID, LinksResponse, CommentaryLink, BookItem, ContentLineNote } from '../types';
 
 // ── סמלי א׳ עם סימנים — העתקה של אייקוני OtzariaIcons (alef_niqqud וכו') ──
 function AlefMarkIcon({ variant, size = 16, className }: { variant: 'nikud' | 'taamim' | 'punctuation' | 'crown' | 'plain'; size?: number; className?: string }) {
@@ -40,7 +40,8 @@ import { Spinner, Switch, Otip } from './ui';
 import { useDeferredValue } from 'react';
 import { ArrowDown, Book, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Eraser, ExternalLink, FilePlus2, FileText, Info, LayoutList, Link2, ListChecks, Maximize2, Minimize2, MoreVertical, PenLine, RotateCcw, Scissors, Search, StickyNote, Trash2, X, AlignJustify, ZoomIn, ZoomOut, ArrowUpDown } from './fluentIcons';
 import { fetchBookGenerations, groupByEra, FALLBACK_ERA, type BookGenerations } from '../services/bookGenerations';
-import { canReportCommentaryBookError, findUniqueCommentaryBook, getCommentaryContextMenuActions, hasNikudOrTeamim, matchesCommentaryReportShortcut, removeNikudAndTeamim, resolveCommentaryReportShortcutAction, type CommentaryContextMenuActionId } from '../utils/commentaryContextMenu';
+import { canReportCommentaryBookError, findUniqueCommentaryBook, getCommentaryContextMenuActions, getInlineNoteContextMenuActions, hasNikudOrTeamim, matchesCommentaryReportShortcut, removeNikudAndTeamim, resolveCommentaryReportShortcutAction, type CommentaryContextMenuActionId } from '../utils/commentaryContextMenu';
+import { collectInlineNoteEntries, INLINE_NOTES_COMMENTATOR_TITLE, shouldShowInlineNotesSection } from '../utils/inlineNotes';
 import ErrorReportDialog from './ErrorReportDialog';
 import type { BookErrorReportContext } from '../utils/errorReport';
 import { getPersonalNoteContextMenuActions, type PersonalNoteContextMenuActionId } from '../utils/personalNoteContextMenu';
@@ -69,12 +70,14 @@ type FilterPreferences = Record<string, BookFilterPreference>;
 type Expand = 'all' | 'partial' | 'none';
 
 interface CommentaryContextMenuState {
-  kind: 'commentary' | 'personal-note' | 'personal-note-editor';
+  kind: 'commentary' | 'personal-note' | 'personal-note-editor' | 'inline-note';
   x: number;
   y: number;
   selectedText: string;
   paragraphText: string;
   noteText?: string;
+  /** גוף ההערה ה-inline כפי שנאסף בעת פתיחת התפריט (מקור: _NotesCommentaryWidget). */
+  noteHtml?: string;
   selectionStart?: number;
   selectionEnd?: number;
   sourceBook: string;
@@ -137,6 +140,7 @@ export default function CommentaryPanel({
   onOpenInNewTab,
   onClosePane,
   filterPaneOpenSignal,
+  onInlineNotesAvailabilityChange,
 }: {
   bookId: ID;
   bookTitle: string;
@@ -146,6 +150,8 @@ export default function CommentaryPanel({
   context?: 'text' | 'tzurat-hadaf';
   allowedCommentators?: string[] | null;
   allowedCategories?: string[] | null;
+  /** דיווח זמינות המפרש הווירטואלי «הערות» לשורה הנוכחית — לרשימת הבחירה של כרטיסיית המפרשים. */
+  onInlineNotesAvailabilityChange?: (available: boolean) => void;
   onAvailableCategoriesChange?: (categories: string[]) => void;
   onCommentatorCategoriesChange?: (groups: Array<{ category: string; names: string[] }>) => void;
   /** מפרשי-על שנתגלו לשורה הנוכחית עם שיוך ההורה שדרכו נתגלו. */
@@ -173,6 +179,9 @@ export default function CommentaryPanel({
   const [data, setData] = useState<LinksResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // תוכן השורה הנוכחית — לחילוץ ההערות ה-inline של המפרש הווירטואלי «הערות».
+  const [lineHtml, setLineHtml] = useState('');
+  const [lineDatabaseNotes, setLineDatabaseNotes] = useState<readonly ContentLineNote[]>([]);
   const [bookCommentators, setBookCommentators] = useState<string[]>([]);
   const filterStorageKey = `otz_commentary_filters:${getUid()}`;
   const [filterPreferences, setFilterPreferences] = useState<FilterPreferences>(() => readFilterPreferences(filterStorageKey));
@@ -275,6 +284,28 @@ export default function CommentaryPanel({
     });
     setContextMenuPosition(null);
   }, [opts]);
+
+  const openInlineNoteContextMenuAt = useCallback((
+    x: number,
+    y: number,
+    trigger: HTMLElement,
+    noteHtml: string,
+    itemKey: string,
+  ) => {
+    menuReturnFocusRef.current = trigger;
+    setContextMenu({
+      kind: 'inline-note',
+      x,
+      y,
+      selectedText: selectedTextWithin(trigger),
+      paragraphText: '',
+      noteHtml,
+      sourceBook: '',
+      line: 0,
+      itemKey,
+    });
+    setContextMenuPosition(null);
+  }, []);
 
   const openPersonalNoteContextMenuAt = useCallback((
     x: number,
@@ -502,6 +533,24 @@ export default function CommentaryPanel({
   ) => {
     if (!contextMenu) return;
     const current = contextMenu;
+    if (current.kind === 'inline-note') {
+      // מקור: lib/text_book/view/commentary_list_base.dart (_NotesCommentaryWidget) —
+      // העתקת הבחירה, העתקה ללא ניקוד, ודיווח על הספר הראשי ושורתו (ההקשר קפוא).
+      if (action === 'copy-selection') {
+        await copyContextText(current.selectedText, 'הטקסט הועתק');
+      } else if (action === 'copy-selection-without-nikud') {
+        await copyContextText(removeNikudAndTeamim(current.selectedText), 'הטקסט הועתק ללא ניקוד');
+      } else if (action === 'report-book-error') {
+        setBookErrorReportContext({
+          bookTitle,
+          line,
+          heRef: heRef || undefined,
+          selectedText: current.selectedText,
+        });
+        closeContextMenu(false);
+      }
+      return;
+    }
     if (current.kind === 'personal-note') {
       if (action === 'copy-note') {
         await copyContextText(current.noteText || '', 'ההערה הועתקה');
@@ -707,6 +756,31 @@ export default function CommentaryPanel({
     };
   }, [bookId, line]);
 
+  // תוכן השורה למפרש הווירטואלי «הערות»: בצורת הדף הוא אינו מוצע כלל
+  // (page_shape_screen מנער את kNotesCommentatorTitle מהזמינים).
+  useEffect(() => {
+    if (isTzuratHaDaf) {
+      setLineHtml('');
+      setLineDatabaseNotes([]);
+      return;
+    }
+    let cancelled = false;
+    setLineHtml('');
+    setLineDatabaseNotes([]);
+    api
+      .content(bookId, line, line)
+      .then((r) => {
+        if (cancelled) return;
+        const current = r.lines.find((l) => l.lineIndex === line) ?? r.lines[0];
+        setLineHtml(current?.content ?? '');
+        setLineDatabaseNotes(current?.notes ?? []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [bookId, line, isTzuratHaDaf]);
+
   // all commentators of the whole book (for the filter)
   useEffect(() => {
     let c = false;
@@ -883,22 +957,52 @@ export default function CommentaryPanel({
   }, [commentatorCategories, onCommentatorCategoriesChange]);
   const effCat = cat === '*' ? 'הכל' : cat && categories.includes(cat) ? cat : categoryKeys.includes('COMMENTARY') ? 'COMMENTARY' : 'הכל';
 
+  const allowedSet = useMemo(
+    () => allowedCommentators == null ? null : new Set(allowedCommentators),
+    [allowedCommentators],
+  );
+
+  // כניסות המפרש הווירטואלי «הערות» לשורה הנוכחית — הערות HTML inline קודם,
+  // ואחר כך הערות מסד (אינדקס מאוחד כמו ב-readerBookNotes).
+  const inlineNotes = useMemo(
+    () => collectInlineNoteEntries(lineHtml, lineDatabaseNotes),
+    [lineHtml, lineDatabaseNotes],
+  );
+  const notesSelectedExplicitly = Boolean(allowedSet?.has(INLINE_NOTES_COMMENTATOR_TITLE));
+  const notesVisible = useMemo(
+    () => shouldShowInlineNotesSection({
+      isTzuratHadaf: isTzuratHaDaf,
+      noteCount: inlineNotes.length,
+      allowed: allowedSet == null || allowedSet.has(INLINE_NOTES_COMMENTATOR_TITLE),
+      hiddenByPreference: hidden.has(INLINE_NOTES_COMMENTATOR_TITLE),
+    }),
+    [isTzuratHaDaf, inlineNotes.length, allowedSet, hidden],
+  );
+  // דיווח זמינות לבעלים (כרטיסיית מפרשים) כדי שהשם «הערות» יוצע לבחירה גם שם.
+  const inlineNotesAvailable = !isTzuratHaDaf && inlineNotes.length > 0;
+  useEffect(() => {
+    onInlineNotesAvailabilityChange?.(inlineNotesAvailable);
+  }, [inlineNotesAvailable, onInlineNotesAvailabilityChange]);
+
   const allSources = useMemo(() => {
     const s = new Set<string>();
-    const names = [...bookCommentators, ...links.map((link) => link.sourceBook), ...(data?.availableCommentators || [])];
+    const names = [
+      ...bookCommentators,
+      ...links.map((link) => link.sourceBook),
+      ...(data?.availableCommentators || []),
+      // המפרש הווירטואלי «הערות» מוצע לבחירה כשיש הערות לשורה (במקור: מצורף
+      // לקבוצת 'שאר מפרשים' — groupByEra מציב אותו שם באופן אוטומטי).
+      ...(inlineNotesAvailable ? [INLINE_NOTES_COMMENTATOR_TITLE] : []),
+    ];
     for (const name of names) {
       if (isTzuratHaDaf && isRashiOrTosafot(name)) continue;
       s.add(name);
     }
     return Array.from(s);
-  }, [bookCommentators, links, data?.availableCommentators, isTzuratHaDaf]);
+  }, [bookCommentators, links, data?.availableCommentators, inlineNotesAvailable, isTzuratHaDaf]);
 
   // defer: הקלדה לא מסננת מיד את כל הרשימה (ביצועים)
   const qn = normalizeHe(useDeferredValue(q).trim());
-  const allowedSet = useMemo(
-    () => allowedCommentators == null ? null : new Set(allowedCommentators),
-    [allowedCommentators],
-  );
   const visible = useMemo(() => {
     // קישורי מפרש-על מורכבים מוצגים גם בברירת המחדל (בלי בחירת קטגוריה
     // מפורשת): במקור הם מוצגים כמפרשים לכל דבר, גם כשסוגם SUPER_COMMENTARY.
@@ -1169,7 +1273,12 @@ export default function CommentaryPanel({
             hasSelection: (contextMenu.selectionEnd ?? 0) > (contextMenu.selectionStart ?? 0),
             hasText: (contextMenu.noteText || '').length > 0,
           })
-        : getCommentaryContextMenuActions({
+        : contextMenu.kind === 'inline-note'
+          ? getInlineNoteContextMenuActions({
+              hasSelection: Boolean(contextMenu.selectedText),
+              hasNikudSelection: hasNikudOrTeamim(contextMenu.selectedText),
+            })
+          : getCommentaryContextMenuActions({
             hasSelection: Boolean(contextMenu.selectedText),
             hasNikudSelection: hasNikudOrTeamim(contextMenu.selectedText),
             hasParagraph: Boolean(contextMenu.paragraphText),
@@ -1759,7 +1868,7 @@ export default function CommentaryPanel({
         {loading && !data && <Spinner />}
         {error && <div className="text-sm text-error">{error}</div>}
         {!loading && !error && data && visible.length === 0 && (
-          <div className="p-6 text-center text-sm text-on-variant">{qn ? 'אין מפרשים התואמים לחיפוש' : 'אין מפרשים לשורה זו'}</div>
+          <div className="p-6 text-center text-sm text-on-variant">{qn ? 'אין מפרשים התואמים לחיפוש' : notesSelectedExplicitly ? 'אין הערות לקטע זה' : 'אין מפרשים לשורה זו'}</div>
         )}
         {usingAll && visible.length > 0 && <div className="mb-2 text-xs text-on-variant">מפרשים בסביבת השורה</div>}
         <div style={{ opacity: loading ? 0.5 : 1 }} className="transition-opacity">
@@ -1887,6 +1996,68 @@ export default function CommentaryPanel({
               })}
             </section>
           ))}
+          {notesVisible && (
+            // מקור: lib/text_book/view/commentary_list_base.dart (_NotesCommentaryWidget) —
+            // המפרש הווירטואלי «הערות»: כותרת קבועה ורשימת גופי ההערות של השורה.
+            <section className="mb-1" data-inline-notes-section="true" aria-label="הערות">
+              <div className="flex items-center gap-1.5 rounded-lg px-2 py-1.5">
+                <span
+                  className="min-w-0 flex-1 truncate font-bold"
+                  style={{ fontSize: Math.max(12, Math.round(settings.commentaryFontSize * 0.85)), fontFamily: fontStack(settings.commentaryFontFamily) }}
+                >
+                  {INLINE_NOTES_COMMENTATOR_TITLE}
+                </span>
+              </div>
+              {inlineNotes.map((noteHtml, i) => {
+                const k = `inline-note#${i}`;
+                const processedNote = processHtml(noteHtml, opts);
+                const noteContentHtml = qn ? highlight(processedNote, q) : processedNote;
+                return (
+                  <div
+                    key={k}
+                    data-inline-note-item="true"
+                    role="group"
+                    tabIndex={0}
+                    aria-label="אפשרויות הערה"
+                    aria-haspopup="menu"
+                    aria-keyshortcuts="ContextMenu Shift+F10"
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      openInlineNoteContextMenuAt(event.clientX, event.clientY, event.currentTarget, noteHtml, k);
+                    }}
+                    onKeyDown={(event) => {
+                      if (!isReaderContextMenuShortcut(event.key, event.shiftKey)) return;
+                      event.preventDefault();
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      openInlineNoteContextMenuAt(rect.left, rect.bottom, event.currentTarget, noteHtml, k);
+                    }}
+                    className="book-text group relative mb-2 border-r-2 border-outline-variant py-0.5 pr-3 pl-6/50"
+                    style={{ fontFamily: fontStack(settings.commentaryFontFamily), fontSize: settings.commentaryFontSize, lineHeight: 1.55 }}
+                  >
+                    <Otip
+                      type="button"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        const item = event.currentTarget.closest<HTMLElement>('[data-inline-note-item]');
+                        if (item) openInlineNoteContextMenuAt(rect.left, rect.bottom, item, noteHtml, k);
+                      }}
+                      aria-label="אפשרויות הערה"
+                      aria-haspopup="menu"
+                      aria-expanded={contextMenu?.itemKey === k}
+                      label="אפשרויות הערה"
+                      className="absolute left-0 top-0 rounded-lg p-1 text-on-variant opacity-100 hover:bg-surface-3 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                    >
+                      <MoreVertical size={14} />
+                    </Otip>
+                    <div dangerouslySetInnerHTML={{ __html: noteContentHtml }} />
+                  </div>
+                );
+              })}
+            </section>
+          )}
         </div>
         </>
         )}
@@ -1899,7 +2070,9 @@ export default function CommentaryPanel({
             ? `אפשרויות הערה אישית: ${contextMenu.sourceBook}`
             : contextMenu.kind === 'personal-note-editor'
               ? 'אפשרויות עריכת הערה'
-              : `אפשרויות מפרש: ${contextMenu.sourceBook}`}
+              : contextMenu.kind === 'inline-note'
+                ? 'אפשרויות הערה'
+                : `אפשרויות מפרש: ${contextMenu.sourceBook}`}
           dir="rtl"
           onKeyDown={handleContextMenuKeyDown}
           style={{
@@ -1920,7 +2093,9 @@ export default function CommentaryPanel({
         >
           {contextMenu.kind !== 'commentary' && (
             <div className="px-3 py-2 text-xs font-semibold text-on-variant">
-              {contextMenu.kind === 'personal-note' ? 'הערה אישית' : 'עריכת הערה'}
+              {contextMenu.kind === 'inline-note'
+                ? 'הערה'
+                : contextMenu.kind === 'personal-note' ? 'הערה אישית' : 'עריכת הערה'}
             </div>
           )}
           {isCommentaryContextMenu && (
@@ -1957,7 +2132,8 @@ export default function CommentaryPanel({
           )}
           {listContextMenuActions.map((action) => (
             <div key={action.id} role="none">
-              {isCommentaryContextMenu && action.id === 'open-commentary' && (
+              {(isCommentaryContextMenu && action.id === 'open-commentary'
+                || (contextMenu.kind === 'inline-note' && action.id === 'report-book-error')) && (
                 <div role="separator" className="my-1 border-t border-outline-variant" />
               )}
               <button

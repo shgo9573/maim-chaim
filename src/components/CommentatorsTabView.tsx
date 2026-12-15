@@ -5,6 +5,7 @@ import { useApp } from '../store';
 import type { CommentatorsTab, TocEntry } from '../types';
 import { stripTags, type TextOpts } from '../utils/text';
 import { adjustCommentaryFontSize, toggleCommentaryNikud, toggleCommentatorInSelection } from '../utils/commentatorsTabActions';
+import { INLINE_NOTES_COMMENTATOR_TITLE } from '../utils/inlineNotes';
 import type { SuperCommentatorInfo } from '../utils/superCommentaryLinks';
 import CommentaryPanel, { catLabel } from './CommentaryPanel';
 import CommentarySearchPane from './CommentarySearchPane';
@@ -20,6 +21,8 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
   const [toc, setToc] = useState<TocEntry[] | null>(null);
   const [tocError, setTocError] = useState('');
   const [commentators, setCommentators] = useState<string[]>([]);
+  // זמינות המפרש הווירטואלי «הערות» לשורה הנוכחית — מדווח מ-CommentaryPanel.
+  const [inlineNotesAvailable, setInlineNotesAvailable] = useState(false);
   const [superCommentators, setSuperCommentators] = useState<SuperCommentatorInfo[]>([]);
   const [commentatorGroups, setCommentatorGroups] = useState<Array<{ category: string; names: string[] }>>([]);
   const [collapsedCommentatorGroups, setCollapsedCommentatorGroups] = useState<Set<string>>(() => new Set());
@@ -60,6 +63,7 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
     setToc(null);
     setTocError('');
     setCommentators([]);
+    setInlineNotesAvailable(false);
     api.toc(tab.bookId)
       .then((items) => { if (!cancelled) setToc(items); })
       .catch((error) => { if (!cancelled) setTocError((error as Error).message || 'לא ניתן לטעון ניווט'); });
@@ -113,11 +117,15 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
   );
   const visibleCommentators = useMemo(() => {
     const query = commentatorFilter.trim().toLocaleLowerCase();
-    return commentators.filter((name) => !query || name.toLocaleLowerCase().includes(query));
-  }, [commentators, commentatorFilter]);
+    const base = inlineNotesAvailable ? [...commentators, INLINE_NOTES_COMMENTATOR_TITLE] : commentators;
+    return base.filter((name) => !query || name.toLocaleLowerCase().includes(query));
+  }, [commentators, inlineNotesAvailable, commentatorFilter]);
   const superTitles = useMemo(() => superCommentators.map((item) => item.title), [superCommentators]);
   const superTitleSet = useMemo(() => new Set(superTitles), [superTitles]);
-  const allAvailableNames = useMemo(() => [...commentators, ...superTitles], [commentators, superTitles]);
+  const allAvailableNames = useMemo(
+    () => [...commentators, ...superTitles, ...(inlineNotesAvailable ? [INLINE_NOTES_COMMENTATOR_TITLE] : [])],
+    [commentators, superTitles, inlineNotesAvailable],
+  );
   const visibleSuperGroups = useMemo(() => {
     const query = commentatorFilter.trim().toLocaleLowerCase();
     const groups = new Map<string, string[]>();
@@ -386,7 +394,7 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
                   </section>
                 )}
                 <div className="mb-2 flex items-center justify-between gap-2 text-xs text-on-variant">
-                  <span>מפרשים זמינים ({commentators.length})</span>
+                  <span>מפרשים זמינים ({commentators.length + (inlineNotesAvailable ? 1 : 0)})</span>
                   <span className="flex items-center gap-2">
                     <button type="button" onClick={() => { setSelectedCommentators(null); updateTab(tab.id, { selectedCommentators: null }); }} className="text-primary hover:underline">הצג הכל</button>
                     <button type="button" onClick={() => { setSelectedCommentators([]); updateTab(tab.id, { selectedCommentators: [] }); }} className="text-primary hover:underline">נקה</button>
@@ -441,8 +449,8 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
                     ))}
                   </section>
                 )}
-                {commentators.length === 0 && superCommentators.length === 0 && <div className="p-3 text-center text-xs text-on-variant">לא נמצאו מפרשים לספר זה</div>}
-                {commentators.length > 0 && visibleCommentators.length === 0 && visibleSuperGroups.length === 0 && <div className="p-3 text-center text-xs text-on-variant">לא נמצאו תוצאות לסינון</div>}
+                {commentators.length === 0 && superCommentators.length === 0 && !inlineNotesAvailable && <div className="p-3 text-center text-xs text-on-variant">לא נמצאו מפרשים לספר זה</div>}
+                {(commentators.length > 0 || inlineNotesAvailable) && visibleCommentators.length === 0 && visibleSuperGroups.length === 0 && <div className="p-3 text-center text-xs text-on-variant">לא נמצאו תוצאות לסינון</div>}
               </div>
             )}
             {sideTab === 'search' && (
@@ -470,6 +478,7 @@ export default function CommentatorsTabView({ tab }: { tab: CommentatorsTab }) {
             allowedCategories={selectedCategories}
             onAvailableCategoriesChange={setAvailableCategories}
             onCommentatorCategoriesChange={setCommentatorGroups}
+            onInlineNotesAvailabilityChange={setInlineNotesAvailable}
             onSuperCommentatorsChange={(items) => setSuperCommentators([...items])}
             onSearchMatchesChange={setSearchMatches}
             selectedSearchMatchId={searchMatches[activeSearchIndex]?.id ?? null}

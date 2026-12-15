@@ -125,6 +125,29 @@ export function canReportCommentaryBookError<T extends CommentaryBookRef>(
  */
 export const COMMENTARY_REPORT_ERROR_SHORTCUT = 'ctrl+shift+r';
 
+/**
+ * פריטי תפריט ההקשר של המפרש הווירטואלי «הערות».
+ * מקור: lib/text_book/view/commentary_list_base.dart (_NotesCommentaryWidget) —
+ * «העתק» מוצג תמיד ומופעל רק עם בחירה; «העתק בלי ניקוד» מוצג רק כשהבחירה
+ * מכילה ניקוד/טעמים (showCopyWithoutNikud); מפריד; ו«דווח על טעות בספר»
+ * מופעל רק עם בחירה (במקור: ספר רשמי בלבד; באתר כל הספרים מהמקור הרשמי).
+ */
+export type InlineNoteContextMenuActionId = 'copy-selection' | 'copy-selection-without-nikud' | 'report-book-error';
+
+export function getInlineNoteContextMenuActions(availability: {
+  hasSelection: boolean;
+  hasNikudSelection: boolean;
+}): CommentaryContextMenuAction[] {
+  const actions: CommentaryContextMenuAction[] = [
+    { id: 'copy-selection', label: 'העתק', disabled: !availability.hasSelection },
+  ];
+  if (availability.hasNikudSelection) {
+    actions.push({ id: 'copy-selection-without-nikud', label: 'העתק בלי ניקוד', disabled: !availability.hasSelection });
+  }
+  actions.push({ id: 'report-book-error', label: 'דווח על טעות בספר', disabled: !availability.hasSelection });
+  return actions;
+}
+
 /** פריט מפרש שממנו ייפתח דיווח בקיצור המקשים. */
 export interface CommentaryReportItem {
   sourceBook: string;

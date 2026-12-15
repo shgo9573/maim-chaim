@@ -5,6 +5,7 @@ import {
   COMMENTARY_REPORT_ERROR_SHORTCUT,
   findUniqueCommentaryBook,
   getCommentaryContextMenuActions,
+  getInlineNoteContextMenuActions,
   hasNikudOrTeamim,
   matchesCommentaryReportShortcut,
   removeNikudAndTeamim,
@@ -154,4 +155,31 @@ test('הכרעת קיצור הדיווח: פועל רק עם בחירה בפרי
   assert.equal(resolveCommentaryReportShortcutAction({ ...base, hasContainer: false }, books), 'blocked');
   // אירוע שאינו תואם לקיצור — נחסם.
   assert.equal(resolveCommentaryReportShortcutAction({ ...base, matches: false }, books), 'blocked');
+});
+
+// ── תפריט המפרש הווירטואלי «הערות» (מקור: _NotesCommentaryWidget ב-commentary_list_base) ──
+
+test('תפריט הערה inline בלי בחירה: העתקה ודיווח מושבתים ואין «בלי ניקוד»', () => {
+  const actions = getInlineNoteContextMenuActions({ hasSelection: false, hasNikudSelection: false });
+  assert.deepEqual(actions.map((action) => [action.id, action.disabled]), [
+    ['copy-selection', true],
+    ['report-book-error', true],
+  ]);
+});
+
+test('תפריט הערה inline עם בחירה מנוקדת: הכל מופעל ובסדר המקור', () => {
+  const actions = getInlineNoteContextMenuActions({ hasSelection: true, hasNikudSelection: true });
+  assert.deepEqual(actions.map((action) => [action.id, action.disabled]), [
+    ['copy-selection', false],
+    ['copy-selection-without-nikud', false],
+    ['report-book-error', false],
+  ]);
+});
+
+test('תפריט הערה inline עם בחירה חשוכת ניקוד: «בלי ניקוד» אינו מוצג', () => {
+  const actions = getInlineNoteContextMenuActions({ hasSelection: true, hasNikudSelection: false });
+  assert.deepEqual(actions.map((action) => [action.id, action.disabled]), [
+    ['copy-selection', false],
+    ['report-book-error', false],
+  ]);
 });
