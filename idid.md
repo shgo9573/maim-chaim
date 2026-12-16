@@ -6757,3 +6757,62 @@ Commits חדשים ב־main שנבדקו:
 4. «הערות» בתפריט «מפרשים על פסקה זו» של הקורא (paragraphCommentators במקור) — לשקול חיבור בהמשך.
 5. טווחי index1End/index2End וספריות user/attached — חסומים עד חוזה API/תשתית תואם.
 6. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.
+
+
+## 16 בדצמבר 2026 — מיפוי קישורים מקצה לקצה והמשך מתועד
+
+### מצב פתיחה ואימות גרסאות
+- ראש `shgo9573/maim-chaim:main` שנמצא בתחילת הריצה: `30abad1374f755112c170dba190b818542935155` (מפרש וירטואלי «הערות»).
+- ראש `Otzaria/otzaria:dev` שנמצא בסריקת commits: `bdbf818fca784383ae7224ec9d632e734e2f25af`. קובצי המקור נקראו דרך GitHub API בלבד; לא בוצעה כתיבה למקור.
+- `newbugs.md` נקרא: אין דיווחי מוצר פתוחים. נשארת בו רשומת CI היסטורית מ-25.11, שאינה דיווח מוצר חדש.
+- הקובץ `src/utils/readerLinks.ts` ב-main (blob `ea0e7078c1d67beb4b9306a6ba0dd35624a659d7`) והקבצים `readerLinkOpen.ts`, `readerNavigationHistory.ts`, `readerAnchors.ts`, `readerInlineLinkPreview.ts`, `BookViewer.tsx`, `CommentaryPanel.tsx` נקראו לצורך המיפוי.
+- במקור נבדקו `lib/utils/book_link_builder.dart` (blob `092489d848cdd3ab6aa5fee93d19ed9b0fbea876`), `lib/core/external_uri_router.dart` (blob `277e89deec9b09bb72b009680121dab372dd31de`), `lib/widgets/misc/link_context_menu_entry.dart` (blob `e81163c9f154160bcdb7ad0019c4d5ad47570980`), `lib/text_book/view/text_book_screen.dart` ו-`test/utils/file/html_to_otzaria_test.dart`.
+
+### מטריצת קישורים — מצב קוד שנבדק
+| סוג / מקור | ייצוג ופתרון באתר | פעולת משתמש ומצב |
+|---|---|---|
+| קישור ספר בשם | `book://שם#כותרת#תת-כותרת`; התאמת כותרת יחידה בספרייה ופתרון נתיב TOC היררכי | נפתח בטאב סמוך; שם כפול/חסר מקבל הודעה ולא נבחר יעד שרירותי |
+| קישור HTML פנימי לספר | `otzaria://inline-link?path=…&index=…&ref=…`; שם הקובץ מפוענח וה-index נשמר כשורה 1-based | Preview בריחוף/פוקוס ובמגע; פתיחה קדמית או ברקע |
+| קישור native לספר | `otzaria://open/book/{id}`; `index` native 0-based מומר לשורה 1-based; `line` הוא alias 1-based; נתמכים `m`, `mark`, `q`, `select`, `source` וגרפמות | פתיחה בטאב סמוך או ברקע ב-Ctrl/Cmd/middle-click; highlight מדויק כשהטווח תקין; מקור user/attached נדחה במכוון כדי לא לפתוח מזהה מתנגש |
+| קישור עוגן בין ספרים | `otzaria://anchor?ref=line_index` עם `range=1` אופציונלי; פתרון מול עוגני השורה והספר המקושר | פתיחת הספר והקטע המקושר; יעד חסר/ספר חסר/מוחרג מקבל הודעה |
+| עוגן מקומי | `#id` או נתיב כותרות עם כמה מקטעי `#`; DOM id/name תחילה ואז TOC | גלילה לאותו יעד; יעד חסר מדווח; אין פתיחת טאב |
+| קישור חיצוני | `http(s)` ו-`mailto:`; סכמות מסוכנות כגון javascript/data/file נדחות | HTTP(S) בטאב דפדפן חדש עם noopener/noreferrer; mailto דרך handler הדפדפן |
+| סמן הערת שוליים | `otzaria://note-marker?line=…&num=…` | Preview של הערה; פתיחה/פעולת רקע אינה מתפרשת כפתיחת ספר |
+| קישור לגוף הערת ספר | `otzaria://book-note?line=…&note=…` | Preview לפי אינדקס מאוחד; יעד חסר מוצג במצב ריק/שגיאה |
+| הערה אישית | מזהה href פנימי שמפוענח ב-`readerPersonalNotes` | Preview של ההערה המתאימה לשורה; קישור שבור מקבל הודעה |
+| קישורים בתוך מפרשים | `CommentaryPanel.openCommentaryLink` משתמש ב-`planReaderLinkOpen`, בפתיחת external ובפתיחת ספר; עוגנים מקומיים נשארים אצל רכיב הטקסט | click, middle-click ו-Ctrl/Cmd-click; פתיחה סמוכה/ברקע; single-flight מונע פתיחה כפולה |
+| קישור PDF | המקור מייצר `otzaria://open/pdf` | מוחרג במפורש מדרישות האתר; ה-parser דוחה אותו ואין לממשו |
+| `otzaria://note?line=…` | בדיקת המקור `html_to_otzaria_test.dart` מאשרת שסכמת `otzaria://` כללית/לא מוכרת מוסרת בייבוא HTML; היא אינה סוג קישור שיש לתמוך בו |
+
+### זרימות שאומתו סטטית בקוד
+- `BookViewer.openReaderLink`: תכנון יעד, הודעות unsupported/ambiguous/missing/excluded, מצב ספרייה בטעינה, פתיחת external, פתרון TOC, יצירת highlight ושימוש ב-`openBookInNewTab`/`openBookInBackground`.
+- `BookViewer.handleReaderLinkClick` ו-`handleReaderLinkAuxClick`: טיפול נפרד בעוגנים, סמני הערות, הערות אישיות, קישורים חיצוניים וקישורי ספר; touch ל-inline-link מציג Preview לפני פתיחה.
+- Preview לקישור inline מבטל בקשות ישנות לפי requestId, בודק שה-anchor עדיין מחובר ל-DOM, ומציג loading/ready/error.
+- `readerNavigationHistory.ts`: מחסנית back/forward מוגבלת ל-20 מיקומים, explicit jump בלבד, ניקוי forward אחרי ניווט חדש והעברת המיקום הנוכחי למחסנית הנגדית.
+- `CommentaryPanel.tsx`: קישורים מתוך מפרשים משתמשים באותו planner, single-flight לפי href וכיוון פתיחה, ומכירים external, עוגנים וקישורי ספר.
+- `readerLinks.test.ts` ו-`readerLinkOpen.test.ts` מכסות כבר את רוב חוזי הפענוח/פתרון: book://, inline-link, direct book ID, 0/1-based, highlight/range, מקור לא נתמך, anchor, external, סכמות מסוכנות, יעד חסר/כפול/מוחרג, וסירוב PDF.
+- בדיקות round-trip לקישור native המדויק ולבחירת grapheme, כולל טווח רב-שורות, תועדו ב-15.12; המימוש והבדיקות קיימים ב-main.
+
+### פערים שנותרו לאחר המיפוי
+1. אין עדיין אימות דפדפן עדכני בריצה זו של כלל סוגי הקישורים ב-/beta וב-/new, ובפרט Android/touch, RTL, מקלדת, middle-click, Ctrl/Cmd-click, Workspaces ו-Back/Forward.
+2. יש להשלים בדיקת round-trip של קישור מדויק על טקסט חוזר באותה שורה ועל שורות עם סמני עוגן נקודתיים; ה-fail-closed מכוסה ביחידות, אך לא בכל המקרים בדפדפן.
+3. קישורי `source=user` ו-`source=db:<slug>` נשארים unsupported עד שתהיה תשתית/חוזה נתונים תואם לספריות האישיות והמצורפות. אין להסיר את ההגנה מפני פתיחת ID שגוי.
+4. טווחי `index1End/index2End` אינם חלק מה-parser הנוכחי; נדרש לזהות שימוש אמיתי במקור לפני הרחבה.
+5. יש להשוות בפועל את תפריט הקישור/Preview של המקור (`link_context_menu_entry.dart`: כתובת תצוגה מלאה, פתיחה בלחיצה, Hover Preview) לכל ההקשרים באתר, ולא להסתפק בכך שקיים Preview כללי.
+6. נותרה בדיקת קישור מתוך מפרש/חלונית כאשר יעד הספר כבר פתוח, כאשר הוא סגור, וכאשר אותו href נלחץ פעמיים במהירות; לוודא שלא נוצרים טאבים כפולים ושהקשר המקור נשמר.
+7. אין לתמוך ב-PDF, ואין לשנות API, backend, מנוע/שירות חיפוש או מאגר מקור.
+
+### חסם סביבת עבודה בריצה זו
+- GitHub API דרך המחבר היה זמין לקריאה; ניסיון checkout מקומי נכשל במפורש: `git clone https://github.com/shgo9573/maim-chaim.git` → `Could not resolve host: github.com`.
+- לכן לא היה checkout, לא היו `node_modules`, ולא ניתן היה להריץ npm lint/typecheck/test/build או דפדפן מתוך סביבת הריצה. אין לייחס לריצה זו תוצאות בדיקה של commits קודמים.
+- לא בוצע שינוי קוד מוצר ולא נוצר commit קוד, משום שלא ניתן היה להריץ את הבדיקות שנדרשו לפני commit. בוצע עדכון תיעוד בלבד ב-`idid.md`.
+- מצב פריסה: ריצת `Deploy Beta` מספר 414 (run `49639049156`) עבור commit `30abad1` הסתיימה success; שלבי Typecheck frontend, frontend tests, Build Beta ופריסת Beta הצליחו. קובץ `.github/workflows/deploy.yml` שנקרא ב-main מופעל ב-`workflow_dispatch` בלבד (Manual only) ומבצע SSH deploy ל-production; לא הופעלה פריסה ולא בוצעה גישה לשרת. עדכון התיעוד נושא `[skip ci]`.
+
+### Checkpoint מדויק להמשך
+1. להתחיל מהראש החדש של main אחרי commit התיעוד של סעיף זה; לקרוא שוב את `idid.md` ואת `newbugs.md`.
+2. להשיג checkout מקומי; אם DNS של GitHub עדיין חסום, לא לכתוב קוד ולא להציג תוצאות בדיקה. להמשיך בינתיים בקריאה דרך GitHub API בלבד.
+3. להשלים בדיקות browser round-trip: קישור grapheme על טקסט חוזר, בחירה שחוצה עוגן נקודתי (הפריט חייב להיות disabled אם המיפוי אינו מדויק), פתיחה/רענון/Back/Forward ב-/beta וב-/new.
+4. לבדוק פתיחת קישורי ספר/עוגן/inline מתוך מפרש: יעד פתוח וסגור, פתיחה קדמית וברקע, לחיצה כפולה, Preview, ביטול בקשה ישנה.
+5. לבצע Android/touch, RTL, מקלדת, Ctrl/Cmd-click ו-middle-click; לאחר מכן לבדוק Workspaces ושימור היסטוריית הניווט לכל tab.
+6. להשוות את תפריט/Preview של המקור מול `ReaderLinkPreview`, `ReaderInlineLinkPreview` ותפריטי הקישור של `BookViewer` ו-`CommentaryPanel`; לממש רק פער מוכח.
+7. רק לאחר הרצת lint, typecheck, כל בדיקות החזית, build ובדיקות דפדפן אמיתיות — ליצור commit קוד ממוקד ב-`main`. אין deploy ידני או שינוי שרת; אין שינוי במנוע החיפוש, API, PDF או מקור.
