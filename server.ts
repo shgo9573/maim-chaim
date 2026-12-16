@@ -1025,7 +1025,7 @@ app.get('/api/find-ref', (req, res) => {
 // 2) references (עיון/מסורת הש״ס) נשלחים בלי הטקסט המלא: הלקוח מציג מהם
 //    תצוגה מקדימה של ~160 תווים בלבד, והתוכן נטען רק בלחיצה.
 // זה מוריד את מטען השורה מ-~450KB ל-~80KB בשורות עמוסות.
-function slimLinksPayload<T extends { links?: unknown[]; allLinks?: unknown[]; references?: Array<{ text?: string }> }>(payload: T): T {
+function slimLinksPayload<T extends { links?: unknown[]; allLinks?: unknown[]; references?: Array<{ text?: string }>; sources?: Array<{ text?: string }> }>(payload: T): T {
   try {
     const out: any = { ...payload };
     const links = out.links as unknown[] | undefined;
@@ -1047,6 +1047,14 @@ function slimLinksPayload<T extends { links?: unknown[]; allLinks?: unknown[]; r
         const text = typeof ref?.text === 'string' ? ref.text : '';
         const stripped = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
         return { ...ref, text: stripped.length > 220 ? `${stripped.slice(0, 220)}…` : stripped };
+      });
+    }
+    // sources — כמו references: הלקוח מציג תצוגה מקדימה קצרה בלבד.
+    if (Array.isArray(out.sources)) {
+      out.sources = out.sources.map((src: any) => {
+        const text = typeof src?.text === 'string' ? src.text : '';
+        const stripped = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        return { ...src, text: stripped.length > 220 ? `${stripped.slice(0, 220)}…` : stripped };
       });
     }
     return out;

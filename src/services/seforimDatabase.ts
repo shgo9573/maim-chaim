@@ -7,7 +7,7 @@ import { CANONICAL_BOOKS } from '../data/otzariaLibraryData.js';
 import { buildComprehensiveCatalog } from '../data/catalogGenerator.js';
 import { sysLogger } from './logger.js';
 import { sortCommentariesByGeneration } from '../utils/generationOrder.js';
-import { isReaderDependentTextLink, isReaderReferenceLink } from '../utils/readerReferenceContextMenu.js';
+import { isReaderDependentTextLink, isReaderReferenceLink, isReaderSourceLink } from '../utils/readerReferenceContextMenu.js';
 import { stripNikud } from '../utils/gematria.js';
 import { buildHebrewSearchRegex, extractSearchSnippet } from '../utils/searchHelpers.js';
 
@@ -1181,6 +1181,7 @@ export function getBookLinksFromDb(
   allLinks: CommentaryLink[];
   availableCommentators: string[];
   references: CommentaryLink[];
+  sources: CommentaryLink[];
 } | null {
   if (!isSeforimDbAvailable()) return null;
   if (isExcludedBook(bookId)) return null;
@@ -1213,7 +1214,8 @@ export function getBookLinksFromDb(
         links: [],
         allLinks: [],
         availableCommentators: [],
-        references: []
+        references: [],
+        sources: []
       };
       bookLinksCache.set(cacheKey, emptyRes);
       return emptyRes;
@@ -1260,6 +1262,7 @@ export function getBookLinksFromDb(
       linkStart?: unknown;
       linkEnd?: unknown;
       orderIndex?: number;
+      direction: 'outgoing' | 'incoming';
     }> = [];
 
     const connectionTypeExpr = linkCols.includes('connectionTypeId')
@@ -1285,8 +1288,9 @@ export function getBookLinksFromDb(
         linkStart?: unknown;
         linkEnd?: unknown;
         orderIndex?: number;
+        direction: 'outgoing' | 'incoming';
       }>([
-        'SELECT l.id, ' + connectionTypeExpr + ' AS connectionType, b.id AS targetBookId, ' + linkStartExpr + ' AS linkStart, ' + linkEndExpr + ' AS linkEnd,',
+        'SELECT l.id, ' + connectionTypeExpr + ' AS connectionType, b.id AS targetBookId, ' + linkStartExpr + ' AS linkStart, ' + linkEndExpr + ' AS linkEnd, \'outgoing\' AS direction,',
         '       b.title AS targetBookTitle, ' + lineTextExpr('tl') + ' AS targetText,',
         '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex AS orderIndex',
         'FROM link l',
@@ -1296,7 +1300,7 @@ export function getBookLinksFromDb(
         lineTextJoin('tl'),
         'WHERE l.sourceLineId = ?',
         'UNION ALL',
-        'SELECT l.id, ' + connectionTypeExpr + ' AS connectionType, b.id AS targetBookId, ' + linkStartExpr + ' AS linkStart, ' + linkEndExpr + ' AS linkEnd,',
+        'SELECT l.id, ' + connectionTypeExpr + ' AS connectionType, b.id AS targetBookId, ' + linkStartExpr + ' AS linkStart, ' + linkEndExpr + ' AS linkEnd, \'incoming\' AS direction,',
         '       b.title AS targetBookTitle, ' + lineTextExpr('tl') + ' AS targetText,',
         '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex AS orderIndex',
         'FROM link l',
@@ -1324,8 +1328,9 @@ export function getBookLinksFromDb(
         linkStart?: unknown;
         linkEnd?: unknown;
         orderIndex?: number;
+        direction: 'outgoing' | 'incoming';
       }>([
-        'SELECT l.id, ' + legacyConnectionTypeExpr + ' AS connectionType,',
+        'SELECT l.id, ' + legacyConnectionTypeExpr + ' AS connectionType, \'incoming\' AS direction,',
         '       b.title AS targetBookTitle, ' + lineTextExpr('tl') + ' AS targetText,',
         '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex AS orderIndex',
         'FROM link l',
@@ -1334,7 +1339,7 @@ export function getBookLinksFromDb(
         lineTextJoin('tl'),
         'WHERE l.targetBookId = ? AND l.targetLineIndex = ?',
         'UNION ALL',
-        'SELECT l.id, ' + legacyConnectionTypeExpr + ' AS connectionType,',
+        'SELECT l.id, ' + legacyConnectionTypeExpr + ' AS connectionType, \'outgoing\' AS direction,',
         '       b.title AS targetBookTitle, ' + lineTextExpr('tl') + ' AS targetText,',
         '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex AS orderIndex',
         'FROM link l',
@@ -1414,6 +1419,20 @@ export function getBookLinksFromDb(
         dibburHamatchil: r.targetHeRef || undefined,
         isLineMatch: true,
       }));
+    // מקורות השורה (SOURCE) — הקפיצה משורת ספר מפרש אל שורת הטקסט הבסיסי.
+    // מקביל ל-sourceLinkForLine במקור: רק קישורי SOURCE יוצאים (השורה הנוכחית
+    // היא צד המקור של הקישור), כדי שבטקסט הבסיסי עצמו לא תוצג "מעבר למקור".
+    const sources: CommentaryLink[] = decodedRows
+      .filter(r => r.direction === 'outgoing' && !isPureCommentary(r) && isReaderSourceLink(r.connectionType, r.linkStart, r.linkEnd))
+      .map(r => ({
+        targetBookId: r.targetBookId,
+        sourceBook: r.targetBookTitle,
+        category: r.connectionType || 'SOURCE',
+        line: r.targetLineIndex,
+        text: r.targetText,
+        dibburHamatchil: r.targetHeRef || undefined,
+        isLineMatch: true,
+      }));
 
     const sortedLinks = sortCommentariesByGeneration(links);
     const availableCommentators = Array.from(new Set(sortedLinks.map(l => l.sourceBook)));
@@ -1427,6 +1446,7 @@ export function getBookLinksFromDb(
       links: sortedLinks,
       allLinks: sortedLinks,
       references,
+      sources,
       availableCommentators
     };
 
@@ -1600,6 +1620,7 @@ export async function getBookLinksFromDbAsync(
   allLinks: CommentaryLink[];
   availableCommentators: string[];
   references: CommentaryLink[];
+  sources: CommentaryLink[];
 } | null> {
   if (!isSeforimDbAvailable()) return null;
   if (isExcludedBook(bookId)) return null;

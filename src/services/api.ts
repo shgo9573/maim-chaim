@@ -142,6 +142,8 @@ export async function getBookLinks(
   dafLabel?: string;
   links: CommentaryLink[];
   allLinks?: CommentaryLink[];
+  references?: CommentaryLink[];
+  sources?: CommentaryLink[];
   availableCommentators?: string[];
 }> {
   const cacheKey = `${bookId}_${lineIndex}`;

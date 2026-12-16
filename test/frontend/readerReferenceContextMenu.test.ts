@@ -6,6 +6,9 @@ import {
   groupReaderReferenceLinks,
   isReaderDependentTextLink,
   isReaderReferenceLink,
+  isReaderSourceLink,
+  selectReaderDirectSourceItem,
+  visibleSourceMenuItems,
   readerConnectionTypeLabel,
   readerMenuTargetUnavailableReason,
   resolveReaderMenuTargetBook,
@@ -25,6 +28,16 @@ const link = (
   category,
   text,
   dibburHamatchil,
+});
+
+const sourceItem = (title: string, line: number, key: string, bookId: number) => ({
+  key,
+  bookId,
+  title,
+  categoryLabel: 'מקור',
+  line,
+  reference: '',
+  preview: '',
 });
 
 test('reference classification matches Otzaria dependent-text and virtual-source rules', () => {
@@ -163,4 +176,55 @@ test('readerMenuTargetUnavailableReason reports loading, ambiguity, exclusion an
     EXCLUDED_BOOK_NOTICE,
   );
   assert.equal(readerMenuTargetUnavailableReason(available, false), '');
+});
+
+test('isReaderSourceLink mirrors virtual-source rules: paragraph-level SOURCE only', () => {
+  // Paragraph-level SOURCE — the commentary→base jump.
+  assert.equal(isReaderSourceLink('SOURCE'), true);
+  assert.equal(isReaderSourceLink('source'), true);
+  assert.equal(isReaderSourceLink('מקור'), true);
+  assert.equal(isReaderSourceLink(' source '), true);
+  // Inline ranges are anchors inside the text body, not menu entries.
+  assert.equal(isReaderSourceLink('SOURCE', 3, undefined), false);
+  assert.equal(isReaderSourceLink('SOURCE', undefined, 7), false);
+  assert.equal(isReaderSourceLink('SOURCE', 3, 7), false);
+  // Other connection types are never sources.
+  for (const type of ['COMMENTARY', 'REFERENCE', 'QUOTATION', 'LINKER', 'מפרש', 'עיון', '', undefined]) {
+    assert.equal(isReaderSourceLink(type), false, String(type));
+  }
+});
+
+test('selectReaderDirectSourceItem picks the first valid source row, like _preferredSource without provenance', () => {
+  const first = sourceItem('בראשית', 1, 'key-a', 1);
+  const second = sourceItem('בראשית', 2, 'key-b', 1);
+  assert.equal(selectReaderDirectSourceItem([first, second]), first);
+  assert.equal(selectReaderDirectSourceItem([]), null);
+  // Invalid rows (no title or bad line) are skipped.
+  const invalid = { ...sourceItem('', 1, 'key-x', 1) };
+  const invalidLine = { ...sourceItem('בראשית', 0, 'key-y', 1) };
+  assert.equal(selectReaderDirectSourceItem([invalid as never, invalidLine as never, second]), second);
+});
+
+test('visibleSourceMenuItems drops the direct-source identity but keeps the rest', () => {
+  const direct = sourceItem('בראשית', 1, 'key-a', 1);
+  const other = sourceItem('בראשית', 2, 'key-b', 1);
+  const third = sourceItem('שמות', 1, 'key-c', 2);
+  assert.deepEqual(visibleSourceMenuItems([direct, other, third], 'key-a'), [other, third]);
+  assert.deepEqual(visibleSourceMenuItems([direct, other, third], 'missing-key'), [direct, other, third]);
+  assert.deepEqual(visibleSourceMenuItems([direct, other], undefined), [direct, other]);
+  assert.deepEqual(visibleSourceMenuItems([direct], 'key-a'), []);
+});
+
+test('groupReaderReferenceLinks labels source rows with the SOURCE category and keeps order', () => {
+  const items = groupReaderReferenceLinks([
+    link('בראשית', 1, 'SOURCE', '<i>בראשית פרק א</i> — טקסט המקור', 'בראשית, פרק א, א', 1),
+    link('בראשית', 1, 'SOURCE', '', 'בראשית, פרק א, א', 1), // duplicate target — deduped
+    link('בראשית', 5, 'SOURCE', 'ג', 'בראשית, פרק א, ה', 1),
+  ]);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].title, 'בראשית');
+  assert.equal(items[0].categoryLabel, 'מקור');
+  assert.equal(items[0].reference, 'בראשית, פרק א, א');
+  assert.equal(items[0].preview, 'בראשית פרק א — טקסט המקור');
+  assert.equal(items[1].line, 5);
 });

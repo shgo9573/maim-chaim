@@ -114,10 +114,44 @@ export function isReaderReferenceLink(
   return type !== 'SOURCE' && !isReaderDependentTextLink(category);
 }
 
+/** Mirrors LinkTypes.isVirtualSource: a paragraph-level SOURCE link — the jump
+ * from a dependent-text line back to its base text. Inline ranges (linkStart/
+ * linkEnd) are anchors inside the text body, not menu entries, exactly like
+ * isReaderReferenceLink excludes them. */
+export function isReaderSourceLink(
+  category: string | undefined,
+  start?: unknown,
+  end?: unknown,
+): boolean {
+  if (start != null || end != null) return false;
+  return normalizeConnectionType(category) === 'SOURCE';
+}
+
 export function readerConnectionTypeLabel(category: string | undefined): string {
   const raw = (category ?? '').trim();
   const normalized = normalizeConnectionType(raw);
   return TYPE_LABELS[normalized] ?? (raw || 'לא מסווג');
+}
+
+/** Mirrors _preferredSource: picks the direct source entry of the line. The
+ * site's link table carries no baseProvenance/declaredBase, so the first
+ * paragraph-level SOURCE row (stable DB order) wins; a single candidate is
+ * chosen rather than opening an arbitrary target. */
+export function selectReaderDirectSourceItem(
+  items: readonly ReaderReferenceMenuItem[],
+): ReaderReferenceMenuItem | null {
+  return items.find((item) => item.title && Number.isInteger(item.line) && item.line > 0) ?? null;
+}
+
+/** Mirrors paragraphLinksMenuVisibleLinks: the sources group inside the
+ * "קישורים" submenu omits the identity already shown by the direct source row
+ * (target book + line), so the same destination is not listed twice. */
+export function visibleSourceMenuItems(
+  items: readonly ReaderReferenceMenuItem[],
+  directSourceKey?: string,
+): ReaderReferenceMenuItem[] {
+  if (!directSourceKey) return [...items];
+  return items.filter((item) => item.key !== directSourceKey);
 }
 
 function plainPreview(value: string): string {

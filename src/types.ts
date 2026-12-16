@@ -103,6 +103,8 @@ export interface LinksResponse {
   links: CommentaryLink[];
   allLinks?: CommentaryLink[];
   references?: CommentaryLink[];
+  /** מקורות השורה (SOURCE) — הקפיצה מספר מפרש אל הטקסט הבסיסי, כמו sourceLinkForLine במקור. */
+  sources?: CommentaryLink[];
   availableCommentators?: string[];
 }
 

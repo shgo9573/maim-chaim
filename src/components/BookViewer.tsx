@@ -25,7 +25,7 @@ import { decorateReaderLineWithAnchors, mergeReaderAnchorLinks, parseReaderAncho
 
 import { findUniqueReaderCommentaryBook, groupReaderCommentaryLinks } from '../utils/readerCommentaryContextMenu';
 import { allCommentatorsVisible, paragraphCommentatorGroups, paragraphCommentatorNames, setCommentatorsVisibility, type ReaderCommentatorGroup } from '../utils/readerCommentatorsSelectionMenu';
-import { groupReaderReferenceLinks, readerMenuTargetUnavailableReason, resolveReaderMenuTargetBook } from '../utils/readerReferenceContextMenu';
+import { groupReaderReferenceLinks, readerMenuTargetUnavailableReason, resolveReaderMenuTargetBook, selectReaderDirectSourceItem, visibleSourceMenuItems } from '../utils/readerReferenceContextMenu';
 import { findAcronymMatches, getReaderWordAtPoint, isLikelyAcronym, summarizeAcronymMeaning } from '../utils/readerAcronymLookup';
 import { getReaderDictionaryLookupQuery } from '../utils/readerDictionaryContextMenu';
 import ReaderContextIconRow from './ReaderContextIconRow';
@@ -273,6 +273,8 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const [commentatorsFilterSignal, setCommentatorsFilterSignal] = useState(0);
   const [referenceMenuExpanded, setReferenceMenuExpanded] = useState(false);
   const [referenceMenuItems, setReferenceMenuItems] = useState<ReturnType<typeof groupReaderReferenceLinks>>([]);
+  // מקורות השורה (SOURCE) — מקביל ל-sourceEntries/displayedSourceLink במקור.
+  const [sourceMenuItems, setSourceMenuItems] = useState<ReturnType<typeof groupReaderReferenceLinks>>([]);
   const [acronymMenuExpanded, setAcronymMenuExpanded] = useState(false);
   const [acronymMeaningDialog, setAcronymMeaningDialog] = useState<{ acronym: string; meaning: string } | null>(null);
   const [noteDraft, setNoteDraft] = useState<ReaderNoteDraft | null>(null);
@@ -621,10 +623,6 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     }
     return findUniqueReaderCommentaryBook(books, item.title);
   };
-  const firstAvailableReferenceKey = referenceMenuItems.find((item) => {
-    const book = resolveReferenceBook(item);
-    return !libraryLoading && Boolean(book) && !isExcludedBook(book);
-  })?.key;
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 900);
   const [sidebarTab, setSidebarTab] = useState<'toc' | 'search'>('toc');
   const [searchSeed, setSearchSeed] = useState(0);
@@ -1350,6 +1348,19 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           : null,
       })
     : [];
+  // פריט «מעבר למקור» — המקור הישיר של השורה (SOURCE יוצא), ומקורות נוספים
+  // לקבוצת המקורות בתת-התפריט «קישורים» בלי כפילות של היעד הישיר.
+  const sourceMenuDirectItem = contextMenu
+    ? selectReaderDirectSourceItem(sourceMenuItems)
+    : null;
+  const visibleSourceItems = contextMenu
+    ? visibleSourceMenuItems(sourceMenuItems, sourceMenuDirectItem?.key)
+    : [];
+  // הפריט הראשון שאפשר לפתוח — בקבוצת המקורות ואז בהפניות — מקבל את הפוקוס בפתיחת תת-התפריט.
+  const firstAvailableReferenceKey = [...visibleSourceItems, ...referenceMenuItems].find((item) => {
+    const book = resolveReferenceBook(item);
+    return !libraryLoading && Boolean(book) && !isExcludedBook(book);
+  })?.key;
 
   const addMarkAt = (lineIndex: number) => {
     const line = lines.find((item) => item.lineIndex === lineIndex);
@@ -1632,10 +1643,15 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     setCommentaryMenuStatus('idle');
     setCommentaryMenuItems([]);
     setReferenceMenuItems([]);
+    setSourceMenuItems([]);
     focusCommentaryMenuItemRef.current = false;
     focusReferenceMenuItemRef.current = false;
     setSelMenu(null);
     setAcronymMenuExpanded(false);
+    // טעינה מקדימה עם פתיחת התפריט — מקביל ל-prefetchParagraphCommentators במקור;
+    // מהירוב הטעינה ממריץ גם את הטעינה של תתי-התפריטים וגם את הופעת השורה
+    // «מעבר למקור» בלי לחכות לפתיחת תת-תפריט.
+    void loadReaderCommentaryLinks(clickedLine);
     const hasSelectionText = Boolean(selection?.text?.trim());
     setContextMenu({
       x,
@@ -1770,12 +1786,14 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     setCommentaryMenuItems([]);
     setCommentaryMenuGroups([]);
     setReferenceMenuItems([]);
+    setSourceMenuItems([]);
     try {
       const response = await api.links(tab.bookId, line);
       if (requestId !== commentaryMenuRequestRef.current) return;
       setCommentaryMenuItems(groupReaderCommentaryLinks(response.links ?? []));
       setCommentaryMenuGroups(paragraphCommentatorGroups(response.links ?? []));
       setReferenceMenuItems(groupReaderReferenceLinks(response.references ?? []));
+      setSourceMenuItems(groupReaderReferenceLinks(response.sources ?? []));
       setCommentaryMenuStatus('loaded');
     } catch {
       if (requestId !== commentaryMenuRequestRef.current) return;
@@ -3102,10 +3120,68 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                     </button>
                   </>
                 )}
-                {commentaryMenuStatus === 'loaded' && referenceMenuItems.length === 0 && (
+                {commentaryMenuStatus === 'loaded' && referenceMenuItems.length === 0 && visibleSourceItems.length === 0 && (
                   <div role="presentation" className="px-3 py-2 text-xs text-on-variant">
                     אין קישורים לקטע זה
                   </div>
+                )}
+                {/* קבוצת המקורות — מקביל ל-groupParagraphLinks במקור: קישורי SOURCE
+                    שאינם היעד הישיר של «מעבר למקור» ראשונים בתת-התפריט, ומפריד
+                    בין הקבוצות כמו במקור. */}
+                {commentaryMenuStatus === 'loaded' && visibleSourceItems.map((item) => {
+                  const targetBook = resolveReferenceBook(item);
+                  const unavailableReason = readerMenuTargetUnavailableReason(targetBook, libraryLoading);
+                  const openSource = () => {
+                    if (!targetBook || unavailableReason) return;
+                    setContextMenu(null);
+                    setCommentaryMenuExpanded(false);
+                    setReferenceMenuExpanded(false);
+                    openBookInNewTab(targetBook, item.line);
+                  };
+                  const openSourceInBackground = () => {
+                    if (!targetBook || unavailableReason) return;
+                    setContextMenu(null);
+                    setCommentaryMenuExpanded(false);
+                    setReferenceMenuExpanded(false);
+                    openBookInBackground(targetBook, item.line);
+                  };
+                  const sourceLabel = item.reference || item.title;
+                  return (
+                    <ReaderLinkPreview
+                      key={item.key}
+                      title={sourceLabel}
+                      subtitle={item.categoryLabel}
+                      reference={item.title}
+                      preview={targetBook && !isExcludedBook(targetBook) ? item.preview : ''}
+                      onOpen={openSource}
+                      onOpenInBackground={openSourceInBackground}
+                    >
+                      <button
+                        ref={item.key === firstAvailableReferenceKey ? referenceMenuFirstItemRef : undefined}
+                        type="button"
+                        role="menuitem"
+                        disabled={Boolean(unavailableReason)}
+                        title={unavailableReason || sourceLabel}
+                        aria-label={'מקור: ' + sourceLabel + ', ' + item.title}
+                        className="flex w-full items-start gap-2 rounded-lg px-3 py-2 text-right hover:bg-surface-3 focus:bg-surface-3 focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+                        onKeyDown={(event) => {
+                          if (event.key !== 'Enter' || !event.shiftKey) return;
+                          event.preventDefault();
+                          openSourceInBackground();
+                        }}
+                        onClick={openSource}
+                      >
+                        <BookOpen size={18} className="mt-0.5 shrink-0" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">{sourceLabel}</span>
+                          <span className="block text-xs text-on-variant">{item.title}</span>
+                        </span>
+                      </button>
+                    </ReaderLinkPreview>
+                  );
+                })}
+                {commentaryMenuStatus === 'loaded' && visibleSourceItems.length > 0 && referenceMenuItems.length > 0 && (
+                  <div role="separator" className="my-1 border-t border-outline-variant" />
                 )}
                 {commentaryMenuStatus === 'loaded' && referenceMenuItems.map((item) => {
                   const targetBook = resolveReferenceBook(item);
@@ -3174,6 +3250,59 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                 })}
               </div>
             )}
+
+            {/* «מעבר למקור: <כתובת>» — מקביל ל-buildSourceEntries במקור
+                (sibling_commentaries_menu.dart): הפריט הישיר לשורת המקור של
+                הפסקה, מוצג אחרי תת-התפריט «קישורים», עם תצוגה מקדימה בריחוף. */}
+            {sourceMenuDirectItem && (() => {
+              const targetBook = resolveReferenceBook(sourceMenuDirectItem);
+              const unavailableReason = readerMenuTargetUnavailableReason(targetBook, libraryLoading);
+              const directSourceLabel = sourceMenuDirectItem.reference || sourceMenuDirectItem.title;
+              const openDirectSource = () => {
+                if (!targetBook || unavailableReason) return;
+                setContextMenu(null);
+                openBookInNewTab(targetBook, sourceMenuDirectItem.line);
+              };
+              const openDirectSourceInBackground = () => {
+                if (!targetBook || unavailableReason) return;
+                setContextMenu(null);
+                openBookInBackground(targetBook, sourceMenuDirectItem.line);
+              };
+              return (
+                <>
+                  <div role="separator" className="my-1 border-t border-outline-variant" />
+                  <ReaderLinkPreview
+                    title={'מעבר למקור: ' + directSourceLabel}
+                    subtitle={sourceMenuDirectItem.categoryLabel}
+                    reference={sourceMenuDirectItem.title}
+                    preview={targetBook && !isExcludedBook(targetBook) ? sourceMenuDirectItem.preview : ''}
+                    onOpen={openDirectSource}
+                    onOpenInBackground={openDirectSourceInBackground}
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={Boolean(unavailableReason)}
+                      title={unavailableReason || 'מעבר למקור: ' + directSourceLabel}
+                      aria-label={'מעבר למקור: ' + directSourceLabel + ', ' + sourceMenuDirectItem.title}
+                      className="flex w-full items-start gap-2 rounded-lg px-3 py-2 text-right hover:bg-surface-3 focus:bg-surface-3 focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+                      onKeyDown={(event) => {
+                        if (event.key !== 'Enter' || !event.shiftKey) return;
+                        event.preventDefault();
+                        openDirectSourceInBackground();
+                      }}
+                      onClick={openDirectSource}
+                    >
+                      <BookOpen size={18} className="mt-0.5 shrink-0" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{'מעבר למקור: ' + directSourceLabel}</span>
+                        <span className="block text-xs text-on-variant">{sourceMenuDirectItem.title}</span>
+                      </span>
+                    </button>
+                  </ReaderLinkPreview>
+                </>
+              );
+            })()}
 
             {dictionaryLookupQuery && (
               <>
