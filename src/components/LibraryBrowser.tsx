@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, useEffect, useLayoutEffect, useCallback, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowRight, ArrowUp, ChevronRight, RefreshCw, House, Search, X, Eye, EyeOff, Settings as SettingsIcon, FileSearch, CalendarDays, BookText, Folder, FolderOpen, Info, MoreVertical, ChevronLeft, BookOpen } from './fluentIcons';
+import { ArrowLeft, ArrowRight, ArrowUp, ChevronRight, RefreshCw, House, Search, X, Eye, EyeOff, Settings as SettingsIcon, FileSearch, CalendarDays, BookText, FileText, Folder, FolderOpen, Info, MoreVertical, ChevronLeft, BookOpen } from './fluentIcons';
 import { useApp } from '../store';
 import { useWindowLayout } from '../hooks/useWindowLayout';
 import { Btn, EmptyState, Spinner, Otip } from './ui';
@@ -20,7 +20,7 @@ import { resolveLibraryChromeLayout } from '../utils/libraryChromeLayout';
 import { createLibraryNavigationHistory, travelLibraryPath, visitLibraryPath } from '../utils/libraryNavigationHistory';
 import { getMaxVisibleLibraryActions, partitionLibraryNavigationActions } from '../utils/libraryActionBarLayout';
 import { resolveLibraryHistorySwipe } from '../utils/libraryHistoryGestures';
-import { formatLibraryCategoryCounts, getLibraryCategoryParentPath } from '../utils/libraryCategoryPreview';
+import { formatLibraryCategoryCounts, getLibraryCategoryParentPath, pickFirstPreviewBook } from '../utils/libraryCategoryPreview';
 import { getLibraryGridItemMinHeight, resolveLibraryGridMode, type LibraryGridMode } from '../utils/libraryGridLayout';
 
 // ─── קבועים מתוך עיצוב אוצריא המקורי (lib/library/view) ────────────────────────
@@ -404,8 +404,9 @@ function BookGridCard({ b, showTopics, selected, onCardClick, onCardDoubleClick,
             {showTopics && b.categoryPath && <span className="mt-auto line-clamp-2 pt-1 text-xs text-secondary">{b.categoryPath}</span>}
           </span>
           <span className="flex w-8 shrink-0 flex-col items-center justify-evenly">
+            {/* מקור: BookFormatIcon → לספרי קטלוג רשמיים document_text (book_format_icon.dart) */}
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
-              <BookText size={16} />
+              <FileText size={16} />
             </span>
             {/* מקור: 28×28, surfaceContainerHighest, radius 8, אייקון 15px onSurfaceVariant;
                 ריחוף = השהות onSurface@8% (InkHover) — hover:bg-hover */}
@@ -451,7 +452,8 @@ function ListIconBox({ open }: { open?: boolean }) {
 function BookListIconBox() {
   return (
     <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
-      <BookText size={14} />
+      {/* מקור: BookFormatIcon → document_text לספרי קטלוג רשמיים */}
+      <FileText size={14} />
     </span>
   );
 }
@@ -671,11 +673,23 @@ function BreadcrumbBar({ crumbs, onNavigate, onHome }: { crumbs: string[]; onNav
   );
 }
 
+// ─── חלונית תצוגה מקדימה של קטגוריה (CategoryPreviewPanel) ─────────────────────
+// מקור: lib/library/view/category_preview_panel.dart — ריפוד fromLTRB(24,20,24,12);
+// שורת כותרת: אייקון תיקייה 32 בצבע onSecondaryContainer (בלי קופסה), פער 12,
+// כותרת titleLarge (22px) bold עם נתיב האב מתחתיה בגופן bodyMedium (14) בצבע
+// cs.secondary; כפתור 'פתח תיקייה' (ActionButton.recommended = FilledButton:
+// גובה 40, ריפוד אופקי 16, רדיוס 8, primary/onPrimary, תווית labelLarge 14 w500,
+// אייקון 18, פער 8, ריחוף השהות onPrimary@8%) — רק כשהתיקייה אינה הפתוחה כעת;
+// שורת מונים 16px מתחת לכותרת בגופן bodyMedium בצבע onSurfaceVariant; 8px ואז
+// רשימת תוכן לקריאה בלבד: שורות פשוטות (ריפוד אנכי 4) עם אייקון 16
+// onSurfaceVariant, פער 10, כותרת bodyMedium והמחבר באותה שורה בצבע
+// onSurfaceVariant, שורה אחת עם קיצוץ. שונה מהמקור רק: השורות לחיצות באתר
+// (ריחוף onSurface@8% וגובה מגע 44 מתחת ל-lg) ושורת הסגירה בתחתית.
 function CategoryPreviewPanel({ node, parentPath, onClose, onOpen, onOpenCategory, onSelectBook, onOpenBook }: {
   node: LibraryCategoryNode;
   parentPath: string;
   onClose: () => void;
-  onOpen: () => void;
+  onOpen?: () => void;
   onOpenCategory: (path: string) => void;
   onSelectBook: (book: BookItem) => void;
   onOpenBook: (book: BookItem) => void;
@@ -687,74 +701,65 @@ function CategoryPreviewPanel({ node, parentPath, onClose, onOpen, onOpenCategor
     <div
       className="flex min-h-0 flex-1 flex-col"
       onDoubleClick={(event) => {
-        if (event.target === event.currentTarget) onOpen();
+        if (event.target === event.currentTarget && onOpen) onOpen();
       }}
     >
-      <div className="shrink-0 px-[10px] pt-5 pb-3">
+      <div className="shrink-0 px-6 pt-5 pb-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
-            <Folder size={22} />
-          </div>
+          <Folder size={32} className="shrink-0 text-on-sec-container" />
           <div className="min-w-0 flex-1">
-            <h2 className="break-words text-lg font-bold leading-snug text-on-surface">{node.name}</h2>
-            {parentPath && <p className="mt-0.5 break-words text-sm text-on-variant">{parentPath}</p>}
+            <h2 className="break-words text-[22px] font-bold leading-7 text-on-surface">{node.name}</h2>
+            {parentPath && <p className="break-words text-sm text-secondary">{parentPath}</p>}
           </div>
+          {onOpen && (
+            <button
+              type="button"
+              onClick={onOpen}
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-on-primary transition-colors hover:bg-[color-mix(in_srgb,var(--c-primary)_92%,var(--c-on-primary))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              <FolderOpen size={18} />
+              פתח תיקייה
+            </button>
+          )}
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          {counts
-            ? <p className="min-w-0 text-sm text-on-variant">{counts}</p>
-            : <span />}
-          <button
-            type="button"
-            onClick={onOpen}
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 focus-visible:ring-offset-2"
-          >
-            <FolderOpen size={17} />
-            פתח תיקייה
-          </button>
-        </div>
+        {counts && <p className="mt-4 break-words text-sm text-on-variant">{counts}</p>}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-[10px] pb-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-2 pb-3">
         {itemCount > 0 ? (
-          <div className="overflow-hidden rounded-xl border border-outline-variant bg-surface">
-            {node.children.map((child, index) => (
+          <div>
+            {node.children.map((child) => (
               <button
                 key={child.path}
                 type="button"
                 onClick={() => onOpenCategory(child.path)}
-                className={`flex min-h-[44px] w-full items-center gap-[9px] px-3 py-2 text-start transition-colors hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${index > 0 ? 'border-t border-outline-variant/70' : ''}`}
+                className="flex min-h-11 w-full items-center gap-[10px] py-1 text-start transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:min-h-0"
               >
-                <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
-                  <Folder size={14} />
-                </span>
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-on-surface">{child.name}</span>
-                <ChevronLeft size={16} className="shrink-0 text-on-variant" />
+                <Folder size={16} className="shrink-0 text-on-variant" />
+                <span className="min-w-0 flex-1 truncate text-sm text-on-surface">{child.name}</span>
               </button>
             ))}
-            {node.books.map((book, index) => (
+            {node.books.map((book) => (
               <button
-                key={book.id}
+                key={String(book.id)}
                 type="button"
                 onClick={() => onSelectBook(book)}
                 onDoubleClick={(event) => {
                   event.stopPropagation();
                   onOpenBook(book);
                 }}
-                className={`flex min-h-[44px] w-full items-center gap-[9px] px-3 py-2 text-start transition-colors hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${node.children.length + index > 0 ? 'border-t border-outline-variant/70' : ''}`}
+                className="flex min-h-11 w-full items-center gap-[10px] py-1 text-start transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:min-h-0"
               >
-                <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container">
-                  <BookText size={14} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-on-surface">{book.title}</span>
-                  {book.author?.trim() && <span className="block truncate text-xs text-on-variant">{book.author}</span>}
+                <FileText size={16} className="shrink-0 text-on-variant" />
+                <span className="min-w-0 flex-1 truncate text-sm text-on-surface">
+                  {book.title}
+                  {book.author?.trim() && <span className="ms-2 text-on-variant">{book.author.trim()}</span>}
                 </span>
               </button>
             ))}
           </div>
         ) : (
-          <p className="rounded-xl border border-outline-variant px-3 py-8 text-center text-sm text-on-variant">אין פריטים בתיקייה זו.</p>
+          <p className="py-1 text-sm text-on-variant">אין פריטים בתיקייה זו.</p>
         )}
       </div>
       <div className="flex shrink-0 justify-end border-t border-outline-variant px-3 py-2">
@@ -932,9 +937,11 @@ export default function LibraryBrowser() {
   }, []);
 
   const node = library?.nodes.get(path) ?? library?.root;
-  const previewCategoryNode = previewCategoryPath ? library?.nodes.get(previewCategoryPath) ?? null : null;
+  // מקור: השורש (נתיב ריק) הוא קטגוריה לכל דבר ומוצג בתצוגה המקדימה כשהוא היעד;
+  // הבדיקה היא ל-null ולא לאמת כדי לאפשר גם נתיב ריק.
+  const previewCategoryNode = previewCategoryPath !== null ? library?.nodes.get(previewCategoryPath) ?? null : null;
   const infoCategoryNode = infoCategoryPath ? library?.nodes.get(infoCategoryPath) ?? null : null;
-  const previewCategoryParentPath = previewCategoryPath ? getLibraryCategoryParentPath(previewCategoryPath) : '';
+  const previewCategoryParentPath = previewCategoryPath !== null ? getLibraryCategoryParentPath(previewCategoryPath) : '';
   const categoryName = path ? path.split('/').slice(-1)[0] : '';
   const chrome = resolveLibraryChromeLayout({
     topBarHeight,
@@ -1004,15 +1011,31 @@ export default function LibraryBrowser() {
   // במקור: סינון נושאים פעיל מסתיר את קבוצת התיקיות
   const displayCategories = selectedTopics.length ? [] : (results?.categories ?? []);
 
+  // מקור (SearchBooks ו־SelectTopics ב־library_bloc.dart): כשמתקבלות תוצאות
+  // איתור נבחר הספר הראשון לתצוגה מקדימה (העדפה לספר טקסט על פני PDF), ובחירת
+  // נושאים מעדכנת את התצוגה לספר הראשון ברשימה המסוננת; תוצאות ריקות מנקות
+  // את תצוגת הספר. כשאין תוצאות (אין שאילתה) המצב הקיים אינו נוגע — במקור
+  // previewBook אינו נוגע מחוץ לחיפוש.
+  useEffect(() => {
+    if (!settings.showBookPreview || !results) return;
+    const list = selectedTopics.length ? (filteredBooks ?? []) : results.books;
+    setPreviewBook(pickFirstPreviewBook(list));
+  }, [results, filteredBooks, selectedTopics, settings.showBookPreview]);
+
   const navigateToPath = useCallback((nextPath: string) => {
     const nextHistory = visitLibraryPath(libraryHistoryRef.current, nextPath);
     libraryHistoryRef.current = nextHistory;
     setLibraryHistory(nextHistory);
     setPath(nextPath);
-    setPreviewBook(null);
-    setPreviewCategoryPath(null);
+    // מקור (NavigateToCategory ב־library_bloc.dart): ניווט לקטגוריה חדשה מציג
+    // אותה בתצוגה המקדימה; ניווט לאותה קטגוריה עצמה מנקה את תצוגת הקטגוריה.
+    // תצוגת ספר קיימת אינה נמחקת — במקור previewBook אינו נוגע בניווט.
+    if (settings.showBookPreview) {
+      if (nextPath !== path) setPreviewCategoryPath(nextPath);
+      else setPreviewCategoryPath(null);
+    }
     inputRef.current?.focus();
-  }, []);
+  }, [settings.showBookPreview, path]);
 
   const selectCategory = useCallback((categoryPath: string) => {
     if (settings.showBookPreview) {
@@ -1033,11 +1056,15 @@ export default function LibraryBrowser() {
     libraryHistoryRef.current = result.history;
     setLibraryHistory(result.history);
     setPath(result.path);
-    setPreviewBook(null);
-    setPreviewCategoryPath(null);
+    // מקור: חזרה/קדימה אינן קיימות בתוכנה; מיישרות כאן לכלל NavigateToCategory —
+    // יעד הניווט מוצג בתצוגה המקדימה כשהוא שונה מהנוכחי.
+    if (settings.showBookPreview) {
+      if (result.path !== path) setPreviewCategoryPath(result.path);
+      else setPreviewCategoryPath(null);
+    }
     listRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     requestAnimationFrame(() => inputRef.current?.focus());
-  }, [library]);
+  }, [library, settings.showBookPreview, path]);
 
   const goBack = useCallback(() => travelHistory('back'), [travelHistory]);
   const goForward = useCallback(() => travelHistory('forward'), [travelHistory]);
@@ -1048,9 +1075,10 @@ export default function LibraryBrowser() {
   }, [path, navigateToPath]);
 
   const goHome = useCallback(() => {
+    // מקור (NavigateToCategory): ניווט לשורש מציג את השורש בתצוגה המקדימה
+    // (דרך navigateToPath); תצוגת ספר אינה נמחקת בניווט.
     navigateToPath('');
     setQuery('');
-    setPreviewBook(null);
     setExpandedPaths(new Set());
     listRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     inputRef.current?.focus();
@@ -1817,13 +1845,17 @@ export default function LibraryBrowser() {
           </div>
 
           {/* ── חלונית תצוגה מקדימה ── */}
+          {/* מקור (calculateLibraryPreviewPaneWidths): רוחב 35% מהרוחב הפנוי בתצוגת
+              רשת ו־60% בתצוגת רשימה, מינימום 280 ומקסימום פחות 230 מהרוחב הפנוי; */}
           {previewCategoryNode && settings.showBookPreview && (
-            <aside className="flex max-h-[45vh] min-h-0 w-full max-w-none shrink-0 flex-col border-t border-outline-variant bg-surface lg:max-h-none lg:w-[390px] lg:max-w-[390px] lg:border-t-0 lg:border-r">
+            <aside className={`flex max-h-[45vh] min-h-0 w-full max-w-none shrink-0 flex-col border-t border-outline-variant bg-surface lg:max-h-none lg:min-w-[280px] lg:max-w-[calc(100%-230px)] lg:border-t-0 lg:border-r ${grid ? 'lg:w-[35%]' : 'lg:w-[60%]'}`}>
               <CategoryPreviewPanel
                 node={previewCategoryNode}
                 parentPath={previewCategoryParentPath}
                 onClose={() => setPreviewCategoryPath(null)}
-                onOpen={() => navigateToPath(previewCategoryNode.path)}
+                // מקור: הכפתור מוצג רק כשהתיקייה המוצגת אינה הפתוחה כעת
+                // (identical(category, currentCategory) ? null : ...)
+                onOpen={previewCategoryPath !== path ? () => navigateToPath(previewCategoryNode.path) : undefined}
                 onOpenCategory={navigateToPath}
                 onSelectBook={(book) => { setPreviewCategoryPath(null); setPreviewBook(book); }}
                 onOpenBook={openBook}
@@ -1831,9 +1863,10 @@ export default function LibraryBrowser() {
             </aside>
           )}
           {previewBook && settings.showBookPreview && (
-            <aside className="flex max-h-[45vh] min-h-0 w-full max-w-none shrink-0 flex-col border-t border-outline-variant bg-surface lg:max-h-none lg:w-[390px] lg:max-w-[390px] lg:border-t-0 lg:border-r">
+            <aside className={`flex max-h-[45vh] min-h-0 w-full max-w-none shrink-0 flex-col border-t border-outline-variant bg-surface lg:max-h-none lg:min-w-[280px] lg:max-w-[calc(100%-230px)] lg:border-t-0 lg:border-r ${grid ? 'lg:w-[35%]' : 'lg:w-[60%]'}`}>
               <div className="flex items-center gap-3 border-b border-outline-variant p-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container"><BookText size={20} /></div>
+                {/* מקור: אייקון הספר לפי bookFormatIcon — לספרי קטלוג רשמיים document_text */}
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sec-container text-on-sec-container"><FileText size={20} /></div>
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-base font-bold text-on-surface">{previewBook.title}</h2>
                   <p className="truncate text-xs text-on-variant">{[previewBook.author, previewBook.categoryPath].filter(Boolean).join(' · ')}</p>

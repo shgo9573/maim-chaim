@@ -67,3 +67,19 @@
 ## עדכון הקובץ
 
 לכל ריצה שמוסיפה כפתור חדש לא פעיל או מפעילה כפתור קיים — לעדכן כאן רשומה: מה נוסף/הופעל, מה עדיין חסר ולמה, וקישור למקור. כשכפתור הופך לפעיל במלואו יש להעביר את רשומתו לסעיף "הופעל" עם ה-commit והבדיקות.
+
+---
+
+## 6. כפתור «פתח תיקייה» בחלונית התצוגה המקדימה של קטגוריה — הותאם למקור (17.12)
+
+- **ערכים מדויקים מהמקור שהוחלו:** ActionButton.recommended = FilledButton של M3: גובה 40, ריפוד אופקי 16, רדיוס 8 (`AppTokens.roundedShape`), רקע `cs.primary`, כיתוב `cs.onPrimary` ב־labelLarge (14px, w500), אייקון 18px, פער אייקון–טקסט 8, ריחוף השהות onPrimary@8% (מומש ב־color-mix). מקור הכפתור: `lib/library/view/category_preview_panel.dart` (מוצג רק כשהתיקייה המוצגת אינה הפתוחה כעת — `onOpen != null`), עיצוב הכפתור: `lib/widgets/controls/action_buttons.dart`.
+- **מה עוד הותאם באותו מסך (17.12):** אייקון התיקייה 32px בצבע onSecondaryContainer בלי קופסה; כותרת titleLarge (22px bold); נתיב האב ב־cs.secondary עם מפריד ', ' (כמו `categoryParentPath`); שורת מונים ב־onSurfaceVariant 16px מתחת לכותרת; רשימת תוכן כשורות פשוטות (ריפוד אנכי 4, אייקון 16 onSurfaceVariant, פער 10, מחבר באותה שורה); רוחב החלונית 35% (רשת) / 60% (רשימה), מינימום 280, מקסימום פחות 230 (calculateLibraryPreviewPaneWidths); התצוגה עוקבת אחרי ניווט כמו NavigateToCategory ומציגה את הספר הראשון מתוצאות האיתור כמו SearchBooks.
+- **חריגות מתועדות (נשמרו בכוונה כדי לא לשבור פעולות אתר):** שורות התוכן באתר לחיצות (במקור לקריאה בלבד) — עם ריחוף onSurface@8% וגובה מגע 44 מתחת ל־lg; שורת «סגור תצוגה מקדימה» בתחתית (במקור הסגירה דרך כפתור המשבצת בלבד); הודעת «אין פריטים בתיקייה זו» (במקור רשימה ריקה בלבד).
+- **קבצי מקור:** [category_preview_panel.dart](https://github.com/Otzaria/otzaria/blob/dev/lib/library/view/category_preview_panel.dart), [action_buttons.dart](https://github.com/Otzaria/otzaria/blob/dev/lib/widgets/controls/action_buttons.dart), [app_tokens.dart](https://github.com/Otzaria/otzaria/blob/dev/lib/theme/app_tokens.dart).
+
+## 7. חלונית התצוגה המקדימה של ספר — פער מבני מול המקור (לתיעוד; לא מומש בריצה זו)
+
+- **מה המקור עושה:** BookPreviewPanel מציג את תוכן הספר עצמו (טאב טקסט או מציג PDF למסכת בבלי) עם סרגל צף (_PreviewToolbar): הגדל/הקטן טקסט (SquareIconButton.toolbar 48, אייקון 20, שקוף על surfaceContainerHigh, רדיוס 8, elevation 2), החלפת פורמט טקסט/PDF למסכת בבלי, ופתיחה בעיון; פתיחה גם בלחיצה כפולה; מצב ריק: אייקון עמוד 64px ב־secondary@30% + טקסט 16px onSurfaceVariant («בחר ספר או תיקייה לתצוגה מקדימה»).
+- **מה האתר עושה כיום:** חלונית תוכן־עניינים (רשת פרקים + מספר שורה + כפתור פתיחה) — עיצוב אתר ייחודי; אין סרגל צף ואין תצוגת תוכן הספר בתוך החלונית.
+- **למה טרם מומש:** תצוגת תוכן הספר בתוך החלונית דורשת חיבור רכיב הקריאה להצגה מקוצרת (בלי כרטיסיות/פאנלים) — שינוי רחב שדורש ריצה ייעודית ובדיקות; לא בוצע בריצה זו כדי לא לסכן את יציבות הקורא.
+- **קובץ מקור:** [book_preview_panel.dart](https://github.com/Otzaria/otzaria/blob/dev/lib/library/view/book_preview_panel.dart).
