@@ -6960,3 +6960,47 @@ Commits חדשים ב־main שנבדקו:
 2. Tooltip מעוצב משותף לכפתורי המידע (checkpoint 9.12) וחיבור heDesc/heShortDesc.
 3. המשך אימותי דפדפן מ־16.12: round-trip ב־/beta וב־/new, Preview, Workspaces, touch/RTL מקלדת.
 4. מחיקת cron כפול (Job 543060/549981) כשתתאפשר ניהול המשימות.
+
+## 18 בדצמבר 2026 — קבוצת «הפניות מעוגנות» בתפריט ההקשר של הקורא (LINKER עם עוגן-מילה)
+
+### נקודת הפתיחה ואימות התשתית
+- נקראו `idid.md` (הרשומות האחרונות ו«המשך מתועד») ו־`newbugs.md` — אין דיווחי מוצר פתוחים.
+- המפתח החדש נשמר ב־`.secrets/github_token` (600) והרשאת הכתיבה אומתה בשיטת ה-probe: יצירת ref זמני `_perm-check-tmp` החזירה 201 ומחיקתו 204.
+- `git fetch origin`: אין commits מקומיים שלא נדחפו; הענף המקומי קודם ב-fast-forward ל-`e29d9e6` (ריצת הבוקר של 17.12 — חלונית התצוגה המקדימה של הקטגוריה). Deploy Beta על `e29d9e6` — success (ריצה 50001601309).
+- הפער שנבחר מ«המשך מתועד» של 16.12 (פריטים 3–4, תחום קישורים פנימיים/הפניות — התחום המועדף בנוהל): קבוצת «הפניות מעוגנות» בתפריט ההקשר של הקורא לא מומשה, מפני ש-`getBookLinksFromDb` לא קורא את נתוני `link_anchor`/`baseProvenance`.
+
+### החוזה שאומת מול המקור (Otzaria/otzaria:dev, קריאה בלבד)
+- `lib/text_book/utils/reader_menu_entries.dart` (`groupParagraphLinks`/`_paragraphLinkGroup`, נשלף מהענף): קבוצה 0 = מקורות (SOURCE עם `declaredBase !== false`), קבוצה 1 = הפניות מעוגנות (LINKER עם `anchorStart != null` או `anchorSpans` לא ריקים בשורה המוצגת), קבוצה 2 = שאר הקישורים; SOURCE מחוץ למשפחה (`declaredBase == false`) נופל לקבוצת השאר; מפרידים בין קבוצות לא ריקות (`buildParagraphLinksMenuChildren`).
+- `lib/models/links.dart` (dev): `anchorStart/End` באוספי תווים-גלויים, הסוף אקסקלוסיבי; `anchorSpans` ממוינים לפי מיקום; `baseProvenance` 2/1/0; `declaredBase` null/false/true.
+- `lib/data/data_providers/database_library_provider.dart` (dev): `_anchorSelectColumns`/`_anchorJoinClause` — קריאה מותנית ל-`link_anchor` (PK (linkId, side, charStart), MIN charStart + charEnd/label לפי חוזה SQLite של שורת ה-MIN, spans כ-`start:end:label;...` ופענוח ב-`_parseAnchorSpans`); `_markDeclaredBaseSources` — `baseProvenance > 0` מצהיר, אחרת הכרעה לפי `_declaredBaseFamily` (book_base_text + default_commentator עם רקורסיה של אבות + אחים מצהירים, בלי העצמי; משפחה ריקה משאירה declaredBase לא מוגדר).
+
+### מימוש
+- `src/utils/readerLinkAnchorData.ts` (חדש, טהור): `parseLinkAnchorSpans` (פענוח spans כמו המקור, כולל תווית עם `:`, מיון לפי מיקום, דילוג על חלקים פגומים), `collectLinkAnchorSides` (קיבוץ לפי linkId ו-side עם נפילה לעוגן הראשון כש-spans חסרים), `computeDeclaredBaseFamily` (מקבילה מדויקת ל-CTE הרקורסיבי, בטוחה למעגלים), `resolveSourceDeclaredBase` (מקבילת `_markDeclaredBaseSources` לשורה בודדת).
+- `src/services/seforimDatabase.ts` — `getBookLinksFromDb` מעשיר את שורות הקישור בקריאה מותנית לפי יכולות הסכמה, בלי להניח שהטבלאות קיימות: שאילתת עוגנים מקובצת על `link_anchor` (רק כשהעמודות linkId/side/charStart קיימות), שאילתת `baseProvenance` מה-link (רק כשהעמודה קיימת), וחישוב `declaredBase` לשורות SOURCE עם משפחת בסיס מ-book_base_text/default_commentator. שיבוץ העוגן מודע-כיוון: outgoing → side 0, incoming → side 1; העוגן בצד השני מועבר כ-`linkedAnchorStart/End`. השדות עוברים ב-mappers של references/sources (ולא משנים חוזה קיים — תוספות אופציונליות בלבד); מסד בלי הטבלאות מחזיר בדיוק את הצורה הקודמת.
+- `src/types.ts` ו-`src/types/otzaria.ts`: `CommentaryLink` מורחב בשדות אופציונליים `anchorStart/anchorEnd/anchorLabel/anchorSpans/linkedAnchorStart/linkedAnchorEnd/declaredBase` (מקביל ל-Link של המקור).
+- `src/utils/readerReferenceContextMenu.ts`: `paragraphLinkGroupIndex` (מקבילת `_paragraphLinkGroup`, כולל נרמול סוגי חיבור עבריים), `partitionReaderReferenceLinks` ו-`partitionReaderSourceLinks` (חלוקה בשמירת סדר).
+- `src/components/BookViewer.tsx`: תת-התפריט «קישורים» מחלק את התשובה לקבוצות המקור — מקורות מוצהרים, הפניות מעוגנות, ושאר (כולל SOURCE שאינו מוצהר); גוף פריט ההפניה חולץ ל-`renderLinksSubmenuItem` המשותף לשתי הקבוצות; מפרידים רק בין קבוצות לא ריקות כמו `buildParagraphLinksMenuChildren`; סדר הפוקוס בפתיחה: מקורות → מעוגנות → שאר; בדיקת «אין קישורים» מתחשבת בקבוצה החדשה.
+- לא שונו: API/payload קיים, backend אחר, מנוע/שירות/חוזה חיפוש, Rust/Tantivy, PDF, שרת, DNS, פריסה. Otzaria נשאר לקריאה בלבד.
+
+### בדיקות
+- `test/frontend/readerLinkAnchorData.test.ts` (7 בדיקות): פענוח spans (מיון, תווית עם נקודותיים, חלקים פגומים), קיבוץ לפי linkId/side עם נפילה לעוגן הראשון ופסילת charStart שלילי, side לא-1 כצד מקור, משפחת בסיס טרנזיטיבית (רש״י↔גור אריה — מי שמצהיר על הספר עצמו אינו במשפחה שלו), מעגלים ומשפחה ריקה, והכרעת declaredBase לפי provenance/משפחה.
+- `test/frontend/readerReferenceContextMenu.test.ts` (+3): קיבוץ פסקה לפי הכללים (LINKER עם/בלי עוגן, עוגן בצד המקושר לבדו, סוג אחר עם עוגן, SOURCE עם declaredBase), חלוקת הפניות בשמירת סדר, והעברת SOURCE לא מוצהר לקבוצת השאר עם התנהגות זהה לקודם בלי נתוני provenance.
+- `npm run lint` — עבר. `npm run typecheck:frontend` — עבר. `npm run test:frontend` — **695 עברו, 0 נכשלו** (מ-685: +10). `npx vite build` — עבר (dist/index.html ~4,098kB).
+
+### אימות בדפדפן אמיתי (שרת production מקומי פורט 3000 + מסד מקומי; הטבלה והנתונים מקומיים בלבד ואינם נשלחים למאגר)
+- הוספה למסד המקומי (לא נשלח למאגר): טבלת `link_anchor` בסכימת המקור, סוג חיבור LINKER וארבעה קישורי בדיקה — יוצא מעוגן עם שני spans, יוצא עוגן-נקודה, נכנס מעוגן בצד המוצג, ונכנס עם עוגן רק בצד השני.
+- ה-API (`/api/books/1/links?line=1`) מחזיר עוגנים בדיוק לפי הצד המוצג: spans ממוינים עם תוויות, עוגן נקודה בלי end/label, `linkedAnchorStart` לעוגן הצד השני, ובלי שדות עוגן לקישור שאין לו עוגן בשורה המוצגת.
+- בראשית שורה א בקורא → לחיצה ימנית → תת-התפריט «קישורים»: שתי ההפניות המעוגנות (רש״י על בראשית וספר החינוך, תווית «אוטומטי» כמו TYPE_LABELS.LINKER) כקבוצה ראשונה, מפריד, ואז קישור ה-LINKER בלי עוגן בקבוצת השאר; ב-DOM נמדדו מפרידים בין קבוצות לא ריקות בלבד.
+- לחיצה על פריט מעוגן פתחה בפועל את רש״י על בראשית בטאב חדש (20 שורות רונדרו).
+- רש״י על בראשית שורה א (הצד השני): «מעבר למקור» וקבוצת המקורות נשמרו; העוגנים מתהפכים נכון לפי הצד — מבנה התפריט נמדד ב-DOM: [מקורות] מפריד [מעוגנות] מפריד [שאר].
+- נתיב הנפילה אומת אנד-טו-אנד: הסרת טבלת `link_anchor` מהמסד המקומי + הפעלת שרת חדשה → ה-API מחזיר את הקישורים בלי שדות עוגן בכלל (זהה למסד הפרודקשן), והתנהגות התפריט חוזרת למצב הקודם. הטבלה שוחזרה ואומתה.
+- אפס שגיאות עמוד/קונסולה במהלך האימות.
+
+### המשך מתועד
+1. הדגשת העוגן בטקסט היעד בעת פתיחת הפניה מעוגנת (linkedAnchorStart/End — הטווח המצוטט בתוך קטע היעד), כמו תצוגת קישור הפאנל במקור; וכן הדגשת טווח העוגן בשורה המוצגת (anchorSpans) בהתאם ל-insertion של המקור.
+2. הצגת אות הסימון המודפסת (anchorLabel) בפריט התפריט ובסמני העוגנים, אם המקור מציג אותה.
+3. המשך checkpoint 17.12: חלונית תצוגת הספר בתוך חלונית התצוגה המקדימה + סרגל צף לפי book_preview_panel.dart, ומצב ריק מדויק.
+4. Tooltip מעוצב משותף לכפתורי המידע (checkpoint 9.12) וחיבור heDesc/heShortDesc.
+5. אימותי דפדפן שנותרו: round-trip ב-/beta וב-/new, Preview, Workspaces, touch/RTL מקלדת; וכן קישורים מתוך מפרש.
+6. טווחי index1End/index2End (link_range) — הקריאה המותנית לטווח רב-שורות ב-`getBookLinksFromDb` לפי אותה גישת יכולות-סכמה.
+7. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.
