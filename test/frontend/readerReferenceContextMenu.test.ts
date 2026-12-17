@@ -7,6 +7,9 @@ import {
   isReaderDependentTextLink,
   isReaderReferenceLink,
   isReaderSourceLink,
+  paragraphLinkGroupIndex,
+  partitionReaderReferenceLinks,
+  partitionReaderSourceLinks,
   selectReaderDirectSourceItem,
   visibleSourceMenuItems,
   readerConnectionTypeLabel,
@@ -227,4 +230,49 @@ test('groupReaderReferenceLinks labels source rows with the SOURCE category and 
   assert.equal(items[0].reference, 'בראשית, פרק א, א');
   assert.equal(items[0].preview, 'בראשית פרק א — טקסט המקור');
   assert.equal(items[1].line, 5);
+});
+
+test('paragraphLinkGroupIndex mirrors _paragraphLinkGroup of groupParagraphLinks', () => {
+  // LINKER עם עוגן בשורה המוצגת — קבוצת ההפניות המעוגנות (1):
+  assert.equal(paragraphLinkGroupIndex({ category: 'LINKER', anchorStart: 4 }), 1);
+  assert.equal(paragraphLinkGroupIndex({ category: 'linker', anchorSpans: [{ start: 2 }] }), 1);
+  // LINKER בלי עוגן בשורה המוצגת — שאר הקישורים (2); עוגן בצד המקושר לבדו
+  // (linkedAnchorStart) אינו מוכיח ציטוט כאן:
+  assert.equal(paragraphLinkGroupIndex({ category: 'LINKER' }), 2);
+  assert.equal(paragraphLinkGroupIndex({ category: 'LINKER', linkedAnchorStart: 3 }), 2);
+  // סוג אחר עם עוגן — אינו הפניה מעוגנת:
+  assert.equal(paragraphLinkGroupIndex({ category: 'REFERENCE', anchorStart: 4 }), 2);
+  assert.equal(paragraphLinkGroupIndex({ category: 'ציטוט אוטומטי', anchorSpans: [{ start: 1 }] }), 2);
+  // SOURCE — קבוצת המקורות (0), אלא אם declaredBase=false ואז שאר הקישורים (2):
+  assert.equal(paragraphLinkGroupIndex({ category: 'SOURCE' }), 0);
+  assert.equal(paragraphLinkGroupIndex({ category: 'SOURCE', declaredBase: true }), 0);
+  assert.equal(paragraphLinkGroupIndex({ category: 'SOURCE', declaredBase: undefined }), 0);
+  assert.equal(paragraphLinkGroupIndex({ category: 'SOURCE', declaredBase: false }), 2);
+  assert.equal(paragraphLinkGroupIndex({ category: 'מקור', declaredBase: false }), 2);
+});
+
+test('partitionReaderReferenceLinks splits anchored LINKER entries and preserves order', () => {
+  const anchoredA = link('בראשית', 3, 'LINKER', 'א');
+  (anchoredA as CommentaryLink).anchorStart = 4;
+  const other = link('שמות', 7, 'QUOTATION', 'ב');
+  const anchoredB = link('ויקרא', 2, 'LINKER', 'ג');
+  (anchoredB as CommentaryLink).anchorSpans = [{ start: 1 }, { start: 9, end: 12, label: 'ב' }];
+  const plain = link('במדבר', 1, 'REFERENCE', 'ד');
+  const parts = partitionReaderReferenceLinks([anchoredA, other, anchoredB, plain]);
+  assert.deepEqual(parts.anchored, [anchoredA, anchoredB]);
+  assert.deepEqual(parts.others, [other, plain]);
+});
+
+test('partitionReaderSourceLinks moves SOURCE rows outside the declared base family to the rest group', () => {
+  const declared = link('בראשית', 1, 'SOURCE', 'א');
+  const undeclared = link('תהילים', 9, 'SOURCE', 'ב');
+  (undeclared as CommentaryLink).declaredBase = false;
+  const parts = partitionReaderSourceLinks([declared, undeclared]);
+  assert.deepEqual(parts.declared, [declared]);
+  assert.deepEqual(parts.undeclared, [undeclared]);
+  // בלי נתוני provenance — הכל בקבוצת המקורות, בדיוק כמצב קודם:
+  const noProvenance: CommentaryLink = { ...undeclared, declaredBase: undefined };
+  const legacy = partitionReaderSourceLinks([declared, noProvenance]);
+  assert.deepEqual(legacy.declared.length, 2);
+  assert.deepEqual(legacy.undeclared, []);
 });

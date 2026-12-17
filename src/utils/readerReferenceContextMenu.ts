@@ -127,6 +127,55 @@ export function isReaderSourceLink(
   return normalizeConnectionType(category) === 'SOURCE';
 }
 
+/** Mirrors _paragraphLinkGroup (reader_menu_entries.dart groupParagraphLinks):
+ * 0 = sources group, 1 = anchored references (LINKER citing the displayed line
+ * via anchorStart/anchorSpans), 2 = rest. A SOURCE whose target is outside the
+ * declared base family (declaredBase === false) falls to the rest group; with
+ * no provenance data (undefined) it stays a source, like the source's null. */
+export function paragraphLinkGroupIndex(
+  link: Pick<CommentaryLink, 'category' | 'anchorStart' | 'anchorSpans' | 'declaredBase'>,
+): 0 | 1 | 2 {
+  const type = normalizeConnectionType(link.category);
+  if (type === 'SOURCE') return link.declaredBase === false ? 2 : 0;
+  // עוגן בצד המקושר לבדו אינו מוכיח שהפסקה הנוכחית מצטטת את היעד.
+  const citesHere = type === 'LINKER' &&
+    (link.anchorStart != null || (link.anchorSpans?.length ?? 0) > 0);
+  return citesHere ? 1 : 2;
+}
+
+/** Splits the references array into anchored LINKER entries (group 1) and the
+ * rest (group 2), preserving the original order inside each group. */
+export function partitionReaderReferenceLinks(
+  links: readonly CommentaryLink[],
+): {
+  anchored: CommentaryLink[];
+  others: CommentaryLink[];
+} {
+  const anchored: CommentaryLink[] = [];
+  const others: CommentaryLink[] = [];
+  for (const link of links) {
+    (paragraphLinkGroupIndex(link) === 1 ? anchored : others).push(link);
+  }
+  return { anchored, others };
+}
+
+/** Splits the sources array: SOURCE rows whose target is outside the declared
+ * base family (declaredBase === false) belong to the rest group of the links
+ * submenu instead of the sources group. */
+export function partitionReaderSourceLinks(
+  links: readonly CommentaryLink[],
+): {
+  declared: CommentaryLink[];
+  undeclared: CommentaryLink[];
+} {
+  const declared: CommentaryLink[] = [];
+  const undeclared: CommentaryLink[] = [];
+  for (const link of links) {
+    (paragraphLinkGroupIndex(link) === 0 ? declared : undeclared).push(link);
+  }
+  return { declared, undeclared };
+}
+
 export function readerConnectionTypeLabel(category: string | undefined): string {
   const raw = (category ?? '').trim();
   const normalized = normalizeConnectionType(raw);

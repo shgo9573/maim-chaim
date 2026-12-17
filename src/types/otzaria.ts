@@ -49,6 +49,17 @@ export interface CommentaryLink {
   text: string;
   dibburHamatchil?: string;
   isLineMatch?: boolean;
+  /** עוגן-מילה בשורה המוצגת מטבלת link_anchor — אופסט תווים-גלויים, הסוף אקסקלוסיבי. */
+  anchorStart?: number;
+  anchorEnd?: number;
+  anchorLabel?: string;
+  /** כל עוגני הקישור בשורה המוצגת, ממוינים לפי מיקום (מקביל Link.anchorSpans). */
+  anchorSpans?: Array<{ start: number; end?: number; label?: string }>;
+  /** עוגן בצד המקושר — הטווח המצוטט בתוך קטע היעד. */
+  linkedAnchorStart?: number;
+  linkedAnchorEnd?: number;
+  /** עדות לקשר SOURCE (מקביל Link.declaredBase): false = יעד מחוץ למשפחת הבסיס המוצהרת. */
+  declaredBase?: boolean;
 }
 
 export interface BookFacetCount {

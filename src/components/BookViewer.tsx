@@ -25,7 +25,7 @@ import { decorateReaderLineWithAnchors, mergeReaderAnchorLinks, parseReaderAncho
 
 import { findUniqueReaderCommentaryBook, groupReaderCommentaryLinks } from '../utils/readerCommentaryContextMenu';
 import { allCommentatorsVisible, paragraphCommentatorGroups, paragraphCommentatorNames, setCommentatorsVisibility, type ReaderCommentatorGroup } from '../utils/readerCommentatorsSelectionMenu';
-import { groupReaderReferenceLinks, readerMenuTargetUnavailableReason, resolveReaderMenuTargetBook, selectReaderDirectSourceItem, visibleSourceMenuItems } from '../utils/readerReferenceContextMenu';
+import { groupReaderReferenceLinks, partitionReaderReferenceLinks, partitionReaderSourceLinks, readerMenuTargetUnavailableReason, resolveReaderMenuTargetBook, selectReaderDirectSourceItem, visibleSourceMenuItems } from '../utils/readerReferenceContextMenu';
 import { findAcronymMatches, getReaderWordAtPoint, isLikelyAcronym, summarizeAcronymMeaning } from '../utils/readerAcronymLookup';
 import { getReaderDictionaryLookupQuery } from '../utils/readerDictionaryContextMenu';
 import ReaderContextIconRow from './ReaderContextIconRow';
@@ -273,6 +273,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const [commentatorsFilterSignal, setCommentatorsFilterSignal] = useState(0);
   const [referenceMenuExpanded, setReferenceMenuExpanded] = useState(false);
   const [referenceMenuItems, setReferenceMenuItems] = useState<ReturnType<typeof groupReaderReferenceLinks>>([]);
+  const [anchoredReferenceItems, setAnchoredReferenceItems] = useState<ReturnType<typeof groupReaderReferenceLinks>>([]);
   // מקורות השורה (SOURCE) — מקביל ל-sourceEntries/displayedSourceLink במקור.
   const [sourceMenuItems, setSourceMenuItems] = useState<ReturnType<typeof groupReaderReferenceLinks>>([]);
   const [acronymMenuExpanded, setAcronymMenuExpanded] = useState(false);
@@ -1356,11 +1357,79 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
   const visibleSourceItems = contextMenu
     ? visibleSourceMenuItems(sourceMenuItems, sourceMenuDirectItem?.key)
     : [];
-  // הפריט הראשון שאפשר לפתוח — בקבוצת המקורות ואז בהפניות — מקבל את הפוקוס בפתיחת תת-התפריט.
-  const firstAvailableReferenceKey = [...visibleSourceItems, ...referenceMenuItems].find((item) => {
+  // הפריט הראשון שאפשר לפתוח — בקבוצת המקורות, אחר כך ההפניות המעוגנות ואז השאר — מקבל את הפוקוס בפתיחת תת-התפריט.
+  const firstAvailableReferenceKey = [...visibleSourceItems, ...anchoredReferenceItems, ...referenceMenuItems].find((item) => {
     const book = resolveReferenceBook(item);
     return !libraryLoading && Boolean(book) && !isExcludedBook(book);
   })?.key;
+
+  // פריט יחיד בתת-התפריט «קישורים» — מקביל ל-buildLinkContextMenuEntry במקור.
+  // משמש בין השאר את קבוצת ההפניות המעוגנות ואת קבוצת השאר כאחד.
+  const renderLinksSubmenuItem = (item: (typeof referenceMenuItems)[number]) => {
+    const targetBook = resolveReferenceBook(item);
+    const unavailableReason = libraryLoading
+      ? 'טוען את פרטי הספרייה'
+      : !targetBook
+        ? 'לא ניתן לפתוח: שם הספר אינו ייחודי בקטלוג או שהספר אינו זמין'
+        : isExcludedBook(targetBook)
+          ? EXCLUDED_BOOK_NOTICE
+          : '';
+    const referenceLabel = item.reference || ('שורה ' + item.line);
+    const openReference = () => {
+      if (!targetBook || unavailableReason) return;
+      setContextMenu(null);
+      setCommentaryMenuExpanded(false);
+      setReferenceMenuExpanded(false);
+      openBookInNewTab(targetBook, item.line);
+    };
+    const openReferenceInBackground = () => {
+      if (!targetBook || unavailableReason) return;
+      setContextMenu(null);
+      setCommentaryMenuExpanded(false);
+      setReferenceMenuExpanded(false);
+      openBookInBackground(targetBook, item.line);
+    };
+    return (
+      <ReaderLinkPreview
+        key={item.key}
+        title={item.title}
+        subtitle={item.categoryLabel}
+        reference={referenceLabel}
+        preview={targetBook && !isExcludedBook(targetBook) ? item.preview : ''}
+        onOpen={openReference}
+        onOpenInBackground={openReferenceInBackground}
+      >
+        <button
+          ref={item.key === firstAvailableReferenceKey ? referenceMenuFirstItemRef : undefined}
+          type="button"
+          role="menuitem"
+          disabled={Boolean(unavailableReason)}
+          title={unavailableReason || item.preview || item.title}
+          aria-label={item.title + ', ' + item.categoryLabel + ', ' + referenceLabel}
+          className="flex w-full items-start gap-2 rounded-lg px-3 py-2 text-right hover:bg-surface-3 focus:bg-surface-3 focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || !event.shiftKey) return;
+            event.preventDefault();
+            openReferenceInBackground();
+          }}
+          onClick={openReference}
+        >
+          <Link2 size={18} className="mt-0.5 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate">{item.title}</span>
+            <span className="block text-xs text-on-variant">
+              {item.categoryLabel} · {referenceLabel}
+            </span>
+            {item.preview && (
+              <span className="mt-0.5 block line-clamp-2 text-xs text-on-variant">
+                {item.preview}
+              </span>
+            )}
+          </span>
+        </button>
+      </ReaderLinkPreview>
+    );
+  };
 
   const addMarkAt = (lineIndex: number) => {
     const line = lines.find((item) => item.lineIndex === lineIndex);
@@ -1786,14 +1855,22 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
     setCommentaryMenuItems([]);
     setCommentaryMenuGroups([]);
     setReferenceMenuItems([]);
+    setAnchoredReferenceItems([]);
     setSourceMenuItems([]);
     try {
       const response = await api.links(tab.bookId, line);
       if (requestId !== commentaryMenuRequestRef.current) return;
       setCommentaryMenuItems(groupReaderCommentaryLinks(response.links ?? []));
       setCommentaryMenuGroups(paragraphCommentatorGroups(response.links ?? []));
-      setReferenceMenuItems(groupReaderReferenceLinks(response.references ?? []));
-      setSourceMenuItems(groupReaderReferenceLinks(response.sources ?? []));
+      // קבוצות התפריט לפי groupParagraphLinks במקור: מקורות, הפניות מעוגנות
+      // (LINKER עם עוגן בשורה המוצגת) ושאר הקישורים. SOURCE שיעדו מחוץ
+      // למשפחת הבסיס המוצהרת (declaredBase=false) עובר לקבוצת השאר, כמו במקור;
+      // בלי נתוני provenance (undefined) הוא נשאר בקבוצת המקורות כקודם.
+      const referenceParts = partitionReaderReferenceLinks(response.references ?? []);
+      const sourceParts = partitionReaderSourceLinks(response.sources ?? []);
+      setAnchoredReferenceItems(groupReaderReferenceLinks(referenceParts.anchored));
+      setReferenceMenuItems(groupReaderReferenceLinks([...referenceParts.others, ...sourceParts.undeclared]));
+      setSourceMenuItems(groupReaderReferenceLinks(sourceParts.declared));
       setCommentaryMenuStatus('loaded');
     } catch {
       if (requestId !== commentaryMenuRequestRef.current) return;
@@ -3120,7 +3197,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                     </button>
                   </>
                 )}
-                {commentaryMenuStatus === 'loaded' && referenceMenuItems.length === 0 && visibleSourceItems.length === 0 && (
+                {commentaryMenuStatus === 'loaded' && referenceMenuItems.length === 0 && anchoredReferenceItems.length === 0 && visibleSourceItems.length === 0 && (
                   <div role="presentation" className="px-3 py-2 text-xs text-on-variant">
                     אין קישורים לקטע זה
                   </div>
@@ -3180,74 +3257,17 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
                     </ReaderLinkPreview>
                   );
                 })}
-                {commentaryMenuStatus === 'loaded' && visibleSourceItems.length > 0 && referenceMenuItems.length > 0 && (
+                {commentaryMenuStatus === 'loaded' && visibleSourceItems.length > 0 && anchoredReferenceItems.length > 0 && (
                   <div role="separator" className="my-1 border-t border-outline-variant" />
                 )}
-                {commentaryMenuStatus === 'loaded' && referenceMenuItems.map((item) => {
-                  const targetBook = resolveReferenceBook(item);
-                  const unavailableReason = libraryLoading
-                    ? 'טוען את פרטי הספרייה'
-                    : !targetBook
-                      ? 'לא ניתן לפתוח: שם הספר אינו ייחודי בקטלוג או שהספר אינו זמין'
-                      : isExcludedBook(targetBook)
-                        ? EXCLUDED_BOOK_NOTICE
-                        : '';
-                  const referenceLabel = item.reference || ('שורה ' + item.line);
-                  const openReference = () => {
-                    if (!targetBook || unavailableReason) return;
-                    setContextMenu(null);
-                    setCommentaryMenuExpanded(false);
-                    setReferenceMenuExpanded(false);
-                    openBookInNewTab(targetBook, item.line);
-                  };
-                  const openReferenceInBackground = () => {
-                    if (!targetBook || unavailableReason) return;
-                    setContextMenu(null);
-                    setCommentaryMenuExpanded(false);
-                    setReferenceMenuExpanded(false);
-                    openBookInBackground(targetBook, item.line);
-                  };
-                  return (
-                    <ReaderLinkPreview
-                      key={item.key}
-                      title={item.title}
-                      subtitle={item.categoryLabel}
-                      reference={referenceLabel}
-                      preview={targetBook && !isExcludedBook(targetBook) ? item.preview : ''}
-                      onOpen={openReference}
-                      onOpenInBackground={openReferenceInBackground}
-                    >
-                      <button
-                        ref={item.key === firstAvailableReferenceKey ? referenceMenuFirstItemRef : undefined}
-                        type="button"
-                        role="menuitem"
-                        disabled={Boolean(unavailableReason)}
-                        title={unavailableReason || item.preview || item.title}
-                        aria-label={item.title + ', ' + item.categoryLabel + ', ' + referenceLabel}
-                        className="flex w-full items-start gap-2 rounded-lg px-3 py-2 text-right hover:bg-surface-3 focus:bg-surface-3 focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
-                        onKeyDown={(event) => {
-                          if (event.key !== 'Enter' || !event.shiftKey) return;
-                          event.preventDefault();
-                          openReferenceInBackground();
-                        }}
-                        onClick={openReference}
-                      >
-                        <Link2 size={18} className="mt-0.5 shrink-0" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate">{item.title}</span>
-                          <span className="block text-xs text-on-variant">
-                            {item.categoryLabel} · {referenceLabel}
-                          </span>
-                          {item.preview && (
-                            <span className="mt-0.5 block line-clamp-2 text-xs text-on-variant">
-                              {item.preview}
-                            </span>
-                          )}
-                        </span>
-                      </button>
-                    </ReaderLinkPreview>
-                  );
-                })}
+                {/* קבוצת ההפניות המעוגנות — קבוצה 1 ב-groupParagraphLinks במקור:
+                    קישורי LINKER שיש להם עוגן-מילה בשורה המוצגת; מפרידים בין
+                    הקבוצות כמו buildParagraphLinksMenuChildren במקור. */}
+                {commentaryMenuStatus === 'loaded' && anchoredReferenceItems.map((item) => renderLinksSubmenuItem(item))}
+                {commentaryMenuStatus === 'loaded' && (visibleSourceItems.length > 0 || anchoredReferenceItems.length > 0) && referenceMenuItems.length > 0 && (
+                  <div role="separator" className="my-1 border-t border-outline-variant" />
+                )}
+                {commentaryMenuStatus === 'loaded' && referenceMenuItems.map((item) => renderLinksSubmenuItem(item))}
               </div>
             )}
 

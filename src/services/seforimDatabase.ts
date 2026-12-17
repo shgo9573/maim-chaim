@@ -8,6 +8,7 @@ import { buildComprehensiveCatalog } from '../data/catalogGenerator.js';
 import { sysLogger } from './logger.js';
 import { sortCommentariesByGeneration } from '../utils/generationOrder.js';
 import { isReaderDependentTextLink, isReaderReferenceLink, isReaderSourceLink } from '../utils/readerReferenceContextMenu.js';
+import { collectLinkAnchorSides, computeDeclaredBaseFamily, resolveSourceDeclaredBase, type LinkAnchorRow, type LinkAnchorSides, type LinkAnchorSpan } from '../utils/readerLinkAnchorData.js';
 import { stripNikud } from '../utils/gematria.js';
 import { buildHebrewSearchRegex, extractSearchSnippet } from '../utils/searchHelpers.js';
 
@@ -1251,7 +1252,10 @@ export function getBookLinksFromDb(
         alias + 'c.' + quoteIdentifier(splitContentIdCol!) + ' = ' + alias + '.' + quoteIdentifier('id')
       : '';
 
-    let linkRows: Array<{
+    // שורת קישור מועשרת: עוגני-מילה (link_anchor) ועדות בסיס (baseProvenance/
+    // declaredBase) — מקביל ל-Link של המקור. כל השדות אופציונליים: מסד בלי
+    // הטבלאות/העמודות ממשיך להחזיר בדיוק את הצורה הקודמת (קריאה מותנית).
+    type EnrichedLinkRow = {
       id: number;
       targetBookId: number | string;
       connectionType?: string;
@@ -1263,7 +1267,16 @@ export function getBookLinksFromDb(
       linkEnd?: unknown;
       orderIndex?: number;
       direction: 'outgoing' | 'incoming';
-    }> = [];
+      anchorStart?: number;
+      anchorEnd?: number;
+      anchorLabel?: string;
+      anchorSpans?: LinkAnchorSpan[];
+      linkedAnchorStart?: number;
+      linkedAnchorEnd?: number;
+      declaredBase?: boolean;
+    };
+
+    let linkRows: EnrichedLinkRow[] = [];
 
     const connectionTypeExpr = linkCols.includes('connectionTypeId')
       ? 'ct.name'
@@ -1277,19 +1290,7 @@ export function getBookLinksFromDb(
     if (hasSourceLineId && hasTargetLineId && linkCols.includes('sourceBookId') && linkCols.includes('targetBookId')) {
       // Current schema: direct line-ID links. Query both directions so commentary
       // orientation does not hide valid links when the current line is the target.
-      linkRows = queryAll<{
-        id: number;
-        targetBookId: number | string;
-        connectionType?: string;
-        targetBookTitle: string;
-        targetText: unknown;
-        targetLineIndex: number;
-        targetHeRef: string | null;
-        linkStart?: unknown;
-        linkEnd?: unknown;
-        orderIndex?: number;
-        direction: 'outgoing' | 'incoming';
-      }>([
+      linkRows = queryAll<EnrichedLinkRow>([
         'SELECT l.id, ' + connectionTypeExpr + ' AS connectionType, b.id AS targetBookId, ' + linkStartExpr + ' AS linkStart, ' + linkEndExpr + ' AS linkEnd, \'outgoing\' AS direction,',
         '       b.title AS targetBookTitle, ' + lineTextExpr('tl') + ' AS targetText,',
         '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex AS orderIndex',
@@ -1317,19 +1318,7 @@ export function getBookLinksFromDb(
       const legacyConnectionTypeExpr = legacyConnectionTypeCol
         ? 'l.' + quoteIdentifier(legacyConnectionTypeCol)
         : 'NULL';
-      linkRows = queryAll<{
-        id: number;
-        targetBookId: number | string;
-        connectionType?: string;
-        targetBookTitle: string;
-        targetText: unknown;
-        targetLineIndex: number;
-        targetHeRef: string | null;
-        linkStart?: unknown;
-        linkEnd?: unknown;
-        orderIndex?: number;
-        direction: 'outgoing' | 'incoming';
-      }>([
+      linkRows = queryAll<EnrichedLinkRow>([
         'SELECT l.id, ' + legacyConnectionTypeExpr + ' AS connectionType, \'incoming\' AS direction,',
         '       b.title AS targetBookTitle, ' + lineTextExpr('tl') + ' AS targetText,',
         '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex AS orderIndex',
@@ -1360,6 +1349,110 @@ export function getBookLinksFromDb(
       ...r,
       targetText: decodeStoredLineContent(r.targetText, useSplitContent),
     }));
+
+    // העשרת עוגני-מילה ועדות בסיס — מקביל ל-_anchorSelectColumns/_anchorJoinClause
+    // ול-_markDeclaredBaseSources במקור. קריאה מותנית לפי יכולות הסכימה: מסד בלי
+    // link_anchor/baseProvenance ממשיך בדיוק כקודם, בלי להניח שהטבלאות קיימות.
+    const linkIdCol = linkCols.find(c => /^id$/i.test(c));
+    const linkIds = Array.from(new Set(decodedRows.map(r => Number(r.id)).filter(n => Number.isSafeInteger(n))));
+    const anchorCols = getTableColumns('link_anchor');
+    const anchorLinkIdCol = anchorCols.find(c => /^linkid$/i.test(c));
+    const anchorSideCol = anchorCols.find(c => /^side$/i.test(c));
+    const anchorStartCol = anchorCols.find(c => /^charstart$/i.test(c));
+    const anchorEndCol = anchorCols.find(c => /^charend$/i.test(c));
+    const anchorLabelCol = anchorCols.find(c => /^label$/i.test(c));
+    const anchorIdIndex = new Map<string, LinkAnchorSides>();
+    if (linkIdCol && anchorLinkIdCol && anchorSideCol && anchorStartCol && linkIds.length > 0) {
+      try {
+        const anchorPlaceholders = linkIds.map(() => '?').join(',');
+        const anchorRows = queryAll<LinkAnchorRow>(
+          'SELECT ' + quoteIdentifier(anchorLinkIdCol) + ' AS linkId, ' + quoteIdentifier(anchorSideCol) + ' AS side, ' +
+          'MIN(' + quoteIdentifier(anchorStartCol) + ') AS charStart, ' +
+          (anchorEndCol ? quoteIdentifier(anchorEndCol) : 'NULL') + ' AS charEnd, ' +
+          (anchorLabelCol ? quoteIdentifier(anchorLabelCol) : 'NULL') + ' AS label, ' +
+          'GROUP_CONCAT(CAST(' + quoteIdentifier(anchorStartCol) + ' AS TEXT) || \':\' || COALESCE(CAST(' + (anchorEndCol ? quoteIdentifier(anchorEndCol) : 'NULL') + ' AS TEXT), \'\') || \':\' || COALESCE(' + (anchorLabelCol ? quoteIdentifier(anchorLabelCol) : 'NULL') + ', \'\'), \';\') AS spans ' +
+          'FROM link_anchor WHERE ' + quoteIdentifier(anchorLinkIdCol) + ' IN (' + anchorPlaceholders + ') ' +
+          'GROUP BY ' + quoteIdentifier(anchorLinkIdCol) + ', ' + quoteIdentifier(anchorSideCol),
+          linkIds
+        );
+        for (const [key, sides] of collectLinkAnchorSides(anchorRows)) anchorIdIndex.set(key, sides);
+      } catch {
+        // מסד ישן/חלקי — קישורים בלי עוגנים, בדיוק כמו סביבה בלי הטבלה.
+      }
+    }
+    for (const row of decodedRows) {
+      const sides = anchorIdIndex.get(String(row.id));
+      if (!sides) continue;
+      const displayedSide = row.direction === 'outgoing' ? 0 : 1;
+      const here = sides[displayedSide];
+      const linked = sides[displayedSide === 0 ? 1 : 0];
+      const firstHere = here?.[0];
+      if (firstHere) {
+        row.anchorStart = firstHere.start;
+        if (firstHere.end != null) row.anchorEnd = firstHere.end;
+        if (firstHere.label) row.anchorLabel = firstHere.label;
+        row.anchorSpans = here;
+      }
+      const firstLinked = linked?.[0];
+      if (firstLinked) {
+        row.linkedAnchorStart = firstLinked.start;
+        if (firstLinked.end != null) row.linkedAnchorEnd = firstLinked.end;
+      }
+    }
+
+    const baseProvenanceCol = linkCols.find(c => /^baseProvenance$/i.test(c));
+    const provenanceByLink = new Map<string, number>();
+    if (linkIdCol && baseProvenanceCol && linkIds.length > 0) {
+      try {
+        const provenancePlaceholders = linkIds.map(() => '?').join(',');
+        const provenanceRows = queryAll<{ id: unknown; bp: unknown }>(
+          'SELECT ' + quoteIdentifier(linkIdCol) + ' AS id, ' + quoteIdentifier(baseProvenanceCol) + ' AS bp ' +
+          'FROM link WHERE ' + quoteIdentifier(linkIdCol) + ' IN (' + provenancePlaceholders + ')',
+          linkIds
+        );
+        for (const row of provenanceRows) {
+          const bp = Number(row.bp);
+          if (Number.isFinite(bp)) provenanceByLink.set(String(row.id), bp);
+        }
+      } catch {
+        // בלי עמודת provenance — אין הצהרת בסיס, כמו המקור עם 0.
+      }
+    }
+    // משפחת הבסיס המוצהרת (book_base_text + default_commentator) — נחשבת רק כשיש
+    // שורת SOURCE בלי provenance חיובי שצריכה הכרעה לפי שיוך למשפחה.
+    let declaredBaseFamilyCache: Set<string> | undefined;
+    const declaredBaseFamily = (): Set<string> => {
+      if (!declaredBaseFamilyCache) {
+        const edges: Array<{ bookId: number | string; baseId: number | string }> = [];
+        const bookBaseCols = getTableColumns('book_base_text');
+        const bbBookCol = bookBaseCols.find(c => /^bookid$/i.test(c));
+        const bbBaseCol = bookBaseCols.find(c => /^basebookid$/i.test(c));
+        if (bbBookCol && bbBaseCol) {
+          try {
+            for (const row of queryAll<{ bookId: unknown; baseId: unknown }>(
+              'SELECT ' + quoteIdentifier(bbBookCol) + ' AS bookId, ' + quoteIdentifier(bbBaseCol) + ' AS baseId FROM book_base_text'
+            )) edges.push({ bookId: row.bookId as number, baseId: row.baseId as number });
+          } catch { /* טבלה לא זמינה */ }
+        }
+        const defCols = getTableColumns('default_commentator');
+        const dcCommentatorCol = defCols.find(c => /commentator.*book.*id/i.test(c));
+        const dcBookCol = defCols.find(c => /^book.*id$/i.test(c));
+        if (dcCommentatorCol && dcBookCol) {
+          try {
+            for (const row of queryAll<{ bookId: unknown; baseId: unknown }>(
+              'SELECT ' + quoteIdentifier(dcCommentatorCol) + ' AS bookId, ' + quoteIdentifier(dcBookCol) + ' AS baseId FROM default_commentator'
+            )) edges.push({ bookId: row.bookId as number, baseId: row.baseId as number });
+          } catch { /* טבלה לא זמינה */ }
+        }
+        declaredBaseFamilyCache = computeDeclaredBaseFamily(edges, book.id);
+      }
+      return declaredBaseFamilyCache;
+    };
+    for (const row of decodedRows) {
+      if (!isReaderSourceLink(row.connectionType, row.linkStart, row.linkEnd)) continue;
+      const bp = provenanceByLink.get(String(row.id));
+      row.declaredBase = resolveSourceDeclaredBase(bp, (bp ?? 0) > 0 ? undefined : declaredBaseFamily(), row.targetBookId);
+    }
 
     const isPureCommentary = (r: (typeof decodedRows)[number]) => {
       if (isReaderDependentTextLink(r.connectionType)) return true;
@@ -1407,6 +1500,16 @@ export function getBookLinksFromDb(
       orderIndex: r.orderIndex,
     });
 
+    const linkMenuExtras = (r: (typeof decodedRows)[number]) => ({
+      ...(r.anchorStart != null ? { anchorStart: r.anchorStart } : {}),
+      ...(r.anchorEnd != null ? { anchorEnd: r.anchorEnd } : {}),
+      ...(r.anchorLabel ? { anchorLabel: r.anchorLabel } : {}),
+      ...(r.anchorSpans?.length ? { anchorSpans: r.anchorSpans } : {}),
+      ...(r.linkedAnchorStart != null ? { linkedAnchorStart: r.linkedAnchorStart } : {}),
+      ...(r.linkedAnchorEnd != null ? { linkedAnchorEnd: r.linkedAnchorEnd } : {}),
+      ...(r.declaredBase != null ? { declaredBase: r.declaredBase } : {}),
+    });
+
     const links: CommentaryLink[] = decodedRows.filter(isCommentaryLink).map(toApiLink);
     const references: CommentaryLink[] = decodedRows
       .filter(r => !isPureCommentary(r) && isReaderReferenceLink(r.connectionType, r.linkStart, r.linkEnd))
@@ -1418,6 +1521,7 @@ export function getBookLinksFromDb(
         text: r.targetText,
         dibburHamatchil: r.targetHeRef || undefined,
         isLineMatch: true,
+        ...linkMenuExtras(r),
       }));
     // מקורות השורה (SOURCE) — הקפיצה משורת ספר מפרש אל שורת הטקסט הבסיסי.
     // מקביל ל-sourceLinkForLine במקור: רק קישורי SOURCE יוצאים (השורה הנוכחית
@@ -1432,6 +1536,7 @@ export function getBookLinksFromDb(
         text: r.targetText,
         dibburHamatchil: r.targetHeRef || undefined,
         isLineMatch: true,
+        ...linkMenuExtras(r),
       }));
 
     const sortedLinks = sortCommentariesByGeneration(links);
