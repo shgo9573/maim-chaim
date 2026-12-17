@@ -6861,3 +6861,44 @@ Commits חדשים ב־main שנבדקו:
 4. אימות דפדפן שנותר מ-13.12: Preview, Workspaces, Android/touch, RTL מקלדת, Ctrl/Cmd-click ו-middle-click על קישורי הטווח המדויקים, וכעת גם על פריטי המקור/ההפניות בתפריט.
 5. טווחי index1End/index2End וספריות user/attached — חסומים עד חוזה API/תשתית תואם.
 6. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.
+
+
+## 17 בדצמבר 2026 — המשך בדיקת קישורים: גבול נתוני העוגנים
+
+### מצב פתיחה מאומת
+- `main` אומת מול GitHub: `b51b371dcae81ef086345accd7eb3d015f65a6f0`; זהו ראש הענף בפועל.
+- `Otzaria/otzaria:dev` אומת לקריאה בלבד: `03ad28b55918035b45126ecadf7e3229b025f878`.
+- `newbugs.md` נקרא מחדש: אין דיווחי מוצר פתוחים. קיימת רשומת CI היסטורית מ-25.11 שאינה באג מוצר חדש.
+- ה-commits האחרונים נקראו: `af329fb99bb7399318d68a1ca9247639fc921ff0` (מימוש SOURCE) ואחריו `b51b371dcae81ef086345accd7eb3d015f65a6f0` (תיעוד).
+
+### ממצא חדש מהשוואת קישורים מעוגנים
+- במקור `lib/text_book/utils/reader_menu_entries.dart`, `groupParagraphLinks` מחלק קישורי פסקה לשלוש קבוצות: SOURCE, הפניות מעוגנות, ושאר הקישורים. קבוצת ההפניות המעוגנות כוללת LINKER שיש לו `anchorStart` או `anchorSpans`; קישור SOURCE עם `declaredBase == false` נשאר בקבוצת השאר.
+- מודל המקור `lib/models/links.dart` כולל שדות שאינם מועברים כרגע לייצוג האתר: `index1End`, `index2End`, `anchorStart`, `anchorEnd`, `anchorLabel`, `anchorSpans`, `linkedAnchorStart/End`, `baseProvenance` ו-`declaredBase`.
+- במקור `lib/data/data_providers/database_library_provider.dart` נשלפים נתוני טווח מ-`link_range` (`targetRangeEndLineIndex`) ונתוני עוגן מ-`link_anchor` (`anchorCharStart/End`, תווית ו-spans), וכן עדות מקור. זהו מקור הנתונים הנדרש לסיווג המדויק.
+- ביעד `src/services/seforimDatabase.ts`, `getBookLinksFromDb` קורא כרגע רק עמודות `start/end` בתור `linkStart/linkEnd`; אין בו SELECT/joins ל-`link_range` או `link_anchor`. `CommentaryLink` ו-`readerReferenceContextMenu.ts` אינם מכילים את שדות העוגן/טווח של המקור. לכן אי אפשר לסווג כרגע LINKER מעוגן בצורה אמינה; אין להסיק עוגן מתוך start/end, כי אלה נתונים שונים.
+- הפער מאומת סטטית בקוד בשני המאגרים. לא נמצא בסיס בטוח להוסיף קבוצת «הפניות מעוגנות» בלי להרחיב את קריאת הנתונים מהמסד. לא נוסף כפתור דמה ולא שונה API/חיפוש.
+
+### מטריצת קישורים — עדכון
+| סוג | מקור/ייצוג | מצב יעד נוכחי | המשך נדרש |
+|---|---|---|---|
+| SOURCE ישיר וקבוצת מקורות | `sourceLinkForLine`, `baseProvenance/declaredBase` | מומש ב-`af329fb`; באתר בחירת מקור ראשון לפי סדר מסד, ללא provenance | לבדוק אם ניתן לקרוא provenance מהסכמה הקיימת בלי שינוי חוזה |
+| הפניה מעוגנת | LINKER + `anchorStart/anchorSpans` בצד המקושר | לא נתמך; הנתונים אינם נשלפים ב-`getBookLinksFromDb` | למפות יכולות טבלאות `link_anchor`/`link_range` במסד ולבנות SELECT מותנה ובדיקות |
+| טווח קישור רב-שורות | `index1End/index2End` ו-`link_range.endLineIndex` | לא מועבר ב-`CommentaryLink` | לבדוק אם נדרש לקישורי תפריט או רק לתוכן/Preview; לא לשנות עד הוכחת שימוש |
+| קישור חיצוני, ספר, inline, native, anchor, note-marker, book-note, הערה אישית | הפורמטים שמופו ב-16.12 | קיימים ב-parser/dispatcher; נדרשת השלמת אימות דפדפן | לבצע round-trip בדפדפן ב-/beta וב-/new |
+| קישור מתוך מפרש | `CommentaryPanel.openCommentaryLink` | משתמש ב-planner המשותף; קיימות פתיחה קדמית/ברקע ו-single-flight | בדיקת יעד פתוח/סגור, לחיצה כפולה, Workspaces ו-history |
+
+### בדיקות ו-CI שנצפו
+- בריצה הנוכחית לא הורץ checkout מקומי ולא הורצו npm lint/typecheck/tests/build או בדיקות דפדפן.
+- ניסיון רשת מקומי `git ls-remote https://github.com/shgo9573/maim-chaim.git refs/heads/main` נכשל: `Could not resolve host: github.com`. לכן לא ניתן לבצע checkout או להריץ את פקודות הפרויקט בסביבה זו.
+- GitHub Actions: ריצה `49896086475`, Deploy Beta #415, עבור ראש `b51b371`, הסתיימה `success`. כל שלבי ה-workflow עברו: התקנת תלויות, lint, typecheck frontend, בדיקות frontend, build, הגדרת SSH ו-rsync ל-`/var/www/beta/`. זו פריסת Beta אוטומטית של ה-workflow הקיים; לא בוצעה פריסה ידנית ולא הופעל workflow ה-production.
+- תוצאות `682` בדיקות, lint, typecheck ו-build שדווחו בסעיף 17.12 שייכות לריצה הקודמת ול-commit הקוד `af329fb`; אין לייחס אותן להרצה הנוכחית.
+- לא נוצר commit קוד בריצה זו, כי לא ניתן להריץ את הבדיקות המקומיות הנדרשות לפני commit. אין לשנות קוד דרך GitHub Contents API בלי סביבת בדיקה מלאה.
+
+### Checkpoint מדויק להמשך
+1. להתחיל מ-`main` HEAD `b51b371dcae81ef086345accd7eb3d015f65a6f0`; לקרוא שוב את סוף `idid.md` ו-`newbugs.md` ואת commits חדשים.
+2. להשיג checkout מקומי. כל עוד DNS של `github.com` אינו נפתר, להמשיך בקריאה דרך GitHub API בלבד ולא לבצע כתיבת קוד או לטעון לתוצאות בדיקה.
+3. למפות את סכימת `link_anchor` ו-`link_range` במסד היעד ובקוד המקור; לבדוק אם קיימות עמודות provenance. לבנות תכנית קריאה מותנית לפי יכולות הסכמה, בלי להניח שטבלאות קיימות.
+4. לאחר checkout: להוסיף ייצוג מינימלי של נתוני עוגן/טווח רק אם המסד מספק אותם, להרחיב `getBookLinksFromDb` בשתי סכימות ה-UNION (current/legacy), ולממש קבוצת LINKER מעוגנת לפי כללי המקור. להוסיף בדיקות לנתונים חסרים/חלקיים, עוגן תקין, טווח רב-שורות, דה-דופ ו-RTL.
+5. לאחר מכן לבצע round-trip בדפדפן ב-/beta וב-/new, בדיקות קישורים מתוך מפרש, טאבים/Workspaces, Back/Forward, touch/Android ומקלדת. רק לאחר lint, typecheck, כל בדיקות frontend ו-build ליצור commit קוד ב-main.
+6. אין לשנות את Otzaria, מנוע/שירות/חוזה החיפוש, PDF, שרת או DNS. לאחר commit לבדוק את GitHub Actions ואת מנגנון Beta האוטומטי בלבד; אין להפעיל Deploy production.
+
