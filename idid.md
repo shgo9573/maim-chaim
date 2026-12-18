@@ -7004,3 +7004,54 @@ Commits חדשים ב־main שנבדקו:
 5. אימותי דפדפן שנותרו: round-trip ב-/beta וב-/new, Preview, Workspaces, touch/RTL מקלדת; וכן קישורים מתוך מפרש.
 6. טווחי index1End/index2End (link_range) — הקריאה המותנית לטווח רב-שורות ב-`getBookLinksFromDb` לפי אותה גישת יכולות-סכמה.
 7. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.
+
+
+## 18 בדצמבר 2026 — המשך בדיקת מערכת הקישורים: קישורי טווח ו-deep links
+
+### אימות נקודת הפתיחה
+- `main` נבדק דרך ה-commits האחרונים. ראש העבודה בתחילת הריצה: `be42be4489a5facb34890edf01606c19c764f391` (רישום ריצת 18.12); לפניו מימוש קבוצות ההפניות המעוגנות ב-`3d2a53d4de14a72a734682ce62d469d108e0ff62`.
+- נקראו `idid.md` ו-`newbugs.md`. אין דיווח מוצר פתוח חדש ב-`newbugs.md`; באג CI ההיסטורי מתועד שם ואינו דיווח חדש של מערכת הקישורים.
+- אומת שמנגנון ה-CI/פריסה קיים: ל-commit `be42be4489a5facb34890edf01606c19c764f391` קיימת ריצת GitHub Actions `50149590584`, workflow `Deploy Beta`, מצב `completed`, תוצאה `success`. לא הופעלה פריסה ידנית.
+
+### מקור מדויק — Otzaria/otzaria:dev (קריאה בלבד)
+- ראש המקור שנחשף בקובצי הענף: `1ac6201a72814dddf3e185c1d57625a6595b57ff`.
+- `lib/models/link_types.dart`: סוגי קישור מפורשים: COMMENTARY, SUPER_COMMENTARY, TARGUM, REFERENCE, SOURCE (וירטואלי/הפוך), MIDRASH, QUOTATION, MESORAT_HASHAS, EIN_MISHPAT, DIBUR_HAMATCHIL, PARSHANUT, MISHNAH_IN_TALMUD, RELATED, OTHER, QUOTATION_AUTO, QUOTATION_AUTO_TANAKH, RELATED_PASSAGE, ALLUSION, LAW, FOOTNOTES, LITURGY, LINKER, SUMMARY, SIFREI_MITZVOT, ESSAY, ELUCIDATION, EXPLICATION ו-NONE. יש להבחין בין קישורים תלויי-טקסט (פאנל מפרשים), הפניות צדדיות, SOURCE וירטואלי ו-LINKER.
+- `lib/text_book/utils/link_processing.dart`: מיזוג קישורים לפי זהות מלאה, שיוך לשורות מקור, תמיכה בטווחי מקור `index1End`, סינון לפי שורות גלויות/נבחרות, ושמירת קישורים קרובים לטווחים.
+- `lib/models/links.dart`: מודל Link כולל `index1End` לטווח המקור, `index2End` ו-`heRefEnd` לטווח היעד, עוגני טקסט, מקור מסד, מזהה ספר, סוג קובץ ונתוני provenance. `contentLines` ו-`displayReference` מודעים לטווח.
+- `lib/data/data_providers/database_library_provider.dart`: `_rangeEndSelectColumns` מחזיר `targetRangeEndHeRef` ו-`targetRangeEndLineIndex`; `_rangeEndJoinClause` מחבר `link_range` לפי `linkId` והצד המוצג (`side=0/1`) אל שורת הקצה ב-`line`. במקור קיימת גם טבלת `link_coverage` כדי לכלול שורות ביניים בקישורים מרובי-שורות.
+- `lib/migration/database/daos/link_dao.dart`: שליפות לפי טווח שורות משתמשות במסלול מותאם לטווחים רחבים, ומסננות visibility לפי הצד.
+- `lib/utils/book_link_builder.dart`: deep links מסוג `otzaria://open/book/<id>` עם `source=user` או `source=db:<slug>`, קישור למקטע `index`, סימון מקטע `&mark`, סימון טקסט `&m=` עם גבולות start/end, וכן בניית פריטי «העתק קישור ישיר» למקטע, למקטע מסומן ולטקסט מסומן.
+- `lib/text_book/utils/link_preview_utils.dart`: קישורי `otzaria://anchor`, `otzaria://inline-link`, `otzaria://book-note`, `otzaria://note-marker` ו-`otzaria://note` תומכים בתצוגה מקדימה; חלקם מקבלים התנהגות touch שונה.
+- `lib/widgets/text/app_inline_link.dart`: רכיב inline-link נגיש עם InkWell ו-tooltip.
+- כל הקבצים במאגר המקור נשלפו לקריאה בלבד; לא נכתבו שינויים ל-Otzaria.
+
+### מטריצת כיסוי מעודכנת
+| משפחה | ייצוג/מקור | מימוש ב-main שאומת | פער/בדיקה שנותרו |
+|---|---|---|---|
+| מפרשים ותלויי-טקסט | COMMENTARY/SUPER_COMMENTARY/TARGUM/MIDRASH/PARSHANUT ועוד | פאנל מפרשים וקישורי מקור; מיון וסינון קיימים | לוודא טווחי מקור/יעד מרובי-שורות וניווט מתוך מפרש |
+| הפניות צדדיות | REFERENCE/QUOTATION/MESORAT_HASHAS/EIN_MISHPAT/RELATED/OTHER ועוד | תפריט הקשר עם פתיחה בטאב קדמי/רקע ותצוגת preview | בדיקות יעד חסר/שם לא ייחודי ופתיחה בחלוניות/Workspace |
+| SOURCE | קישור וירטואלי מהיעד למקור | קריאה מותנית לנתוני מקור, קבוצה נפרדת וקפיצה למקור | בדיקת קישורים שמקורם במפרש בכל הקשרים |
+| LINKER מעוגן | LINKER + link_anchor + provenance | קבוצה «הפניות מעוגנות» והעברת anchorStart/End/Label/Spans | הדגשת העוגן בפועל בטקסט היעד ובשורה הנוכחית; הצגת anchorLabel |
+| קישורי טווח | link_range (linkId, side, endLineId, endLineIndex), link_coverage | לא נמצא עדיין מימוש מקביל ב-`getBookLinksFromDb` | פער מאומת סטטית: אין שליפה/מיפוי של סוף הטווח בקוד main שנבדק; יש לממש לצד המקור הנכון ולמנוע הכפלת קישור coverage |
+| deep links | `otzaria://open/book`, source, index, mark, m, endIndex/startOffset/endOffset | קיים ב-source builder של Otzaria; מימוש האתר דורש בדיקת round-trip נפרדת | בדיקת כתובת עמוקה בפועל ב-/beta וב-/new, כולל מסד מצורף, סימון טקסט ושחזור שורה |
+| inline preview והערות | `otzaria://anchor/inline-link/book-note/note-marker/note` | לא הושלמה השוואת כל handlers באתר | מיפוי handlers, touch/hover, keyboard, יעד חסר |
+| קישורים חיצוניים | URL רגיל/פתיחה חיצונית | טרם הושלמה סריקה מקיפה של handlers במקור וב-main | לזהות allowlist/פתיחה בטוחה והתנהגות חלונות |
+
+### בדיקת main וקבצים
+- `src/services/seforimDatabase.ts` (SHA `dd3d6bd05d91b5d9614651591022bd7d3f2bdd24`): `getBookLinksFromDb` קורא `link_anchor` ו-`baseProvenance` באופן מותנה, אך לא נמצאה בו קריאה ל-`link_range`; `EnrichedLinkRow` אינו כולל endLineIndex/endHeRef. `linkMenuExtras` מעביר רק נתוני anchor/provenance.
+- `src/types.ts` (SHA `75d537fed3f0f2c822a6818384c987c91c058ca2`): `CommentaryLink` כולל שדות anchor/provenance, אך אינו כולל `index2End` או `heRefEnd`.
+- `src/components/BookViewer.tsx`: הזרימה בתפריט הקשר משתמשת בפרטי יעד ומיקום יחיד; יש לבדוק כיצד תצוגת הטקסט והניווט יקבלו טווח בלי לשנות את חוזה ה-API הקיים.
+- `package.json`: סקריפטים זמינים: `lint`, `typecheck:frontend`, `test:frontend`, `build`.
+
+### מה בוצע בריצה זו ומה לא
+- בוצעה השוואת מקור מדויקת ומיפוי נוסף של סוגי הקישורים, מודל הטווחים, deep links, preview ו-inline links.
+- לא נערך קוד ולא נוצר commit קוד: סביבת החיבור הנוכחית מספקת פעולות קריאה/כתיבת קובץ GitHub אך אינה מספקת checkout מקומי להרצת npm/test/build או דפדפן. לכן לא ניתן לאשר בדיקות לפני commit, ואין לבצע commit קוד לא מאומת בניגוד להוראה.
+- לא הורצו lint, typecheck, tests או build בריצה זו. תוצאת CI success לעיל שייכת ל-commit הקודם בלבד, ואינה ראיה לבדיקת השינויים שטרם נעשו.
+- לא בוצעה פריסה ידנית, לא שונה שרת/חיפוש/API, ולא נערך מאגר המקור.
+
+### Checkpoint מדויק להמשך
+1. להתחיל ב-`link_range`: להוסיף קריאה מותנית לפי יכולות הסכמה ל-`link_range` עם `side = (direction === 'outgoing' ? 1 : 0)`, לצרף `endLineId` אל `line` לקבלת `heRef`, ולהעביר `endLineIndex`/`heRefEnd` ל-`CommentaryLink`. יש להוסיף בדיקות למסד עם/בלי link_range, שני כיוונים, קצה חסר וטווח של שורה אחת; לא לשנות API חיפוש.
+2. אחר כך להשלים הדגשת `linkedAnchorStart/End` ו-`anchorSpans` ואת הצגת `anchorLabel` ב-BookViewer.
+3. לאחר מכן לבדוק round-trip של deep links והעתקת טקסט כקישור ב-/beta וב-/new; לא להסיר את פעולת ההעתקה.
+4. להשלים מיפוי handlers של inline-link/notes/external links והשוואה מול המקור.
+5. להריץ בפועל lint, typecheck:frontend, test:frontend ו-build בסביבת checkout. רק לאחר הצלחה לבצע commit קוד ב-`main`, ואז לבדוק את Actions של אותו commit.
