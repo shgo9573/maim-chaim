@@ -7055,3 +7055,45 @@ Commits חדשים ב־main שנבדקו:
 3. לאחר מכן לבדוק round-trip של deep links והעתקת טקסט כקישור ב-/beta וב-/new; לא להסיר את פעולת ההעתקה.
 4. להשלים מיפוי handlers של inline-link/notes/external links והשוואה מול המקור.
 5. להריץ בפועל lint, typecheck:frontend, test:frontend ו-build בסביבת checkout. רק לאחר הצלחה לבצע commit קוד ב-`main`, ואז לבדוק את Actions של אותו commit.
+
+
+## 19 בדצמבר 2026 — קישורי טווח (link_range): קצה-הטווח של היעד בכתובת התצוגה
+
+### נקודת הפתיחה ואימות התשתית
+- נקראו `idid.md` (הרשומות האחרונות ו«המשך מתועד») ו-`newbugs.md` — אין דיווחי מוצר פתוחים.
+- המפתח ב-`.secrets/github_token` אומת שוב בשיטת ה-probe: יצירת ref זמני `_perm-check-tmp` החזירה 201 ומחיקתו 204.
+- `git fetch origin`: אין commits מקומיים שלא נדחפו; הענף קודם ב-fast-forward ל-`9311e07` (רישום המיפוי של ריצת 18.12 השנייה, [skip ci]). CI על `be42be4` — success (ריצה 50149590584).
+- הפער שנבחר: פריט 1 מ«Checkpoint מדויק להמשך» של 18.12 — קישורי טווח (`link_range`): סוף הטווח של היעד לא נקרא כלל ב-`getBookLinksFromDb`, ו-`CommentaryLink` לא כלל `heRefEnd`/אינדקס קצה (תחום קישורים פנימיים — המועדף בנוהל).
+
+### החוזה שאומת מול המקור (Otzaria/otzaria:dev, קריאה בלבד, עותק lib/ במאגר)
+- `lib/data/data_providers/database_library_provider.dart` (`_rangeEndSelectColumns`/`_rangeEndJoinClause`): `LEFT JOIN link_range lr ON lr.linkId = l.id AND lr.side = <panelSide>` + `LEFT JOIN line rl ON rl.id = lr.endLineId`; עמודות `targetRangeEndHeRef` (heRef של שורת הקצה) ו-`targetRangeEndLineIndex`. המיפוי ב-`getAllLinksForBook`: `heRefEnd` מכווץ ו-`index2End = endLineIndex + 1`. קצה הטווח תמיד בצד-הפאנל — בקורא (צד המקור השמור) side=1, ובפאנל ההפוך side=0.
+- `lib/models/links.dart` (`_rangeDisplaySuffix`): סיומת תצוגה לכתובת — פיצול לפי ', ', תחילית משותפת עד הרכיב הלפני-אחרון; רק הרכיב האחרון שונה → «–קצה» («יח, י, ב–ג»), כתובות שונות לגמרי → « – כתובת מלאה»; אין סיומת כשהקצה חסר או זהה.
+
+### מימוש
+- `src/utils/readerLinkRange.ts` (חדש, טהור): `readerLinkRangeEndSide` (קצה הטווח בצד היעד: outgoing → 1, incoming → 0, מקביל השימוש ב-panelSide במקור), `pickLinkRangeEnd` (בחירה לפי (linkId, side); בטבלה סוטה ללא PK הקצה המאוחר ביותר גובר, שורות בלי אינדקס שומרות סדר-פגישה אחרי המאונדקסות; `Number(null)=0` מסונן מפורשות), ו-`appendHeRefRangeSuffix` (מקבילת `_rangeDisplaySuffix` המדויקת, כולל פסיק נגרר; התחלה ריקה → אין סיומת, הקורא נופל לתווית «שורה N»).
+- `src/services/seforimDatabase.ts` — `getBookLinksFromDb` מעשיר את השורות בקריאה מותנית לפי יכולות סכימה: `link_range(linkId, side, endLineId, endLineIndex)` מזוהה לפי עמודות, שאילתה אחת מקובצת לכל ה-linkIds עם JOIN ל-`line` לקבלת heRef שורת הקצה, ושיבוש לפי הכיוון (outgoing → side 1, incoming → side 0). `EnrichedLinkRow` מורחב ב-`rangeEndHeRef`/`rangeEndLineIndex`, ו-`linkMenuExtras` מעביר `heRefEnd`/`lineEnd` לפריטי ההפניות והמקורות בלבד (כמו שדות העוגן — תוספות אופציונליות, בלי שינוי חוזה קיים). מסד בלי הטבלה ממשיך בדיוק כקודם.
+- `src/types.ts` ו-`src/types/otzaria.ts`: `CommentaryLink` מורחב ב-`heRefEnd?: string` ו-`lineEnd?: number` (באותו בסיס של `line`, בשונה מ-`index2End` ה-1-based של המקור — מתועד בתגובה).
+- `src/utils/readerReferenceContextMenu.ts`: `groupReaderReferenceLinks` בונה את `reference` דרך `appendHeRefRangeSuffix(link.dibburHamatchil, link.heRefEnd)` — הסיומת זורמת אוטומטית לשלוש הקבוצות בתת-התפריט «קישורים» (מקורות, מעוגנות, שאר) דרך נקודת החיבור האחת.
+- לא שונו: API/payload קיים, backend אחר, מנוע/שירות/חוזה חיפוש, Rust/Tantivy, PDF, שרת, DNS, פריסה. Otzaria נשאר לקריאה בלבד.
+
+### בדיקות
+- `test/frontend/readerLinkRange.test.ts` (5 בדיקות): מיפוי צד הקצה לפי כיוון; התאמה לפי linkId (מספר/מחרוזת) ו-side בלבד; הקצה המאוחר ביותר בשורות כפולות עם סובלנות לערכים חסרים/פגומים (כולל תפיסת באג `Number(null)=0` אמיתי); סיומת תצוגה — «–ב» בתחילית משותפת (כולל פסיק נגרר), « – כתובת מלאה» בהבדל מוקדם, ואין סיומת לקצה חסר/זהה/ריק.
+- `test/frontend/readerReferenceContextMenu.test.ts` (+1): הסיומת מגיעה לפריט התפריט דרך `groupReaderReferenceLinks`, ובלי `heRefEnd` הכתובת נשארת מכווצת.
+- `npm run lint` — עבר. `npm run typecheck:frontend` — עבר. `npm run test:frontend` — **701 עברו, 0 נכשלו** (מ-695: +6). `npx vite build` — עבר (dist/index.html ~4,098kB).
+
+### אימות בדפדפן אמיתי (שרת production מקומי פורט 3000 + מסד מקומי; הטבלה והנתונים מקומיים בלבד ואינם נשלחים למאגר)
+- נוסף למסד המקומי (לא נשלח למאגר): טבלת `link_range` בסכימת המקור (PK (linkId, side)) וארבע שורות — קצה בצד 1 לקישורי LINKER יוצאים (רש״י א׳→ב׳, חינוך א׳→ב׳), קצה בצד 0 לקישור LINKER נכנס (רש״י א׳→ב׳) וקצה בצד 0 ל-REFERENCE נכנס בשורה 9.
+- ה-API (`/api/books/1/links?line=1`) מחזיר `heRefEnd`/`lineEnd` בדיוק לפי הצד הנכון: ליוצאים קצה בצד 1, לנכנס עם קצה בצד 0 הקצה מוחזר, ולקישור בלי שורת טווח אין שדות בכלל. בשורה 9: REFERENCE נכנס עם קצה בצד 0 מוחזר נכון.
+- בקורא, לחיצה ימנית על שורה א׳ → תת-התפריט «קישורים»: כל שלושת הפריטים (שתי מעוגנות יוצאות + פריט קבוצת השאר הנכנס — 103/104 מאוחדים ב-dedup לפי bookId+line) מציגים את הסיומת בפורמט המקור: «רש״י על בראשית, פרק א, א,–ב,» ו-«ספר החינוך על התורה, פרק א, א,–ב,». המבנה נמדד ב-DOM: קבוצה מעוגנת [רש״י, חינוך], מפריד, קבוצת השאר [רש״י] — מפרידים בין קבוצות לא ריקות בלבד.
+- לחיצה על פריט עם טווח פתחה בפועל את רש״י על בראשית בטאב חדש — התנהגות הפתיחה נשמרה.
+- נתיב הנפילה אומת אנד-טו-אנד: הסרת טבלת `link_range` + שרת חדש נקי (אחרי פתרון EADDRINUSE עם תהליך ישן שהחזיק פורט ומטמון `bookLinksCache`) → ה-API מחזיר 4 הפניות בלי שום `heRefEnd`/`lineEnd` (עוגנים נשמרים), והתפריט בדפדפן חוזר לכתובות ללא סיומת — זהה למצב הקודם. הטבלה שוחזרה עם כל הנתונים והסיומת חזרה ב-API ובתפריט.
+- אפס שגיאות עמוד/קונסולה לכל אורך האימות.
+
+### המשך מתועד
+1. הדגשת העוגן בטקסט היעד בעת פתיחת הפניה מעוגנת (`linkedAnchorStart/End` — הטווח המצוטט בתוך קטע היעד), וכן הדגשת טווח העוגן בשורה המוצגת (`anchorSpans`) והצגת `anchorLabel` — checkpoint 18.12 פריט 2.
+2. `link_coverage`: שורות הביניים של קישורי טווח רב-שורות — שהקישור יופיע בכל שורה בטווח (קריאה מותנית, בלי להכפיל קישורים), לפי `_loadInverseSourceRows` וה-coverageArm במקור.
+3. קצה-טווח בצד המוצג (`index1End`) — נחוץ לכתובת התצוגה בפאנל מפרשים (`toApiLink`) ובכתובת המקור; לממש לצד פריט 2.
+4. בדיקת round-trip של deep links (`otzaria://`) והעתקת טקסט כקישור ב-/beta וב-/new; לא להסיר את פעולת ההעתקה.
+5. השלמת מיפוי handlers של inline-link/notes/external links והשוואה מול המקור.
+6. Checkpoints קיימים: חלונית תצוגת הספר בתוך חלונית התצוגה המקדימה + סרגל צף (17.12); Tooltip מעוצב משותף + heDesc/heShortDesc (9.12); אימותי round-trip נוספים (Preview, Workspaces, touch/RTL).
+7. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.

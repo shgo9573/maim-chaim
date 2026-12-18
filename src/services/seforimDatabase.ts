@@ -9,6 +9,7 @@ import { sysLogger } from './logger.js';
 import { sortCommentariesByGeneration } from '../utils/generationOrder.js';
 import { isReaderDependentTextLink, isReaderReferenceLink, isReaderSourceLink } from '../utils/readerReferenceContextMenu.js';
 import { collectLinkAnchorSides, computeDeclaredBaseFamily, resolveSourceDeclaredBase, type LinkAnchorRow, type LinkAnchorSides, type LinkAnchorSpan } from '../utils/readerLinkAnchorData.js';
+import { pickLinkRangeEnd, readerLinkRangeEndSide, type LinkRangeRow } from '../utils/readerLinkRange.js';
 import { stripNikud } from '../utils/gematria.js';
 import { buildHebrewSearchRegex, extractSearchSnippet } from '../utils/searchHelpers.js';
 
@@ -1274,6 +1275,8 @@ export function getBookLinksFromDb(
       linkedAnchorStart?: number;
       linkedAnchorEnd?: number;
       declaredBase?: boolean;
+      rangeEndHeRef?: string;
+      rangeEndLineIndex?: number;
     };
 
     let linkRows: EnrichedLinkRow[] = [];
@@ -1400,6 +1403,36 @@ export function getBookLinksFromDb(
       }
     }
 
+    // העשרת קצה-טווח (link_range) — מקביל ל-_rangeEndSelectColumns/_rangeEndJoinClause
+    // במקור: קצה הטווח תמיד בצד היעד של הקישור השמור (outgoing → side 1, incoming → side 0),
+    // ו-heRef שורת הקצה נלקח מ-JOIN ל-line. קריאה מותנית לפי יכולות הסכימה:
+    // מסד בלי link_range ממשיך בדיוק כקודם, בלי להניח שהטבלה קיימת.
+    const rangeCols = getTableColumns('link_range');
+    const rangeLinkIdCol = rangeCols.find(c => /^linkid$/i.test(c));
+    const rangeSideCol = rangeCols.find(c => /^side$/i.test(c));
+    const rangeEndLineIdCol = rangeCols.find(c => /^endlineid$/i.test(c));
+    const rangeEndLineIndexCol = rangeCols.find(c => /^endlineindex$/i.test(c));
+    if (rangeLinkIdCol && rangeSideCol && rangeEndLineIdCol && rangeEndLineIndexCol && linkIds.length > 0) {
+      try {
+        const rangePlaceholders = linkIds.map(() => '?').join(',');
+        const rangeRows = queryAll<LinkRangeRow>(
+          'SELECT ' + quoteIdentifier(rangeLinkIdCol) + ' AS linkId, ' + quoteIdentifier(rangeSideCol) + ' AS side, ' +
+          'rl.heRef AS heRef, lr.' + quoteIdentifier(rangeEndLineIndexCol) + ' AS endLineIndex ' +
+          'FROM link_range lr JOIN line rl ON rl.id = ' + quoteIdentifier(rangeEndLineIdCol) + ' ' +
+          'WHERE ' + quoteIdentifier(rangeLinkIdCol) + ' IN (' + rangePlaceholders + ')',
+          linkIds
+        );
+        for (const row of decodedRows) {
+          const picked = pickLinkRangeEnd(rangeRows, row.id, readerLinkRangeEndSide(row.direction));
+          if (!picked) continue;
+          if (picked.heRef) row.rangeEndHeRef = picked.heRef;
+          if (picked.lineEnd != null) row.rangeEndLineIndex = picked.lineEnd;
+        }
+      } catch {
+        // מסד ישן/חלקי — קישורים בלי קצה-טווח, בדיוק כמו סביבה בלי הטבלה.
+      }
+    }
+
     const baseProvenanceCol = linkCols.find(c => /^baseProvenance$/i.test(c));
     const provenanceByLink = new Map<string, number>();
     if (linkIdCol && baseProvenanceCol && linkIds.length > 0) {
@@ -1508,6 +1541,8 @@ export function getBookLinksFromDb(
       ...(r.linkedAnchorStart != null ? { linkedAnchorStart: r.linkedAnchorStart } : {}),
       ...(r.linkedAnchorEnd != null ? { linkedAnchorEnd: r.linkedAnchorEnd } : {}),
       ...(r.declaredBase != null ? { declaredBase: r.declaredBase } : {}),
+      ...(r.rangeEndHeRef ? { heRefEnd: r.rangeEndHeRef } : {}),
+      ...(r.rangeEndLineIndex != null ? { lineEnd: r.rangeEndLineIndex } : {}),
     });
 
     const links: CommentaryLink[] = decodedRows.filter(isCommentaryLink).map(toApiLink);

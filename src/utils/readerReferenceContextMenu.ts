@@ -1,6 +1,7 @@
 import type { CommentaryLink } from '../types';
 import { EXCLUDED_BOOK_NOTICE, isExcludedBook } from './bookFilter';
 import { findUniqueReaderCommentaryBook } from './readerCommentaryContextMenu';
+import { appendHeRefRangeSuffix } from './readerLinkRange';
 
 export interface ReaderReferenceMenuItem {
   key: string;
@@ -237,7 +238,8 @@ export function groupReaderReferenceLinks(
       title,
       categoryLabel: readerConnectionTypeLabel(link.category),
       line: link.line,
-      reference: link.dibburHamatchil?.trim() || '',
+      // כתובת היעד עם סיומת טווח (link_range → heRefEnd), כמו _rangeDisplaySuffix במקור.
+      reference: appendHeRefRangeSuffix(link.dibburHamatchil, link.heRefEnd),
       preview: plainPreview(link.text),
     });
   }

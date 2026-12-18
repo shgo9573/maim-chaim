@@ -60,6 +60,10 @@ export interface CommentaryLink {
   linkedAnchorEnd?: number;
   /** עדות לקשר SOURCE (מקביל Link.declaredBase): false = יעד מחוץ למשפחת הבסיס המוצהרת. */
   declaredBase?: boolean;
+  /** כתובת שורת סוף הטווח של היעד מטבלת link_range (מקביל Link.heRefEnd במקור). */
+  heRefEnd?: string;
+  /** אינדקס שורת סוף הטווח של היעד, באותו בסיס של line (מקביל Link.index2End במקור). */
+  lineEnd?: number;
 }
 
 export interface BookFacetCount {

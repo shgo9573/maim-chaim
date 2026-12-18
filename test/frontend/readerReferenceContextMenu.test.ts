@@ -276,3 +276,14 @@ test('partitionReaderSourceLinks moves SOURCE rows outside the declared base fam
   assert.deepEqual(legacy.declared.length, 2);
   assert.deepEqual(legacy.undeclared, []);
 });
+
+test('groupReaderReferenceLinks appends the range suffix to the reference label', () => {
+  const ranged = link('רש"י על בראשית', 2, 'REFERENCE', 'קטע מקושר', 'בראשית, פרק א, ג,');
+  ranged.heRefEnd = 'בראשית, פרק א, ה,';
+  const [item] = groupReaderReferenceLinks([ranged]);
+  assert.equal(item.reference, 'בראשית, פרק א, ג,–ה,');
+  // בלי heRefEnd הכתובת נשארת מכווצת בלי סיומת:
+  const plain = link('רש"י על בראשית', 2);
+  const [plainItem] = groupReaderReferenceLinks([plain]);
+  assert.equal(plainItem.reference, 'ברכות ב ע״א');
+});
