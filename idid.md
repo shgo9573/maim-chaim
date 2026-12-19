@@ -7097,3 +7097,41 @@ Commits חדשים ב־main שנבדקו:
 5. השלמת מיפוי handlers של inline-link/notes/external links והשוואה מול המקור.
 6. Checkpoints קיימים: חלונית תצוגת הספר בתוך חלונית התצוגה המקדימה + סרגל צף (17.12); Tooltip מעוצב משותף + heDesc/heShortDesc (9.12); אימותי round-trip נוספים (Preview, Workspaces, touch/RTL).
 7. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.
+
+## 19 בדצמבר 2026 — בדיקת המשך: עוגנים מעוגנים ו-coverage
+
+### נקודת פתיחה שאומתה
+- ראש main לפני הריצה: ef30f71c68917c3f32f409f4b1a3f0c4e8ced2c1 — מימוש link_range בנתוני היעד ובתווית תת-התפריט, עם 6 בדיקות חדשות ואימות דפדפן מתועד.
+- נקראו idid.md (כולל ה-checkpoint של 18–19.12) ו-newbugs.md. אין דיווח מוצר פתוח; נשארת רשומת CI היסטורית מ-25.11.
+- ריצת GitHub Actions של ראש main, run 50381117878 (Deploy Beta), הושלמה ב-success. Typecheck project, Typecheck frontend, frontend tests, Build Beta frontend ו-Deploy only to the Beta directory כולם success. זו תוצאת ה-CI של ef30f71, לא של שינוי חדש בריצה זו.
+- מקור Otzaria/otzaria:dev נבדק בקריאה בלבד. html_link_handler.dart מטפל ב-otzaria://inline-link, עוגני #id/כותרות, book://, otzaria://open/book וקישורים חיצוניים; reader_line_item.dart מנתב בנפרד otzaria://anchor, book-note, note-marker ו-note, ומעביר לחיצה אמצעית לפתיחה ברקע. לא נכתב דבר למאגר המקור.
+
+### ממצאים סטטיים ממוקדים ב-main
+- seforimDatabase.ts כולל כעת שדות rangeEndHeRef/rangeEndLineIndex וקריאה מותנית ל-link_range; readerLinkRange.ts ו-readerReferenceContextMenu.ts מממשים בחירת צד קצה והצגת סיומת הטווח.
+- readerAnchors.ts מכיל linkedAnchorStart/linkedAnchorEnd, anchorLabel, anchorSpans; הזרקת anchorSpans לטקסט השורה והצגת סימוני עוגן כבר קיימות.
+- פער קצה-לקצה מאומת סטטית: ב-BookViewer.tsx, openReaderAnchor פותר את העוגן ומנווט ל-targetLine, אך בונה רק { line: targetLine, selectLine: true }. הוא אינו מעביר את linkedAnchorStart/linkedAnchorEnd להדגשת הציטוט בתוך שורת היעד. לכן היעד נבחר, אך הקטע המצוטט המדויק בצד המקושר אינו מודגש.
+- readerLinks.ts כבר מפענח קישורי native עם טווח grapheme (endIndex/startOffset/endOffset) ומעביר אותם ל-Highlight.graphemeRange; אין להניח ש-linkedAnchorStart/End משתמשים באותה יחידת offset. במקור הם מתוארים כאופסטים של תווים גלויים, ולכן נדרשת המרה מאומתת.
+- פער נוסף: אין במסלול getBookLinksFromDb קריאה ל-link_coverage המקבילה ל-coverageArm של _loadInverseSourceRows במקור. יש להשלים את שורות הביניים של קישורי טווח רב-שורתיים, תוך dedup ו-fallback למסד ישן.
+- anchorLabel משמש בבניית סמני הטקסט ב-readerAnchors.ts; עדיין יש לבדוק אם וכיצד המקור מציג אותו בפריט תפריט ההקשר.
+
+### מטריצת המשך
+| סוג | מצב מאומת | הצעד הבא |
+|---|---|---|
+| LINKER מעוגן — קישור מהשורה הנוכחית | יצירת otzaria://anchor, פתרון ספר/שורה וסימון anchorSpans קיימים | להעביר ולצייר את טווח הציטוט בצד היעד לפי linkedAnchorStart/End; לבדוק offset, RTL ו-HTML/entities |
+| LINKER מעוגן — תווית | תווית משמשת לסמן inline | להשוות פריט תפריט מול buildParagraphLinksMenuChildren במקור |
+| קישורי טווח רב-שורתיים | link_range וקצה יעד ממומשים | link_coverage לשורות ביניים + קצה בצד המוצג (index1End) |
+| deep links והעתקה | parser/builders קיימים לקישור native; round-trip קודם תועד | אימות חדש ב-/beta וב-/new, כולל source אישי/מסד מצורף, grapheme-range ושורה חסרה |
+| inline / notes / external | המקור כולל inline-link, anchor, book-note, note-marker, note, book://, fragment ו-http(s) | להשלים טבלת handlers ו-tests מול sanitizeReaderHref, preview, pointer/touch וניווט |
+| טאבים / Workspace / היסטוריה | קיימים מסלולי פתיחה קדמית/רקע והיסטוריית reader navigation | round-trip בפועל מתוך מפרש, חלונית preview ו-Workspace; Back/Forward ללא כפילות |
+
+### תוצאות ריצה זו ומגבלות
+- בוצעה קריאת קוד והשוואה סטטית ממוקדת בלבד. לא נערך קוד מוצר ולא נוצר commit קוד.
+- סביבת הכלים הנוכחית מספקת פעולות GitHub לקריאה/כתיבת קבצים, אך אינה מספקת checkout מקומי או הרצת npm ודפדפן. לכן לא ניתן להריץ בדיקות, lint, typecheck, build או אימות אינטראקטיבי עבור שינוי חדש. לא נוצר commit קוד שלא נבדק.
+- לא שונו API, מנוע/שירות חיפוש, Rust/Tantivy, נתונים, PDF, שרת, PM2, Nginx, TLS, DNS או פריסה. לא בוצעה פריסה ידנית.
+
+### Checkpoint מדויק להמשך
+1. להתחיל בהדגשת הציטוט ביעד של otzaria://anchor: לאמת את יחידת offset של linkedAnchorStart/End מול line.charCount ומיפוי התווים במקור; לממש helper טהור להמרה ל-grapheme או renderer מדויק, להעבירו דרך Highlight/פתיחת הטאב ולשמור selectLine.
+2. להוסיף בדיקות: offset 0, סוף בלעדי, RTL, HTML entities, ניקוד/טעמים, טווח חסר/פגום, שורה אחת וטווח רב-שורות; לבדוק foreground וגם background.
+3. לממש קריאת link_coverage לפי _loadInverseSourceRows במקור, כולל fallback למסד ללא הטבלה ו-dedup.
+4. להמשיך ל-index1End, תווית anchorLabel, ואז round-trip של deep links והעתקת טקסט כקישור ב-/beta וב-/new.
+5. לבצע checkout בסביבת פיתוח, להריץ lint, typecheck, כל בדיקות frontend ו-build; רק אחרי הצלחה לבצע commit קוד ב-main ולבדוק את Actions של אותו commit.
