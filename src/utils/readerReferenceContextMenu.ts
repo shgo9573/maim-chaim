@@ -2,6 +2,7 @@ import type { CommentaryLink } from '../types';
 import { EXCLUDED_BOOK_NOTICE, isExcludedBook } from './bookFilter';
 import { findUniqueReaderCommentaryBook } from './readerCommentaryContextMenu';
 import { appendHeRefRangeSuffix } from './readerLinkRange';
+import { buildLinkedAnchorHighlight } from './readerLinkedAnchor';
 
 export interface ReaderReferenceMenuItem {
   key: string;
@@ -11,6 +12,8 @@ export interface ReaderReferenceMenuItem {
   line: number;
   reference: string;
   preview: string;
+  /** עוגן הציטוט בצד המקושר (link_anchor בצד היעד): אופסטים גלויים, סוף בלעדי — להדגשה בעת פתיחה מהתפריט. */
+  linkedAnchor?: { start: number; end: number };
 }
 
 const DEPENDENT_TEXT_TYPES = new Set([
@@ -230,7 +233,15 @@ export function groupReaderReferenceLinks(
     if (!title || !Number.isInteger(link.line) || link.line < 1) continue;
     const bookId = link.targetBookId;
     const key = (bookId == null ? title : String(bookId)) + '\u0000' + link.line;
-    if (seen.has(key)) continue;
+    // עוגן הציטוט בצד המקושר — הראשון שבקישורים המתאחדים לאותו פריט שיש לו טווח תקין.
+    const linkedAnchor = buildLinkedAnchorHighlight(link, link.line);
+    if (seen.has(key)) {
+      const existing = items.find((item) => item.key === key);
+      if (existing && !existing.linkedAnchor && linkedAnchor) {
+        existing.linkedAnchor = { start: linkedAnchor.start, end: linkedAnchor.end };
+      }
+      continue;
+    }
     seen.add(key);
     items.push({
       key,
@@ -241,6 +252,7 @@ export function groupReaderReferenceLinks(
       // כתובת היעד עם סיומת טווח (link_range → heRefEnd), כמו _rangeDisplaySuffix במקור.
       reference: appendHeRefRangeSuffix(link.dibburHamatchil, link.heRefEnd),
       preview: plainPreview(link.text),
+      ...(linkedAnchor ? { linkedAnchor: { start: linkedAnchor.start, end: linkedAnchor.end } } : {}),
     });
   }
 

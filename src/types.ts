@@ -384,6 +384,8 @@ export interface Highlight {
   selectLine?: boolean;
   /** Exact native link range in zero-based grapheme offsets (end exclusive). */
   graphemeRange?: { startLine: number; endLine: number; startOffset: number; endOffset: number };
+  /** Quoted range of an anchored link (link_anchor on the linked side): visible-char offsets (HTML tags excluded, entity = one char, end exclusive) inside the target line — the source link_anchor convention. */
+  linkedAnchor?: { line: number; start: number; end: number };
   /** Changes on each bookmark open so the target-line flash can restart. */
   flashId?: number;
 }

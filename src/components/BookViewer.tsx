@@ -6,6 +6,7 @@ import { useWindowLayout } from '../hooks/useWindowLayout';
 import type { BookItem, BookTab, ContentLine, TocEntry } from '../types';
 import { buildDeepLink, highlight, highlightWords, processHtml, sanitize, stripTags, effectiveHolyName, type TextOpts } from '../utils/text';
 import { highlightGraphemeRangeInHtml, lineGraphemeCount, mapGraphemeOffsetsToDisplay, resolveLineGraphemeSlice } from '../utils/graphemeHighlight';
+import { buildLinkedAnchorHighlight, visibleRangeToGraphemeRange } from '../utils/readerLinkedAnchor';
 import BookSidebar from './BookSidebar';
 import BookInfoDialog from './BookInfoDialog';
 import ErrorReportDialog from './ErrorReportDialog';
@@ -1375,19 +1376,29 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           ? EXCLUDED_BOOK_NOTICE
           : '';
     const referenceLabel = item.reference || ('שורה ' + item.line);
+    // עוגן הציטוט בצד המקושר: פריט עם טווח תקין פותח את היעד עם הדגשת הקטע המצוטט
+    // ובחירת השורה — בדיוק כמו פתיחת קישור העוגן ה-inline (openReaderAnchor).
+    // פריט בלי עוגן שומר על ההתנהגות הקודמת במלואה (פתיחה בלי הדגשה).
+    const referenceHighlight = item.linkedAnchor
+      ? {
+          line: item.line,
+          selectLine: true,
+          linkedAnchor: { line: item.line, start: item.linkedAnchor.start, end: item.linkedAnchor.end },
+        }
+      : undefined;
     const openReference = () => {
       if (!targetBook || unavailableReason) return;
       setContextMenu(null);
       setCommentaryMenuExpanded(false);
       setReferenceMenuExpanded(false);
-      openBookInNewTab(targetBook, item.line);
+      openBookInNewTab(targetBook, item.line, referenceHighlight);
     };
     const openReferenceInBackground = () => {
       if (!targetBook || unavailableReason) return;
       setContextMenu(null);
       setCommentaryMenuExpanded(false);
       setReferenceMenuExpanded(false);
-      openBookInBackground(targetBook, item.line);
+      openBookInBackground(targetBook, item.line, referenceHighlight);
     };
     return (
       <ReaderLinkPreview
@@ -1548,7 +1559,15 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
       return;
     }
     const targetLine = resolved.link.targetLine;
-    const linkHighlight = { line: targetLine, selectLine: true };
+    // עוגן הציטוט בצד המקושר (link_anchor בצד היעד): כשהמסד סיפק טווח תקין,
+    // השורה הנפתחת תדגיש את הקטע המצוטט המדויק ולא רק תיבחר; בלי טווח —
+    // התנהגות הקודמת (selectLine) נשמרת במלואה.
+    const linkedAnchor = buildLinkedAnchorHighlight(resolved.link, targetLine);
+    const linkHighlight = {
+      line: targetLine,
+      selectLine: true,
+      ...(linkedAnchor ? { linkedAnchor } : {}),
+    };
     if (inBackground) openBookInBackground(targetBook, targetLine, linkHighlight, { insertAdjacent: true });
     else openBookInNewTab(targetBook, targetLine, linkHighlight, { textOnly: true, insertAdjacent: true });
   };
@@ -2142,6 +2161,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
         // אל טקסט התצוגה (ניקוד/טעמים/פיסוק/שמות קודש) לפי חוזה TextHighlightRange של המקור,
         // והמקטע המדויק נעטף ב-mark. במיפוי שנכשל — חוזרת הדגשת הטקסט הקיימת.
         const graphemeRange = hl?.graphemeRange;
+        const linkedAnchor = hl?.linkedAnchor;
         const zeroLine = l.lineIndex - 1;
         let preciseGrapheme = false;
         if (
@@ -2153,6 +2173,22 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
           const sanitized = sanitize(linkedNotesHtml);
           const slice = resolveLineGraphemeSlice(graphemeRange, zeroLine, lineGraphemeCount(sanitized));
           const mapped = slice ? mapGraphemeOffsetsToDisplay(sanitized, slice.start, slice.end, opts) : null;
+          if (mapped) {
+            html = highlightGraphemeRangeInHtml(html, mapped.start, mapped.end);
+            preciseGrapheme = true;
+          }
+        } else if (
+          linkedAnchor &&
+          hl?.from === undefined &&
+          linkedAnchor.line === l.lineIndex
+        ) {
+          // עוגן הציטוט בצד המקושר (הפניה מעוגנת): האופסטים הם תווים-גלויים
+          // על השורה הגולמית (מוסכמת link_anchor של המקור), מתורגמים למקטעי
+          // grapheme של טקסט המקור ואז אל טקסט התצוגה — בדיוק כמו קישור native.
+          // בהמרה שנכשלת (טווח פגום/מעבר לשורה) חוזרת הדגשת selectLine בלבד.
+          const sanitized = sanitize(linkedNotesHtml);
+          const graphemes = visibleRangeToGraphemeRange(sanitized, linkedAnchor.start, linkedAnchor.end);
+          const mapped = graphemes ? mapGraphemeOffsetsToDisplay(sanitized, graphemes.start, graphemes.end, opts) : null;
           if (mapped) {
             html = highlightGraphemeRangeInHtml(html, mapped.start, mapped.end);
             preciseGrapheme = true;
@@ -2175,7 +2211,7 @@ export default function BookViewer({ tab, onInitialContentReady }: { tab: BookTa
         );
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lines, optsKey, hl?.text, hl?.line, hl?.from, hl?.to, hl?.graphemeRange, personalNotesByLine, anchorLinksByLine],
+    [lines, optsKey, hl?.text, hl?.line, hl?.from, hl?.to, hl?.graphemeRange, hl?.linkedAnchor, personalNotesByLine, anchorLinksByLine],
   );
 
   const atStart = lines[0]?.lineIndex <= 1;

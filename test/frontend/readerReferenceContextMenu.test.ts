@@ -287,3 +287,46 @@ test('groupReaderReferenceLinks appends the range suffix to the reference label'
   const [plainItem] = groupReaderReferenceLinks([plain]);
   assert.equal(plainItem.reference, 'ברכות ב ע״א');
 });
+
+test('groupReaderReferenceLinks carries the linked-side quotation anchor for menu opening', () => {
+  // קישור עם עוגן תקין בצד המקושר — הפריט נושא את הטווח להדגשה בעת הפתיחה.
+  const anchored = link('רש"י על בראשית', 1, 'LINKER', 'קטע', 'רש"י על בראשית, פרק א, א,', 2);
+  anchored.linkedAnchorStart = 17;
+  anchored.linkedAnchorEnd = 22;
+  const [item] = groupReaderReferenceLinks([anchored]);
+  assert.deepEqual(item.linkedAnchor, { start: 17, end: 22 });
+});
+
+test('groupReaderReferenceLinks drops point anchors and broken ranges', () => {
+  const point = link('רש"י על בראשית', 1, 'LINKER', 'קטע', 'רש"י על בראשית, פרק א, א,', 2);
+  point.linkedAnchorStart = 7;
+  const broken = link('ספר החינוך על התורה', 2, 'LINKER', 'קטע', 'ספר החינוך, א,', 3);
+  broken.linkedAnchorStart = 9;
+  broken.linkedAnchorEnd = 4;
+  const [pointItem, brokenItem] = groupReaderReferenceLinks([point, broken]);
+  assert.equal(pointItem.linkedAnchor, undefined);
+  assert.equal(brokenItem.linkedAnchor, undefined);
+});
+
+test('groupReaderReferenceLinks dedup keeps the first item and fills its missing anchor from a later duplicate', () => {
+  // שני קישורים לאותו יעד (bookId+line) מתאחדים לפריט אחד: לראשון אין עוגן
+  // תקין, והשני משלים לו את הטווח — כך הפתיחה מהתפריט מדגישה את המובאה.
+  const first = link('רש"י על בראשית', 1, 'LINKER', 'קטע א', 'רש"י על בראשית, פרק א, א,', 2);
+  first.linkedAnchorStart = 5;
+  first.linkedAnchorEnd = 3; // פגום — לא מדגיש
+  const second = link('רש"י על בראשית', 1, 'LINKER', 'קטע ב', 'רש"י על בראשית, פרק א, ב,', 2);
+  second.linkedAnchorStart = 13;
+  second.linkedAnchorEnd = 16;
+  const items = groupReaderReferenceLinks([first, second]);
+  assert.equal(items.length, 1);
+  assert.deepEqual(items[0].linkedAnchor, { start: 13, end: 16 });
+  // וכשהראשון כבר נושא עוגן תקין — הוא גובר ואין השלמה.
+  const firstValid = link('רש"י על בראשית', 1, 'LINKER', 'קטע א', 'רש"י על בראשית, פרק א, א,', 2);
+  firstValid.linkedAnchorStart = 0;
+  firstValid.linkedAnchorEnd = 5;
+  const secondAlt = link('רש"י על בראשית', 1, 'LINKER', 'קטע ב', 'רש"י על בראשית, פרק א, ב,', 2);
+  secondAlt.linkedAnchorStart = 13;
+  secondAlt.linkedAnchorEnd = 16;
+  const [single] = groupReaderReferenceLinks([firstValid, secondAlt]);
+  assert.deepEqual(single.linkedAnchor, { start: 0, end: 5 });
+});
