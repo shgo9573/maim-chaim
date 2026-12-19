@@ -7135,3 +7135,46 @@ Commits חדשים ב־main שנבדקו:
 3. לממש קריאת link_coverage לפי _loadInverseSourceRows במקור, כולל fallback למסד ללא הטבלה ו-dedup.
 4. להמשיך ל-index1End, תווית anchorLabel, ואז round-trip של deep links והעתקת טקסט כקישור ב-/beta וב-/new.
 5. לבצע checkout בסביבת פיתוח, להריץ lint, typecheck, כל בדיקות frontend ו-build; רק אחרי הצלחה לבצע commit קוד ב-main ולבדוק את Actions של אותו commit.
+
+## 20 בדצמבר 2026 — הדגשת הציטוט בצד המקושר (linkedAnchor) בפתיחת הפניה מעוגנת
+
+### נקודת הפתיחה ואימות התשתית
+- נקראו `idid.md` (הרשומות האחרונות ו־«המשך מתועד») ו־`newbugs.md` — אין דיווחי מוצר פתוחים.
+- המפתח ב־`.secrets/github_token` אומת בשיטת ה-probe: יצירת ref זמני `_perm-check-tmp` — 201 ומחיקתו 204. זהו המפתח החדש שהמשתמש סיפק («תנסה עם זה»), והוא נשמר בקובץ עם הרשאות 600.
+- `git fetch origin`: אין commits מקומיים שלא נדחפו (0 מוביל); הענף קודם ב-fast-forward מ-`be42be4` אל `8e30d9c` (רישום בדיקת המשך של 19.12). ראש הקוד הקודם `ef30f71` — CI Deploy Beta ריצה 50381117878 סיימה success; `8e30d9c` מסומן `[skip ci]` ולכן אין לו ריצות.
+- הפער שנבחר: פריט 1 מ־«Checkpoint מדויק להמשך» של 19.12 — בעת פתיחת הפניה מעוגנת היעד נבחר אך הקטע המצוטט (`linkedAnchorStart/End`) לא הועבר כלל להדגשה (תחום קישורים פנימיים/תפריטי הקשר — המועדף בנוהל).
+
+### החוזה שאומת מול המקור (Otzaria/otzaria:dev, קריאה בלבד)
+- `lib/models/links.dart`: `linkedAnchorStart/End` — עוגן בצד המקושר (path2/index2), הטווח המצוטט בתוך קטע-הפאנל, **במוסכמת תווים-גלויים** (תגי HTML לא נספרים, entity = תו אחד — מוסכמת `line.charCount`), הסוף בלעדי; null לעוגן-נקודה. המסד מספק אותם מ-`link_anchor` בצד `1 - displayedSide` (`anchorLinkedCharStart/End`, `database_library_provider.dart` 4145-4146).
+- `lib/text_book/utils/link_anchor_markers.dart`: `wrapVisibleRange` מתועד «משמש להדגשת הציטוט (linkedAnchor) בתוך קטע המפרש בפאנל» — בענף dev של המקור אין עדיין אתר-קריאה שמחבר את `linkedAnchorStart` לרינדור; האתר מממש את הכוונה המתועדת בדרך שמתאימה לצינור התצוגה שלו.
+- יחידת האופסט אומתה מול `_rawStartOfVisible`/`_rawEndOfVisible` במקור ומול `visibleCharCount` באתר (readerAnchors.ts) — ספירה פר-יחידת UTF-16 על ה-HTML הגולמי, בניגוד למקטעי grapheme של צינור ההדגשה המדויק; לכן נדרשת המרה מאומתת ולא שימוש ישיר.
+
+### מימוש
+- `src/utils/readerLinkedAnchor.ts` (חדש, טהור): `buildLinkedAnchorHighlight` (בניית הדגשה מקישור מעוגן + שורת יעד; עוגן-נקודה, ערכים חסרים/פגומים/שליליים → null; מקבל גם מחרוזות מספריות) ו-`visibleRangeToGraphemeRange` (המרת טווח תווים-גלויים [start, end) אל מקטעי grapheme של טקסט המקור על אותו בסיס של `mapGraphemeOffsetsToDisplay`: צמתי טקסט בלבד, רוחב cluster = יחידות UTF-16 לאחר פענוח entity; גבול בתוך cluster אינו מפצל אותו — תחילה כוללת את ה-cluster מתחילתו וסיום בלעדי כולל את ה-cluster כולו; תחילה מעבר לסוף השורה → null, סוף מעבר לסוף → הצמדה לסופה).
+- `src/types.ts`: `Highlight` מורחב ב-`linkedAnchor?: { line, start, end }` (שורת היעד 1-based, מוסכמת link_anchor; מתועד בתגובה).
+- `src/components/BookViewer.tsx` — `openReaderAnchor`: בונה כעת `linkedAnchor` מהקישור המעוגן ומעביר `{ line, selectLine: true, linkedAnchor }` לפתיחה בטאב קדמי/רקע (בלי טווח — ההתנהגות הקודמת במלואה). ב-`processed` נוסף ענף רינדור מדויק מקביל לענף קישורי-native: המרה ל-grapheme → `mapGraphemeOffsetsToDisplay` (סילוק ניקוד/טעמים/פיסוק ושמות קודש מובאים בחשבון) → עטיפת `<mark class="hl">`; בהמרה שנכשלת חוזרת הדגשת selectLine בלבד. ענף graphemeRange הקיים קודם (קישור native הוא החוזה המפורש), ו-from/to של תוצאות חיפוש גוברים על שניהם כקודם.
+- פער נוסף בתפריט ההקשר (המועדף בנוהל) נמצא ומומש: פתיחת פריט «קישורים» מהתפריט (`openReference`/`openReferenceInBackground`) פתחה את היעד **בלי שום הדגשה** — אפילו בלי selectLine. `ReaderReferenceMenuItem` מורחב ב-`linkedAnchor` שנבנה מה-CommentaryLink (הראשון שיש לו טווח תקין מבין הקישורים המתאחדים לאותו פריט — bookId+line), והפתיחה מהתפריט מעבירה `{ line, selectLine: true, linkedAnchor }` — זהה לפתיחת קישור העוגן ה-inline. פריט בלי עוגן שומר על ההתנהגות הקודמת במלואה.
+- לא שונו: API/payload קיים, backend, מנוע/שירות/חוזה חיפוש, Rust/Tantivy, PDF, שרת, DNS, פריסה. Otzaria נשאר לקריאה בלבד.
+
+### בדיקות
+- `test/frontend/readerLinkedAnchor.test.ts` (חדש, 17 בדיקות): טווח תקין/מחרוזות מספריות; עוגן-נקודה וערכים פגומים → null; זהות 1:1 בטקסט רגיל (היסטים לוגיים — RTL); התחלה 0 וסוף בלעדי; תגים לא נספרים; entity מפוענח = תו אחד; cluster ניקוד/טעמים-דגש (רוחב UTF-16 לעומת grapheme אחד) כולל תחילה/סיום בתוך cluster; חריגה מהשורה (null / הצמדה); קלט פגום בלי זריקות; וארבע בדיקות מיפוי אנד-טו-אנד עם `buildDisplayText` — הצטרפות מדויקת למובאה בתצוגה, שרדות המובאה בהסרת ניקוד, מרכאות מפוענחות בגבולות, ותחילה בתוך מילה בלי פיצול cluster.
+- `test/frontend/readerReferenceContextMenu.test.ts` (+3): הפריט נושא את עוגן הצד המקושר; עוגן-נקודה וטווח פגום נזרקים; איחוד פריטים (bookId+line) שומר את הראשון ומשלים לו עוגן חסר מכפיל מאוחר, ועוגן תקין ראשון גובר.
+- `npm run lint` — עבר. `npm run typecheck:frontend` — עבר. `npm run test:frontend` — **721 עברו, 0 נכשלו** (מ-701: +20). `npx vite build` — עבר (dist/index.html 4,099.02 kB).
+
+### אימות בדפדפן אמיתי (agent-browser + שרת production מקומי פורט 3000 + מסד מקומי; REMOTE_OTZARIA_URL מנותק; שורות ה-`link_anchor` שנוספו מקומיות בלבד ולא נשלחות למאגר)
+- הוספה למסד המקומי: `link_anchor` לקישור 101 בצד 1 (רש״י שורה 1, תווים 17–22 «הכתוב») ולקישור 104 בצד 0 (רש״י שורה 1, תווים 13–16 «אין»); קישור 102 נשאר עוגן-נקודה ללא צד-יעד — נתיב הנפילה.
+- ה-API (`/api/books/1/anchors?start=1&end=1`) מחזיר `linkedAnchorStart/End` לקישורים 101 (17/22) ו-104 (13/16), ובלי שדות כלל ל-102 — בדיוק לפי הצד המקושר.
+- לחיצה על עוגן-הטווח (ג) בתוך שורת בראשית א׳ פתחה את רש״י על בראשית בטאב חדש והשורה הראשונה כוללת `mark.hl` אחד עם הטקסט המדויק «אין» (תווים 13–16). מבנה הטאבים: הטאב החדש פעיל, הטאב המקורי נשמר.
+- קליק ימני על שורת בראשית א׳ → תת-התפריט «קישורים» → פריט רש״י: היעד נפתח עם `mark.hl` «הכתוב» (תווים 17–22) — הפריט נושא את עוגן הצד המקושר וההדגשה מופיעה בפועל.
+- נתיב הנפילה אומת: פריט בלי עוגן-יעד תקין (עוגן-נקודה) אינו נושא `linkedAnchor` (בדיקות יחידה) והפתיחה נשארת בדיוק כקודם — נצפה בפועל בפתיחה בלי mark טרם תיקון התפריט.
+- שורת רש״י ללא ניקוד במסד המינימלי ממחישה זהות 1:1; מתמטיקת ה-cluster (ניקוד/טעמים) נבדקה ב-17 בדיקות היחידה. אפס שגיאות עמוד/קונסולה לכל אורך האימות. המסד המקומי שוחזר (השורות שנוספו הוסרו) ואינו נכלל ב-commit; שרת הבדיקה נעצר.
+
+### המשך מתועד
+1. `link_coverage`: שורות הביניים של קישורי טווח רב-שורתיים — קריאה מותנית לפי `_loadInverseSourceRows` וה-coverageArm במקור, כולל fallback למסד בלי הטבלה ו-dedup (פריט 2 מ-19.12).
+2. קצה-טווח בצד המוצג (`index1End`) — לכתובת התצוגה בפאנל מפרשים (`toApiLink`) ובכתובת המקור (פריט 3 מ-19.12).
+3. הצגת `anchorLabel` בפריטי תפריט ההקשר המעוגנים והדגשת טווחי `anchorSpans` בשורה המוצגת — השוואה מול `buildParagraphLinksMenuChildren` במקור.
+4. הדגשת עוגן הציטוט בתוך פאנל המפרשים באתר — המקבילה הישירה ל-`wrapVisibleRange` במקור («בתוך קטע המפרש בפאנל»).
+5. בדיקת round-trip של deep links (`otzaria://`) והעתקת טקסט כקישור ב-/beta וב-/new; לא להסיר את פעולת ההעתקה.
+6. השלמת מיפוי handlers של inline-link/notes/external links והשוואה מול המקור.
+7. Checkpoints קיימים: חלונית תצוגת הספר בתוך חלונית התצוגה המקדימה + סרגל צף (17.12); Tooltip מעוצב משותף + heDesc/heShortDesc (9.12); אימותי round-trip נוספים (Preview, Workspaces, touch/RTL).
+8. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.
