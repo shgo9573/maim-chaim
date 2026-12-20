@@ -10,6 +10,7 @@ import { sortCommentariesByGeneration } from '../utils/generationOrder.js';
 import { isReaderDependentTextLink, isReaderReferenceLink, isReaderSourceLink } from '../utils/readerReferenceContextMenu.js';
 import { collectLinkAnchorSides, computeDeclaredBaseFamily, resolveSourceDeclaredBase, type LinkAnchorRow, type LinkAnchorSides, type LinkAnchorSpan } from '../utils/readerLinkAnchorData.js';
 import { pickLinkRangeEnd, readerLinkRangeEndSide, type LinkRangeRow } from '../utils/readerLinkRange.js';
+import { dedupeReaderLinkRows, readerLinkCoverageSide } from '../utils/readerLinkCoverage.js';
 import { stripNikud } from '../utils/gematria.js';
 import { buildHebrewSearchRegex, extractSearchSnippet } from '../utils/searchHelpers.js';
 
@@ -1293,28 +1294,80 @@ export function getBookLinksFromDb(
     if (hasSourceLineId && hasTargetLineId && linkCols.includes('sourceBookId') && linkCols.includes('targetBookId')) {
       // Current schema: direct line-ID links. Query both directions so commentary
       // orientation does not hide valid links when the current line is the target.
-      linkRows = queryAll<EnrichedLinkRow>([
+      // זרועות כיסוי (link_coverage) — מקביל ל-coverageArm במקור: שורות הביניים
+      // של קישורי טווח רב-שורתיים מופיעות בכל שורה מכוסה (צד 0 = צד המקור
+      // השמור, צד 1 = צד היעד) עם סינון ספר כמו המקור (sourceBookId/targetBookId
+      // = הספר הנוכחי). קריאה מותנית לפי יכולות הסכימה: מסד בלי link_coverage
+      // ממשיך בדיוק כקודם, בלי להניח שהטבלה קיימת.
+      const coverageCols = getTableColumns('link_coverage');
+      const coverageLinkIdCol = coverageCols.find(c => /^linkid$/i.test(c));
+      const coverageSideCol = coverageCols.find(c => /^side$/i.test(c));
+      const coverageLineIdCol = coverageCols.find(c => /^lineid$/i.test(c));
+      const hasLinkCoverage = !!(coverageLinkIdCol && coverageSideCol && coverageLineIdCol);
+
+      const outgoingColumns = [
         'SELECT l.id, ' + connectionTypeExpr + ' AS connectionType, b.id AS targetBookId, ' + linkStartExpr + ' AS linkStart, ' + linkEndExpr + ' AS linkEnd, \'outgoing\' AS direction,',
         '       b.title AS targetBookTitle, ' + lineTextExpr('tl') + ' AS targetText,',
-        '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex AS orderIndex',
-        'FROM link l',
-        connectionTypeJoin,
-        'JOIN book b ON l.targetBookId = b.id',
-        'JOIN line tl ON l.targetLineId = tl.id',
-        lineTextJoin('tl'),
-        'WHERE l.sourceLineId = ?',
-        'UNION ALL',
+        '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex AS orderIndex'
+      ];
+      const incomingColumns = [
         'SELECT l.id, ' + connectionTypeExpr + ' AS connectionType, b.id AS targetBookId, ' + linkStartExpr + ' AS linkStart, ' + linkEndExpr + ' AS linkEnd, \'incoming\' AS direction,',
         '       b.title AS targetBookTitle, ' + lineTextExpr('tl') + ' AS targetText,',
-        '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex AS orderIndex',
-        'FROM link l',
-        connectionTypeJoin,
-        'JOIN book b ON l.sourceBookId = b.id',
-        'JOIN line tl ON l.sourceLineId = tl.id',
-        lineTextJoin('tl'),
-        'WHERE l.targetLineId = ?',
-        'ORDER BY orderIndex ASC'
-      ].filter(Boolean).join('\n'), [sourceLine.id, sourceLine.id]);
+        '       tl.lineIndex AS targetLineIndex, tl.heRef AS targetHeRef, b.orderIndex AS orderIndex'
+      ];
+      const outgoingCoverageJoin = hasLinkCoverage
+        ? 'JOIN ' + quoteIdentifier('link_coverage') + ' lc ON lc.' + quoteIdentifier(coverageLinkIdCol!) + ' = l.id AND lc.' + quoteIdentifier(coverageSideCol!) + ' = ' + readerLinkCoverageSide('outgoing')
+        : '';
+      const incomingCoverageJoin = hasLinkCoverage
+        ? 'JOIN ' + quoteIdentifier('link_coverage') + ' lc ON lc.' + quoteIdentifier(coverageLinkIdCol!) + ' = l.id AND lc.' + quoteIdentifier(coverageSideCol!) + ' = ' + readerLinkCoverageSide('incoming')
+        : '';
+      const arms: string[][] = [
+        [...outgoingColumns,
+          'FROM link l',
+          connectionTypeJoin,
+          'JOIN book b ON l.targetBookId = b.id',
+          'JOIN line tl ON l.targetLineId = tl.id',
+          lineTextJoin('tl'),
+          'WHERE l.sourceLineId = ?'],
+        // זרוע הכיסוי היוצאת — השורה הנוכחית מכוסה בצד המקור של הקישור; שורת
+        // היעד המוצגת נשארת היעד המקורי של הקישור (targetLineId), כמו המקור.
+        ...(hasLinkCoverage ? [[
+          ...outgoingColumns,
+          'FROM link l',
+          connectionTypeJoin,
+          outgoingCoverageJoin,
+          'JOIN book b ON l.targetBookId = b.id',
+          'JOIN line tl ON l.targetLineId = tl.id',
+          lineTextJoin('tl'),
+          'WHERE lc.' + quoteIdentifier(coverageLineIdCol!) + ' = ? AND l.sourceBookId = ?'
+        ]] : []),
+        [...incomingColumns,
+          'FROM link l',
+          connectionTypeJoin,
+          'JOIN book b ON l.sourceBookId = b.id',
+          'JOIN line tl ON l.sourceLineId = tl.id',
+          lineTextJoin('tl'),
+          'WHERE l.targetLineId = ?'],
+        // זרוע הכיסוי הנכנסת — השורה הנוכחית מכוסה בצד היעד של הקישור; שורת
+        // המוצג (המקור של הכיוון ההפוך) נשארת sourceLineId, כמו המקור.
+        ...(hasLinkCoverage ? [[
+          ...incomingColumns,
+          'FROM link l',
+          connectionTypeJoin,
+          incomingCoverageJoin,
+          'JOIN book b ON l.sourceBookId = b.id',
+          'JOIN line tl ON l.sourceLineId = tl.id',
+          lineTextJoin('tl'),
+          'WHERE lc.' + quoteIdentifier(coverageLineIdCol!) + ' = ? AND l.targetBookId = ?'
+        ]] : [])
+      ];
+      // פרמטרים לפי סדר הזרועות: יוצא ישיר (lineId), יוצא כיסוי (lineId, bookId),
+      // נכנס ישיר (lineId), נכנס כיסוי (lineId, bookId).
+      const coverageParams = hasLinkCoverage ? [sourceLine.id, book.id] : [];
+      linkRows = queryAll<EnrichedLinkRow>(
+        arms.map(armLines => armLines.join('\n')).join('\nUNION ALL\n') + '\nORDER BY orderIndex ASC',
+        [sourceLine.id, ...coverageParams, sourceLine.id, ...coverageParams]
+      );
     } else if (hasSourceBookId) {
       // Legacy schema: links carry book IDs and line indexes rather than line IDs.
       const legacyConnectionTypeCol = linkCols.find(c => /^connectionType$/i.test(c));
@@ -1348,10 +1401,14 @@ export function getBookLinksFromDb(
     const sourceRef = sourceLine.heRef || '';
     const otherBooksRegex = /שמות|ויקרא|במדבר|דברים|יהושע|שופטים|שמואל|מלכים|ישעיה|ירמיה|יחזקאל|תהילים|משלי|איוב/i;
 
-    const decodedRows = linkRows.map(r => ({
+    // dedup יציב אחרי איחוד הזרועות: הזרוע הישירה גוברת על זרוע הכיסוי, וקישור
+    // המופיע בשני הכיוונים באותה שורה (טווחים חופפים בספר-עצמו) מוצג פעם אחת
+    // מהכיוון היוצא — מקביל ל-mergeLinksByIdentity ול-hasNonOverlappingSameBookTarget
+    // במקור. במסד בלי כיסוי השורות כבר ייחודיות וה-dedup אינו משנה דבר.
+    const decodedRows = dedupeReaderLinkRows(linkRows.map(r => ({
       ...r,
       targetText: decodeStoredLineContent(r.targetText, useSplitContent),
-    }));
+    })));
 
     // העשרת עוגני-מילה ועדות בסיס — מקביל ל-_anchorSelectColumns/_anchorJoinClause
     // ול-_markDeclaredBaseSources במקור. קריאה מותנית לפי יכולות הסכימה: מסד בלי
