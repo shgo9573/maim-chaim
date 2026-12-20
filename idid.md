@@ -7178,3 +7178,48 @@ Commits חדשים ב־main שנבדקו:
 6. השלמת מיפוי handlers של inline-link/notes/external links והשוואה מול המקור.
 7. Checkpoints קיימים: חלונית תצוגת הספר בתוך חלונית התצוגה המקדימה + סרגל צף (17.12); Tooltip מעוצב משותף + heDesc/heShortDesc (9.12); אימותי round-trip נוספים (Preview, Workspaces, touch/RTL).
 8. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.
+
+
+## 20 בדצמבר 2026 — המשך מיפוי קישורים: link_coverage ועדכון מקור
+
+### אימות נקודת הפתיחה
+- ענף היעד אומת: `shgo9573/maim-chaim:main`, HEAD `4210849964d509781051da302298bd909ce9782c`.
+- נקראו `idid.md` ו-`newbugs.md`; אין דיווחי מוצר פתוחים חדשים.
+- ענף המקור אומת בקריאה בלבד: `Otzaria/otzaria:dev`, HEAD `400609ea4bc9895635fd935aa74aa78d8d012d9c`.
+- Actions של HEAD היעד הנוכחי: Deploy Beta, run `50535785234`, conclusion `success`. זו תוצאת ה-commit הקודם, לא בדיקה של שינוי חדש.
+
+### אימות פער link_coverage
+- במקור, `database_library_provider.dart`, הפונקציה `_loadInverseSourceRows`: כאשר `hasLinkRanges` פעיל, ה-CTE של שורות העוגן כולל `coverageArm` נוסף:
+  - בטווח שורות מוגבל: `link_coverage` לפי `side = 1` ושורות היעד בחלון.
+  - ללא חלון: `link_coverage` לפי `side = 1`, בצירוף `link` וסינון `targetBookId`.
+  - התוצאה מתאחדת ב-`UNION ALL` עם שורות הקצה/ההתחלה; לאחר מכן מסנני סוג, ספר וצד-מושתק מוחלים לפני החזרת שורות המקור.
+- ב-`shgo9573/maim-chaim:main`, `src/services/seforimDatabase.ts`, `getBookLinksFromDb` מאתר קישורים לפי `sourceLineId = currentLine.id` או `targetLineId = currentLine.id`, ומעשיר אותם ב-`link_anchor`, `link_range` ו-`baseProvenance`. לא נמצאה קריאה ל-`link_coverage` ולא הרחבת שאילתת ה-incoming לשורות כיסוי.
+- לכן קישור תלוי רב-שורות עלול להופיע רק בשורת הקישור הישירה ולא בכל שורות הביניים, בניגוד להתנהגות המקור. זהו הפער הבא בעדיפות הגבוהה ביותר.
+- יש לממש אותו בזהירות רק עבור מסד/יכולות שבהם קיימת טבלת `link_coverage`; מסד ישן ללא הטבלה חייב להישאר במסלול הקודם. יש לבצע dedup לפי זהות קישור ולא לפי שורת כיסוי, ולשמר את `direction` והיעד המקורי.
+
+### מטריצת קישורים — מצב מאומת
+| סוג | מקור/ייצוג | מצב ב-main | נותר |
+|---|---|---|---|
+| LINKER מעוגן, inline | `link_anchor`, `otzaria://anchor`, `linkedAnchorStart/End` | העברת עוגן והדגשת הציטוט ביעד אומתו ב-20.12 | כיסוי שורות ביניים דרך `link_coverage` |
+| LINKER מעוגן, תפריט הקשר | `CommentaryLink` → `ReaderReferenceMenuItem` | העוגן מועבר ונפתח עם הדגשה | לוודא גם label ותצוגת anchorSpans מול המקור |
+| טווח קישור | `link_range`, `heRefEnd`/קצה יעד | קצה יעד ותווית טווח ממומשים | קצה בצד המוצג (`index1End`) ויישום על כל שורות הטווח |
+| קישורי SOURCE/הפוכים | קישורים נכנסים המוצגים כמקור | מיפוי incoming קיים | כיסוי שורות ביניים וסינון זהה למקור |
+| deep links / העתקת טקסט כקישור | `otzaria://`, builders/parsers קיימים | תשתית ובדיקות קיימות בריצות קודמות | round-trip עדכני מלא ב-`/beta` וב-`/new` |
+| inline, notes, external | `inline-link`, `book-note`, `note-marker`, `note`, `book://`, fragments, HTTP(S) | זוהו handlers במקור ובאתר | מטריצת handler מלאה ובדיקות פתיחה/ביטול/יעד חסר |
+| חלונית קישור צפה | preview + דיווח יעד | במקור נוסף ב-20.12 «דווח על יעד הקישור» מתוך חלונית/תצוגת קישור | לבדוק אם קיימת פעולה מקבילה באתר; אין להוסיף stub ללא זרימת דיווח אמיתית |
+
+### עדכון מקור חדש
+- Commit המקור `400609e` (#7704, 20.12) מוסיף דיווח על יעד הקישור מתוך תצוגת קישור צפה/תפריטי קישור, כולל `link_target_report.dart`, חיבור ב-`combined_book_screen.dart`, לוקליזציה ושדות הקשר לדיווח. המקור נשאר לקריאה בלבד.
+- יש להשוות את זרימת הדיווח המלאה (איסוף link/context/target, בחירת יעד מוצע, שליחה ומשוב) לפני מימוש; אין להסתפק בכפתור תצוגה.
+
+### תוצאות ומגבלות הריצה
+- בוצעה השוואת קוד סטטית ישירה של שאילתת המקור מול `getBookLinksFromDb`; הפער ב-`link_coverage` אומת.
+- לא נערך שינוי בקוד המוצר ולא הורצו בדיקות frontend, lint, typecheck או build: סביבת הריצה הנוכחית מספקת GitHub API לקריאה/כתיבת קבצים, אך אינה מספקת checkout והרצת Node/SQLite או דפדפן. כתיבת שינוי SQL בלי יכולת להריץ בדיקות סכימה, מסד ישן/חדש ו-dedup אינה בטוחה.
+- לא שונו API, מנוע/שירות חיפוש, Rust/Tantivy, נתונים, PDF, שרת, DNS או פריסה.
+
+### Checkpoint מדויק להמשך
+1. להשלים `link_coverage` ב-`src/services/seforimDatabase.ts`: לזהות עמודות טבלה, לבצע קריאה מותנית ומקובצת לכל ה-linkIds הרלוונטיים, להוסיף incoming rows לכל שורת כיסוי של הקישור, לשמר את שורת היעד המקורית ואת הכיוון, ולבצע dedup יציב.
+2. להוסיף בדיקות במסד עם/בלי `link_coverage`: קישור רב-שורות, שורת התחלה/אמצע/סוף, שני כיוונים, קצה חסר, שורה אחת, כפילויות וטווחים חופפים.
+3. להשלים `index1End` בצד המוצג ובתצוגת מפרשים; לבדוק `anchorLabel` ו-`anchorSpans`.
+4. לבצע round-trip ל-deep links והעתקת טקסט כקישור ב-`/beta` וב-`/new`, ואז להשלים handlers של inline/notes/external ולבחון את דיווח יעד הקישור החדש במקור.
+5. לבצע checkout אמיתי, להריץ `npm run lint`, `npm run typecheck:frontend`, `npm run test:frontend` ו-`npm run build`; רק אחרי תוצאות מוצלחות לבצע commit קוד ב-`main` ולבדוק Actions של אותו commit.
