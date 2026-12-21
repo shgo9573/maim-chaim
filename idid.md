@@ -7264,3 +7264,44 @@ Commits חדשים ב־main שנבדקו:
 5. השלמת מיפוי handlers של inline-link/notes/external links והשוואה מול המקור; וכן לבחון את זרימת דיווח יעד הקישור החדשה במקור (`400609e`).
 6. Checkpoints קיימים: חלונית תצוגת הספר בתוך חלונית התצוגה המקדימה + סרגל צף (17.12); Tooltip מעוצב משותף + heDesc/heShortDesc (9.12); אימותי round-trip נוספים (Preview, Workspaces, touch/RTL).
 7. איחוד ריצות cron כפולות: Job 543060 ו-Job 549981 — לשקול מחיקת אחד מהם.
+
+
+
+## 21 בדצמבר 2026 — אימות המשך קישורים לאחר מימוש link_coverage
+
+### נקודת פתיחה מאומתת
+- יעד: `shgo9573/maim-chaim:main`, HEAD `c7be38bd5219c3ad35cc7853babe91aa4c5e23da` (20.12.2026 20:24 UTC).
+- מקור לקריאה בלבד: `Otzaria/otzaria:dev`, HEAD `a1ec75174b27afac396722ee403d042d532c1434`.
+- `newbugs.md` נקרא: אין כרגע דיווחי מוצר פתוחים; נשארת בו רשומת תקלת CI היסטורית.
+- commits אחרונים ב-main: `c7be38b` (תיעוד בלבד), `b6dc9b9` (מימוש link_coverage), `9d0e935` (תיעוד). אין commit קוד חדש מאז מימוש link_coverage.
+- GitHub Actions עבור `c7be38b`: Deploy Beta, run `50675526459`, conclusion `success`. זה מאמת את הפריסה האוטומטית של commit התיעוד האחרון בלבד; אין להסיק מכך בדיקת קוד חדשה.
+
+### אימות המימוש הקיים
+- `src/services/seforimDatabase.ts` ב-main כבר כולל קריאה מותנית ל-`link_coverage` בשתי זרועות UNION ALL: outgoing לפי `side=0` ו-`sourceBookId`, incoming לפי `side=1` ו-`targetBookId`. שורת היעד נשארת השורה המקורית של הקישור.
+- `src/utils/readerLinkCoverage.ts` ו-`test/frontend/readerLinkCoverage.test.ts` קיימים; ה-dedup מתבצע לפי מזהה וכיוון, עם העדפת הזרוע הישירה וטיפול בחפיפה דו-כיוונית בספר-עצמו.
+- המקור ב-dev מכיל את הזרוע הקדמית המקבילה ב-`lib/data/data_providers/database_library_provider.dart` ואת זרוע הכיסוי ההפוכה ב-`_loadInverseSourceRows`. התאמת `link_coverage` שתועדה ב-21.12 תואמת למבנה הזה.
+- המימוש והבדיקות שתועדו קודם ב-21.12 הם חלק מהיסטוריית main; בריצה זו לא בוצעה הרצה מחדש של הבדיקות.
+
+### מטריצת קישורים מעודכנת — מצב קיים לפי קוד שנקרא
+| סוג | ייצוג/קבצים | מצב מאומת ב-main | בדיקה/המשך |
+|---|---|---|---|
+| קישורי תלות/מפרשים | `link`, `connection_type`; `getBookLinksFromDb`; `readerReferenceContextMenu.ts` | סיווג COMMENTARY/TARGUM/MIDRASH וכו' ופתיחת פריטי מפרש קיימים | להשלים בדיקת טווחים בצד המוצג ובחלונית המפרשים |
+| קישורי עיון/ציטוט/אוטומטיים | `references`, `link_anchor`, `anchorSpans`; `readerReferenceContextMenu.ts` | קיבוץ וסיווג, עוגן בצד המקושר והדגשה בפתיחה קיימים | לבדוק תווית ועוגנים בכל פריטי התפריט והצגה בשורה |
+| קישורי SOURCE | `sources`, `baseProvenance`, `declaredBase` | הפרדה ממפרשים והכרעת משפחת בסיס קיימות | אימות round-trip למקור מתוך מפרש |
+| קישורי טווח רב-שורתיים | `link_range`, `link_coverage`; `readerLinkRange.ts`, `readerLinkCoverage.ts` | קצה יעד וכיסוי שורות ביניים ממומשים; כיסוי מותנה בסכימה | נותר לבדוק קצה בצד המוצג (`index1End`) והדגשה לאורך הטווח בפאנל |
+| קישורים עמוקים והעתקת טקסט | `otzaria://`, builders/parsers במימוש האתר | תשתית קיימת לפי היסטוריית העבודה | round-trip בפועל ב-`/beta` וב-`/new`, כולל שמירת ספר/שורה/טווח |
+| inline, הערות וקישורים חיצוניים | `inline-link`, `book-note`, `note-marker`, `note`, `book://`, HTTP(S) | מיפוי handler מלא לא אומת בריצה זו | לסרוק handlers במקור וב-main ולבדוק יעד חסר/ביטול/פתיחה חיצונית |
+| דיווח יעד קישור | המקור: commit `400609e`, `link_target_report.dart` | לא אומת שקיימת זרימת אתר מקבילה | להשוות איסוף הקשר, בחירת יעד, שליחה ומשוב; לא להוסיף stub |
+
+### ממצאי ריצה והגבלות
+- נקרא בפועל קוד `getBookLinksFromDb` ב-main והושווה לזרועות coverage במקור. מימוש `link_coverage` כבר קיים ב-main; אין הצדקה לחזור ולשנות אותו.
+- נמצאה נקודת בדיקה נוספת: `toApiLink` עבור מערך המפרשים מחזיר כרגע שדות בסיסיים בלבד, בעוד `references` ו-`sources` מעבירים את `linkMenuExtras` (כולל עוגנים, `heRefEnd` ו-`lineEnd`). יש לבדוק אם השמטת המטא-נתונים בנתיב המפרשים מכוונת או פער אמיתי לפני שינוי.
+- סביבת הריצה הנוכחית מאפשרת קריאה/כתיבה דרך GitHub API אך לא checkout של המאגר ולא הרצת Node/SQLite, בדיקות frontend או דפדפן. לכן לא בוצע שינוי קוד, ולא נוצר commit קוד או נטענה הצלחה של בדיקה חדשה. אין לבצע שינוי SQL/טיפוסים בלי יכולת לאמת סכימה ותוצאות.
+- לא שונו מנוע/שירות/חוזה חיפוש, API, Rust/Tantivy, נתונים, PDF, שרת, DNS או פריסה.
+
+### Checkpoint מדויק להמשך
+1. לאמת אם `toApiLink` צריך להעביר `linkMenuExtras(r)` עבור קישורי מפרשים, באמצעות השוואה ל-`Link`/מיפוי המקור ולרכיבי פתיחת המפרשים; לבדוק במיוחד `anchorLabel`, `anchorSpans`, `linkedAnchor`, `heRefEnd` ו-`lineEnd`.
+2. להשלים את `index1End` בצד המוצג: לאתר את שדה המקור המדויק ב-`link_range` ואת יעדו ב-`Link`, ואז לממש טיפוס/פענוח/העברה/הדגשה עם בדיקות למסד מלא וחלקי.
+3. להשלים round-trip של `otzaria://` והעתקת טקסט כקישור ב-`/beta` וב-`/new`; לוודא שהפעולה הקיימת נשמרת ושמיקום הטקסט המדויק משוחזר.
+4. למפות ולבדוק handlers של inline/notes/external links, ואז לבחון את דיווח יעד הקישור החדש במקור.
+5. נדרש checkout והרצת `npm run lint`, `npm run typecheck:frontend`, `npm run test:frontend`, `npm run build` ובדיקות דפדפן/מובייל. רק לאחר אימות בפועל לבצע commit קוד ממוקד ב-main ולבדוק Actions של אותו commit.
