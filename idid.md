@@ -7305,3 +7305,42 @@ Commits חדשים ב־main שנבדקו:
 3. להשלים round-trip של `otzaria://` והעתקת טקסט כקישור ב-`/beta` וב-`/new`; לוודא שהפעולה הקיימת נשמרת ושמיקום הטקסט המדויק משוחזר.
 4. למפות ולבדוק handlers של inline/notes/external links, ואז לבחון את דיווח יעד הקישור החדש במקור.
 5. נדרש checkout והרצת `npm run lint`, `npm run typecheck:frontend`, `npm run test:frontend`, `npm run build` ובדיקות דפדפן/מובייל. רק לאחר אימות בפועל לבצע commit קוד ממוקד ב-main ולבדוק Actions של אותו commit.
+
+## 22 בדצמבר 2026 — בדיקת המשך ממוקדת של חוזה קישורי הטווח
+
+### נקודת פתיחה ואימות גרסאות
+- נקראו idid.md עד סוף הקובץ ו-newbugs.md ב-main. אין כרגע דיווחי מוצר פתוחים; קיימת רשומת CI היסטורית BUG-CI-2026-11-25-01.
+- ראש היעד שנבדק: shgo9573/maim-chaim:main, commit b6730f08bb3a6ac814891b06a131ee6523295629 — תיעוד בלבד, «תעד אימות המשך קישורים ו-checkpoint ל-21.12». commit הקוד האחרון בסדרה: b6dc9b9 (link_coverage).
+- ראש המקור שנמצא לקריאה בלבד: Otzaria/otzaria:dev, commit f25feaa3b06ee3c806b9aa9f925800f3a5deb652 (merge PR #7843; שינויי WebView/לכידת חלון, לא שינוי קישורים). קובצי חוזה הקישורים שנקראו: lib/models/links.dart (blob ebcf0658c2a4a899fff4a268d41b809ec81b58ba) ו-lib/data/data_providers/database_library_provider.dart (blob fdff5a468803fb255f89f0bbbb66aff39c5c02d5).
+
+### אימות קוד — פערים והבחנות
+- במקור lib/models/links.dart מגדיר בנפרד index1End (סוף טווח בצד המקור) ו-index2End (סוף טווח בצד היעד), שניהם 1-based וכוללים. בנוסף קיימים anchorStart/End/Label, anchorSpans, linkedAnchorStart/End, heRefEnd, targetBookId ו-targetSource.
+- ב-src/services/seforimDatabase.ts האתר קורא link_range ומעביר דרך pickLinkRangeEnd רק את קצה הצד שאליו הניווט מכוון: outgoing → side 1; incoming → side 0. הוא מעביר את התוצאה כ-heRefEnd/lineEnd. לא נמצא ב-EnrichedLinkRow שדה מקביל ל-index1End, ולא נבנה פלט נפרד לקצה הטווח בצד המוצג. זהו פער נתונים מאומת מול מודל המקור; ההשפעה על התצוגה/ניווט דורשת מעקב עד הצרכנים לפני תיקון.
+- באותו קובץ, toApiLink שממפה את מערך links (מפרשים) מחזיר שדות בסיסיים ו-orderIndex, ואינו כולל linkMenuExtras(r); מערכי references ו-sources כן כוללים את ההרחבות. זו השמטה מבנית מאומתת. לא הוכח שכל שדה חסר נדרש בזרימת מפרש, ולכן אין לשנות את החוזה לפני בדיקת הצרכנים והבדיקות.
+- src/types.ts כבר כולל anchorLabel, anchorSpans, linkedAnchorStart/End, declaredBase, heRefEnd ו-lineEnd ב-CommentaryLink; אין בו שדה מקביל ל-index1End.
+- src/utils/readerLinkRange.ts כולל מיפוי צד יעד ובחירת קצה טווח, אך אינו מייצג את שני קצות הטווח במקביל.
+- src/components/BookViewer.tsx כולל העברת linkedAnchor לפתיחה מפריט תפריט «קישורים». בבדיקה הסטטית הנוכחית לא נמצאה צריכה ישירה של lineEnd/heRefEnd ברכיב; יש לאתר את צרכן חלונית המפרשים/הטעינה לפני שינוי.
+
+### מטריצת קישורים — עדכון מאומת
+| סוג | ייצוג ומקור | מצב ב-main | מה נותר |
+|---|---|---|---|
+| קישורי מפרשים/תלות | link, connection_type; getBookLinksFromDb; toApiLink | זיהוי, סיווג, יעד ופתיחה קיימים; מיפוי API מצומצם ביחס ל-references/sources | לבדוק אם עוגנים וקצה טווח נדרשים בזרימת המפרש; להוסיף בדיקת API/consumer לפני שינוי |
+| קישורי עיון/ציטוט/מקור | references/sources + linkMenuExtras | העברת עוגנים, תוויות, provenance וקצה יעד קיימת | בדיקת הצגת anchorLabel/anchorSpans ו-round-trip למקור |
+| קישורי טווח | link_range, link_coverage; readerLinkRange.ts, readerLinkCoverage.ts | קצה צד היעד וכיסוי שורות ביניים קיימים | מיפוי נפרד של index1End בצד המוצג; לבדוק טווחי source ו-target בשני הכיוונים |
+| קישורים מעוגנים | link_anchor, readerLinkedAnchor.ts, BookViewer.tsx | הדגשת הציטוט בצד היעד בפתיחה inline ובתפריט אומתה ב-20.12 | הדגשת anchorSpans בצד השורה המוצגת ותווית העוגן בתפריט |
+| קישורים עמוקים/העתקת טקסט | otzaria:// ו-builders/parsers | תשתית קיימת לפי רישומים קודמים | בדיקת round-trip בפועל ב-/beta וב-/new, כולל מיקום מדויק |
+| inline / notes / external | inline-link, book-note, note-marker, note, book://, HTTP(S) | טרם הושלמה סריקת כל ה-handlers | מיפוי source→handler→resolver→navigation ו-tests ליעד חסר/חיצוני |
+| דיווח יעד קישור | מקור: link_target_report.dart, commit מקור 400609e שתועד ב-20.12 | אין אימות זרימת אתר מקבילה | להשוות איסוף הקשר, בחירת יעד, שליחה ומשוב; לא להוסיף כפתור דמה |
+
+### בדיקות, CI ומגבלות
+- נבדקו סטטית קובצי המקור והיעד המפורטים לעיל, כולל הבלוקים של toApiLink, linkMenuExtras, טעינת link_range ומודל Link במקור.
+- לא הורצו lint, typecheck, frontend tests, build או בדיקות דפדפן בריצה זו: כלי GitHub הזמינים מאפשרים קריאה/כתיבת קבצים ונתוני Actions, אך אין checkout או runtime של Node/SQLite/דפדפן. אין לטעון שהבדיקות עברו.
+- בדיקת Actions ל-commit b6730f0 החזירה אפס workflow runs ואפס status checks דרך נקודות הקצה שנבדקו; לכן מצב CI/פריסה של commit זה אינו מאומת. אין להסיק הצלחה או כישלון.
+- לא בוצע שינוי קוד ולא נוצר commit קוד. לא שונו מנוע/שירות/חוזה חיפוש, backend/API, Rust/Tantivy, PDF, נתוני מקור, שרת, DNS או פריסה.
+
+### Checkpoint מדויק להמשך
+1. לאתר את כל צרכני CommentaryLink.links ואת נתיב פתיחת/טעינת חלונית המפרש. להכריע עם ראיות האם linkMenuExtras(r) נדרש גם ב-toApiLink; אם כן, להוסיף בדיקות שמוכיחות שדות anchor/range נשמרים רק כשהם קיימים, בלי שינוי מבנה legacy.
+2. למפות את link_range.side=0 ו-side=1 לשני קצות טווח במקביל. להוסיף helper טהור שמחזיר sourceEnd ו-targetEnd, להרחיב את טיפוסי האתר רק לאחר אימות הצרכן, ולבדוק outgoing/incoming, קצה חסר, טווח יחיד, טווח רב-שורות ומסד ישן ללא הטבלה.
+3. להמשיך למימוש/בדיקות anchorLabel ו-anchorSpans בשורת המקור ובתפריט ההקשר.
+4. להשלים round-trip של otzaria:// והעתקת טקסט כקישור ב-/beta וב-/new; לאחר מכן לסרוק inline/notes/external ולבדוק את זרימת דיווח יעד הקישור מול המקור.
+5. נדרש checkout והרצת npm run lint, npm run typecheck:frontend, npm run test:frontend, npm run build ובדיקות דפדפן/מובייל. רק אחרי תוצאות בפועל לבצע commit קוד ב-main ולבדוק Actions של אותו commit.
