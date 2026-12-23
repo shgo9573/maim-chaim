@@ -7344,3 +7344,71 @@ Commits חדשים ב־main שנבדקו:
 3. להמשיך למימוש/בדיקות anchorLabel ו-anchorSpans בשורת המקור ובתפריט ההקשר.
 4. להשלים round-trip של otzaria:// והעתקת טקסט כקישור ב-/beta וב-/new; לאחר מכן לסרוק inline/notes/external ולבדוק את זרימת דיווח יעד הקישור מול המקור.
 5. נדרש checkout והרצת npm run lint, npm run typecheck:frontend, npm run test:frontend, npm run build ובדיקות דפדפן/מובייל. רק אחרי תוצאות בפועל לבצע commit קוד ב-main ולבדוק Actions של אותו commit.
+
+## 23 בדצמבר 2026 — סריקה מורחבת של מערכת הקישורים והשוואה ל-dev העדכני
+
+### נקודת פתיחה וגרסאות מאומתות
+- מאגר היעד אומת דרך GitHub: `shgo9573/maim-chaim`, ברירת מחדל `main`, הרשאות push זמינות. HEAD: `1b184f796e686b1b7e598938144696d00aa57723` (commit תיעוד מ-22.12).
+- שמונת ה-commits האחרונים נקראו. commit הקוד האחרון בסדרת הקישורים הוא `b6dc9b94841648e0c120e8d24a939d58fb11fa28` (link_coverage); אחריו commits תיעוד בלבד `c7be38b`, `b6730f0`, `1b184f7`.
+- מאגר המקור אומת בקריאה בלבד: `Otzaria/otzaria:dev`, HEAD `5d9aabf7e891ddc40b317fd2a3ad27dcf9ba945d`, merge PR #8023 מ-22.12.2026 22:53:58 UTC. שינוי ה-HEAD החדש הוא קיצורי חזרה/קדימה לקורא טקסט (Alt+←); לא הועתק קוד מהמקור.
+- `newbugs.md` נקרא: אין כרגע באג מוצר פתוח. נשארת בו רשומת CI היסטורית BUG-CI-2026-11-25-01 בלבד.
+
+### סריקת מקור — מפת המודולים שנמצאו ב-dev
+נבדק עץ המקור המלא (Git tree recursive) ונקראו בפועל קובצי חוזה/שאילתות/תפריט מרכזיים:
+- מודל וסוגים: `lib/models/links.dart`, `lib/models/link_types.dart`, `lib/migration/models/link.dart`.
+- טעינה ועיבוד: `lib/data/data_providers/database_library_provider.dart` (כולל `_loadInverseSourceRows`, `_rangeEndSelectColumns`, `_rangeEndJoinClause`, `_anchorSelectColumns`, `_anchorJoinClause`), `lib/text_book/utils/link_processing.dart`, `lib/services/target_line_links_service.dart`.
+- הצגה ופעולות: `lib/widgets/commentary/links_list_view.dart`, `lib/widgets/commentary/panel_anchor_links.dart`, `lib/widgets/misc/inline_link_targets.dart`, `lib/widgets/misc/link_preview_overlay.dart`, `lib/book_common/utils/reader_context_menu.dart`, `lib/text_book/utils/link_preview_utils.dart`.
+- קישורי טקסט והערות: `lib/widgets/text/app_inline_link.dart`, `lib/utils/text/html_link_handler.dart`, `lib/personal_notes/utils/note_link_detection.dart`, `lib/personal_notes/utils/personal_note_source_link.dart`.
+- קישורים ישירים/עמוקים: `lib/utils/book_link_builder.dart`, `lib/find_ref/find_ref_deep_link.dart`, `docs/deep_links.md`, `lib/text_book/utils/reader_paragraph_copy.dart`, `lib/text_book/services/reader_selection_copy_service.dart`.
+- דיווח יעד: `lib/models/link_target_report.dart`, `lib/text_book/utils/link_target_report.dart`, `lib/text_book/utils/reader_menu_entries.dart`, `lib/book_common/utils/reader_context_menu.dart`.
+- בדיקות מקור שנמצאו בעץ: `test/models/links_test.dart`, `test/models/link_types_test.dart`, `test/data_providers/incoming_links_range_test.dart`, `test/data_providers/link_range_queries_regression_test.dart`, `test/inline_links_test.dart`, `test/personal_notes/note_link_detection_test.dart`, `test/find_ref/find_ref_deep_link_test.dart`, `test/services/target_line_links_service_test.dart`, `test/reports/link_target_report_dialog_test.dart`, `test/services/link_target_report_service_test.dart`.
+
+### סריקת יעד — מפת המודולים שנמצאו ב-main
+- DB ונתונים: `src/services/seforimDatabase.ts`, `src/types.ts`.
+- סיווג/עיבוד/פתרון: `src/utils/readerReferenceContextMenu.ts`, `readerCommentaryContextMenu.ts`, `readerLinkRange.ts`, `readerLinkCoverage.ts`, `readerLinkAnchorData.ts`, `readerLinkedAnchor.ts`, `readerLinkOpen.ts`, `readerLinkRequest.ts`, `readerLinks.ts`.
+- קורא ומפרשים: `src/components/BookViewer.tsx`, `src/components/CommentaryPanel.tsx`, `src/components/CommentaryAnchorText.tsx`, `src/utils/readerCommentaryAnchors.ts`.
+- תצוגות/הערות/תצוגה מקדימה: `ReaderInlineLinkPreview.tsx`, `ReaderLinkPreview.tsx`, `ReaderNotePreview.tsx`, `readerAnchors.ts`, `readerBookNotes.ts`, `readerInlineLinkPreview.ts`, `readerPersonalNotes.ts`.
+- קישורים עמוקים והעתקה: `docs/deep_links.md`, `ReaderCopyAsMenu.tsx`, `ReaderDirectLinkMenu.tsx`, `readerCopyAsMenu.ts`, `readerDirectLinkMenu.ts`, `deepLink.test.ts`, `readerCopyAs.test.ts`, `readerDirectLinkMenu.test.ts`.
+- בדיקות יעד שנמצאו בעץ: `readerLinkCoverage.test.ts`, `readerLinkRange.test.ts`, `readerLinkedAnchor.test.ts`, `readerCommentaryAnchors.test.ts`, `readerInlineLinkPreview.test.ts`, `readerBookNotes.test.ts`, `readerBookNoteAnchors.test.ts`, `readerLinks.test.ts`, `readerLinkOpen.test.ts`, `readerLinkPreview.test.ts`, `readerLinkRequest.test.ts`, `readerNavigationHistory.test.ts`, `readerContextMenu.test.ts`.
+
+### ממצאים קונקרטיים חדשים
+1. **נתיב המפרשים משמיט מטא-נתוני קישור**: ב-`src/services/seforimDatabase.ts`, `toApiLink` (שורה ~1582) מחזיר רק `targetBookId/sourceBook/category/line/text/dibburHamatchil/isLineMatch/orderIndex`. באותו scope, `linkMenuExtras(r)` מעביר `anchorStart/anchorEnd/anchorLabel/anchorSpans/linkedAnchorStart/linkedAnchorEnd/declaredBase/heRefEnd/lineEnd`, והוא מיושם על `references` ו-`sources` אך לא על `links` (מפרשים).
+2. **ההשמטה היא פער חוזה, אך ההשפעה אינה אחידה**: `CommentaryPanel.tsx` מעביר את אובייקט `CommentaryLink` אל `CommentaryAnchorText`; הרכיב טוען בנפרד `api.anchors(bookId,line,line)` עבור סימוני inline מסוג `otzaria:`/footnote. לכן אין לקבוע שכל סימוני inline נשברים בגלל ההשמטה. עם זאת, ה-panel מקבל `l.text` של שורת היעד היחידה, ואינו צורך כרגע `lineEnd/heRefEnd` ברינדור שנבדק. המקור `Link.contentLines` ב-`lib/models/links.dart` טוען טווח יעד דרך `getLinkContentLines` ומשתמש ב-`index2End` בזהות המטמון. נדרשת זרימה אמיתית של מפרש רב-שורות באתר, ולא רק העברת שדות.
+3. **עוגני הטקסט בתוך מפרש אינם זהים לעוגני קישור בין-ספריים**: `CommentaryAnchorText` קורא ל-`api.anchors` ומקשט את HTML היעד. לעומת זאת, `linkMenuExtras` מתאר את `link_anchor` של שורת הקישור בנתיב ה-API. יש לבדוק בנפרד את שני המנגנונים כדי לא למזג offsets של טקסטים שונים.
+4. **קצה טווח בצד המוצג**: מודל המקור מחזיק בנפרד `index1End` ו-`index2End`. באתר, `EnrichedLinkRow` ו-`pickLinkRangeEnd` שנקראו ב-`seforimDatabase.ts` מייצגים במפורש קצה יעד לפי כיוון (`outgoing → side 1`, `incoming → side 0`). אין ב-`EnrichedLinkRow` שדה נפרד ל-`index1End`. נדרש למפות את צד התצוגה מול צד הניווט לפני הרחבת הסכמה; אין להסיק שקצה אחד יכול לייצג את שניהם.
+5. **דיווח יעד קישור במקור**: `reader_context_menu.dart` ב-dev מגדיר תת-תפריט מאוחד «דווח על שגיאה» עם פעולות «על טעות בספר» ו«על יעד הקישור». נמצא גם `link_target_report.dart` ומודול `text_book/utils/link_target_report.dart`. באתר קיימים דיאלוגי דיווח על שגיאת ספר ב-`BookViewer.tsx`, אך לא אומתה זרימת דיווח מלאה ליעד קישור. אין להוסיף פריט תפריט לפני שיש schema, persistence/send endpoint ומשוב אמיתי.
+6. **קישורים חיצוניים/inline/notes הם משפחות נפרדות**: עץ המקור כולל `html_link_handler.dart`, `app_inline_link.dart`, `note_link_detection.dart`, `personal_note_source_link.dart`, `inline_link_targets.dart`; ביעד קיימים parsers נפרדים ב-`readerLinks.ts`, `readerBookNotes.ts`, `readerPersonalNotes.ts` ו-`readerInlineLinkPreview.ts`. נדרש להשלים טבלת scheme→parser→resolver→preview/open→fallback עבור כל scheme, ולא להתייחס אליהם כאל handler יחיד.
+
+### מטריצת קישורים מורחבת — מצב מאומת
+| משפחה | פורמט/מקור | יעד ופעולה צפויה | מצב ב-main | בדיקה שנותרה |
+|---|---|---|---|---|
+| תלויי-טקסט/מפרשים/תרגום | `connection_type` מסוג COMMENTARY/SUPER_COMMENTARY/TARGUM/MIDRASH וכו'; `links` | טעינת תוכן המפרש, קיבוץ לפי ספר/דור, הרחבה/פתיחה בטאב | סיווג ופתיחה קיימים; ה-API אינו מעביר linkMenuExtras; panel מציג טקסט שורה אחת | טווחי תוכן רב-שורתיים, עוגנים וקצות טווח; יעד חסר/ספר סגור |
+| REFERENCE/QUOTATION/RELATED/EIN_MISHPAT וכו' | `references`, `readerReferenceContextMenu.ts` | תפריט קישורים → פתרון ספר לפי ID או כותרת ייחודית → פתיחה בשורה | קיבוץ, יעד, עוגן בצד המקושר ופתיחה קיימים | כל סוגי connection_type, duplicate, target missing, background tab |
+| SOURCE / מקור הפוך | `sources`, `baseProvenance`, `declaredBase` | חזרה ממפרש לטקסט הבסיס, ללא כפילות עם קישור ישיר | הפרדה וסיווג קיימים | round-trip משני הצדדים ו-base family חסר/לא מוכר |
+| LINKER/inline anchored | `link_anchor`, `link_coverage`, `otzaria://anchor` | סימון טקסט מצוטט, preview ופתיחת יעד עם highlight | כיסוי שורות ביניים, עוגן יעד ופתיחה מתועדים; anchorSpans קיימים בנתוני references | anchorLabel/anchorSpans בפועל בכל שורה; עוגן פגום/ריק; קישור טווח |
+| קישורי טווח | `link_range`, `link_coverage`, `index1End/index2End` | הצגת תחום המקור והיעד; טעינת כל שורות המפרש; ניווט לקצה | קצה יעד וכיסוי שורות ביניים קיימים | מיפוי נפרד של שני הצדדים וטעינת תוכן מלא בפאנל |
+| הערות שוליים/הערות אישיות | `note-marker`, `book-note`, `note`, `personal_note` | preview, קפיצה/פתיחת הערה או הצגת גוף ההערה | parsers ו-previews נפרדים קיימים | קישור שבור, ביטול טעינה, note index לא תקף, קישור בין workspaces |
+| HTML/inline links | `inline-link`, `book://`, `http(s)://`, fragments | פתיחה פנימית או חיצונית לפי scheme; מניעת פתיחת URL לא מהימן | parsers ו-handlers ייעודיים קיימים | scheme allowlist, target missing, same/new tab, keyboard/touch |
+| קישורים ישירים/עמוקים | `otzaria://open/book`, `zayit://book`, `ReaderDirectLinkMenu` | שחזור ספר/שורה/בחירה/טווח; שיתוף והעתקה | builders/parsers ותשתית קיימים | round-trip מלא ב-/beta וב-/new; קידוד עברית, source ID, selection |
+| דיווח יעד | `LinkTargetReportContext` במקור | איסוף קישור/שורה/יעד, הצעת יעד, שליחה ומשוב | לא אומתה זרימה מקבילה ביעד | חוזה backend ויכולת persistence לפני UI |
+| קישורי חיפוש/מראה מקום | `find_ref_deep_link.dart`, `target_line_links_service.dart` | פתיחת מסך/ספר במראה מקום שנפתר | קיימים מסלולי deep link ו-resolver; לא נסרקו עד הסוף | parser/resolver failures, target ambiguous, history |
+
+### CI ופריסה אוטומטית
+- נקרא `.github/workflows/deploy-beta.yml`: workflow פעיל, trigger על push ל-`main`, עם `paths-ignore: idid.md`. הוא מריץ `npm ci --ignore-scripts`, `npm run lint`, `npm run typecheck:frontend`, `npm run test:frontend`, build ל-`/beta/`, ואז deploy אוטומטי לנתיב Beta בלבד.
+- נבדקו ריצות Actions האחרונות. הריצה המוצלחת האחרונה היא `50675526459` עבור `c7be38b` מ-20.12.2026. עבור HEAD `1b184f7` לא נמצאו workflow runs מסוג push — צפוי בגלל `paths-ignore: idid.md`.
+- לא בוצעה פריסה ידנית ולא נגעו בשרת/SSH/PM2/Nginx/DNS.
+
+### בדיקות ותוצאה בריצה זו
+- בוצעו קריאות GitHub API לקריאת branch heads, commits, trees, קובצי מקור ויעד ו-workflow; בוצעה השוואה סטטית ממוקדת של נתיבי הנתונים והצרכנים.
+- לא הורצו `npm run lint`, `npm run typecheck:frontend`, `npm run test:frontend`, `npm run build` או בדיקות דפדפן/Android: סביבת הריצה מאפשרת GitHub API בלבד, ללא checkout/Node/SQLite/browser. אין לייחס תוצאות בדיקה לריצה זו.
+- לא בוצע שינוי קוד ולא נוצר commit קוד. לא בוצעה כתיבה למאגר המקור.
+
+### Checkpoint מדויק להמשך
+1. להשלים זרימת מפרש רב-שורות מקצה לקצה: להוסיף קריאת תוכן בטווח `line..lineEnd` לנתיב `CommentaryPanel` (או המקביל הנכון), להציג את כל שורות התוכן, לשמר anchor/notes לכל שורה, ולבדוק יעד חסר/טווח לא תקין. לפני שינוי יש לבדוק האם endpoint הקיים `api.content` תומך בטווח בלי שינוי חוזה.
+2. למפות את `link_range.side` לשני הצדדים בנפרד: שורת התצוגה (index1End) לעומת שורת היעד (index2End), כולל כיווני outgoing/incoming; להוסיף טיפוסים ובדיקות pure לפני SQL.
+3. לבדוק אם העברת `linkMenuExtras(r)` ל-`toApiLink` נחוצה אחרי מימוש טווח המפרש; לא להניח שהיא מתקנת inline anchors, כי `CommentaryAnchorText` טוען anchors בנפרד.
+4. להשלים anchorLabel/anchorSpans בשורת המקור ותפריט ההקשר, עם בדיקות offsets (כולל RTL, HTML entities, grapheme clusters ותגי ניקוד).
+5. למפות את כל ה-schemes ב-`readerLinks.ts` מול handlers במקור, ואז לבדוק פתיחה/preview/ביטול/יעד חסר וקישורים חיצוניים.
+6. להשוות ולממש deep-link round-trip והעתקת טקסט כקישור ב-`/beta` וב-`/new`; לא להסיר את פעולת ההעתקה.
+7. לבדוק את דיווח יעד הקישור מול חוזה `LinkTargetReportContext` וה-endpoint הזמין; אם אין backend, לתעד חסם ולא להוסיף כפתור דמה.
+8. להפעיל checkout בסביבת פיתוח, להריץ lint/typecheck/tests/build ובדיקות דפדפן/מובייל, ורק אחרי תוצאות בפועל לבצע commit קוד ממוקד ב-`main`. מקור `Otzaria/otzaria:dev` נשאר read-only.
