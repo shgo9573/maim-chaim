@@ -7412,3 +7412,56 @@ Commits חדשים ב־main שנבדקו:
 6. להשוות ולממש deep-link round-trip והעתקת טקסט כקישור ב-`/beta` וב-`/new`; לא להסיר את פעולת ההעתקה.
 7. לבדוק את דיווח יעד הקישור מול חוזה `LinkTargetReportContext` וה-endpoint הזמין; אם אין backend, לתעד חסם ולא להוסיף כפתור דמה.
 8. להפעיל checkout בסביבת פיתוח, להריץ lint/typecheck/tests/build ובדיקות דפדפן/מובייל, ורק אחרי תוצאות בפועל לבצע commit קוד ממוקד ב-`main`. מקור `Otzaria/otzaria:dev` נשאר read-only.
+
+
+## 24 בדצמבר 2026 — המשך חקירת זרימת תוכן המפרש הרב־שורתית
+
+### נקודת פתיחה מאומתת
+- HEAD של `shgo9573/maim-chaim:main`: `42c545d741256a1d097d93d63d0ed4233b7f5f49` (commit התיעוד האחרון מ־23.12).
+- HEAD עדכני של `Otzaria/otzaria:dev`: `136465554ddfd4b42a084f56fe8721c1a856649d` (24.12.2026 05:01:42 UTC). ה-commits החדשים במקור עוסקים ב-Work times/indexing; לא נמצא בהם שינוי חדש במערכת הקישורים.
+- נקראו מחדש `idid.md`, `newbugs.md`, עשרת ה-commits האחרונים ב-main וה-workflow של Beta. `newbugs.md` אינו מכיל כרגע באג מוצר פתוח; נשארת רשומת CI היסטורית.
+- לא נגעתי במשימות אחרות. קובץ המעקב היחיד שעודכן בריצה זו הוא `idid.md`.
+
+### ראיות חדשות לזרימת המפרש הרב־שורתית
+
+**במקור (dev):**
+- `lib/models/links.dart`: ל-Link יש `index1End` בצד המקור ו-`index2End` בצד היעד; `contentLines` הוא Future של רשומות `(lineIndex, content)`, וה-cache identity כולל `index2End`.
+- `lib/data/data_providers/library_provider_manager.dart`: `getLinkContentLines(link)` קורא ל-provider שמכיר טווחים; fallback קורא לכל שורה מ-`index2` ועד `index2End` כולל. כשל בכל שורה או תוצאה ריקה מטופלים כתוכן חסר.
+- `lib/data/data_providers/database_library_provider.dart`: מימוש DB של `getLinkContentLines` מחזיר שורות עם אינדקסים; הוא משתמש ב-`index2End` ולא רק בטקסט השורה הראשונה.
+- `lib/widgets/commentary/links_list_view.dart`: רשימת המפרשים שומרת זהות פריט הכוללת `index2End`; טעינת תוכן מתבצעת דרך `link.content`, והטקסט המלא נבנה מ-`contentLines`.
+
+**ב-main:**
+- `src/types.ts`: `CommentaryLink` מכיל `lineEnd` (קצה יעד) אך אין לו שדה לקצה המקור.
+- `src/services/seforimDatabase.ts`: `linkMenuExtras(r)` כבר מכיל `heRefEnd` ו-`lineEnd`, אבל `toApiLink` (הנתיב של `links`/מפרשים) אינו מפעיל אותו. `references` ו-`sources` כן מעבירים אותו.
+- `src/components/CommentaryPanel.tsx`: `renderText(l)` מציג `processHtml(l.text, opts)` ומעביר אותו ל-`CommentaryAnchorText`; אין שם קריאת טווח לפי `lineEnd`. פתיחת קישור מתוך עוגן מטופלת בנפרד על ידי `openCommentaryAnchorTarget`.
+- `src/services/api.ts`: `getBookContent(bookId, startLine, endLine)` תומך בבקשת טווח ל-`/books/:id/content?start=...&end=...`, עם cache לפי book/start/end. זהו building block קיים לטעינת טווח, אך לא הוכח בריצה זו שהגבולות שלו זהים ל-`lineEnd` בכל API/DB ישן.
+- `src/components/CommentaryAnchorText.tsx`: טעינת `api.anchors` עבור סימוני inline של שורת המפרש אינה תחליף לטעינת שורות תוכן היעד של קישור בין-ספרי; יש לשמור על ההפרדה בין שתי המשפחות.
+
+### מסקנה הנדסית
+הפער אינו רק העברת מטא-נתונים. הנתיב הנוכחי של המפרש מציג שורת יעד יחידה (`l.text`) ואינו טוען את טווח היעד המקביל ל-`Link.contentLines`. עם זאת, אין עדיין די ראיות לקבוע את בסיס האינדקס המדויק של פרמטרי `getBookContent` מול `rangeEndLineIndex` בכל גרסאות DB. לכן לא בוצע שינוי קוד שעלול לחתוך שורה או לטעון טווח שגוי.
+
+### מטריצת קישורים — עדכון מצב
+| משפחה | מצב מאומת בריצה זו | הצעד הבא |
+|---|---|---|
+| מפרשים/תוכן תלוי | היום מוצגת שורת יעד אחת; המקור טוען contentLines בטווח כולל | להגדיר חוזה range start/end, לטעון טווח ב-CommentaryPanel ולשמור anchors/notes לכל שורה |
+| מטא-נתוני מפרש | linkMenuExtras קיים אך חסר ב-toApiLink | להוסיף extras ל-links ולבדוק backward compatibility/סכימות |
+| קצה טווח מקור/יעד | מקור מחזיק index1End ו-index2End; יעד האתר lineEnd בלבד | helper דו-צדדי נפרד, לא reuse של lineEnd לשני הצדדים |
+| עוגני inline בתוך מפרש | נטענים דרך api.anchors | להשאיר נפרד מ-link_anchor של הקישור הבין-ספרי ולבדוק שניהם |
+| references/sources | העברת extras קיימת | לאמת תצוגת anchorLabel/anchorSpans ו-round-trip |
+| deep links והעתקה | parsers/builders קיימים לפי סריקה קודמת | בדיקות round-trip בפועל ב-/beta וב-/new |
+| inline/notes/external | handlers נפרדים קיימים | להשלים scheme→parser→resolver→preview/open→fallback |
+| דיווח יעד | קיים במקור, אין מימוש מלא מאומת באתר | לא להוסיף UI עד אימות endpoint/persistence |
+
+### CI, בדיקות וחסמים
+- `.github/workflows/deploy-beta.yml` אומת מחדש: push ל-main, עם `paths-ignore: idid.md`; הוא מריץ lint, typecheck frontend, frontend tests ו-build לפני deploy אוטומטי ל-/beta.
+- ל-HEAD `42c545d` לא נמצאו push workflow runs ולא נמצאו status checks דרך GitHub API. זה תואם ל-`paths-ignore` ואינו מעיד על הצלחה או כישלון של בדיקות.
+- לא הורצו lint/typecheck/tests/build או דפדפן בריצה זו: החיבור הנוכחי מספק GitHub API, אך אין סביבת checkout/Node/SQLite/browser. לא נוצר commit קוד ולא בוצעה פריסה.
+- אין שינוי במנוע/שירות/API החיפוש, Rust/Tantivy, נתוני מקור, PDF, שרת, DNS או הגדרות פריסה.
+
+### Checkpoint מדויק לריצה הבאה
+1. לאתר את חוזה `GET /books/:id/content?start&end` ב-backend של maim-chaim, ולוודא אם הגבולות 1-based/0-based והאם end כולל.
+2. לאתר ב-`seforimDatabase.ts` את ההמרה המדויקת של `rangeEndLineIndex` ואת מקור `targetLineIndex`; לתעד אם שניהם 1-based.
+3. להוסיף `...linkMenuExtras(r)` ל-`toApiLink` רק לאחר בדיקת טיפוסים/צרכנים; לשמור על שדות חסרים כ-undefined.
+4. להוסיף טעינת טווח תוכן ב-CommentaryPanel עם cancellation/generation guard, fallback לשורת `l.text` אם lineEnd חסר, ושילוב כל שורה תוך שמירת HTML/notes/anchors.
+5. להוסיף בדיקות: שורה יחידה, טווח רב-שורות, end חסר, יעד חסר/שורה חסרה, שגיאת API, ספר חיצוני/מקור אחר, ביטול בקשה בעת החלפת פריט.
+6. להריץ lint, typecheck, frontend tests ו-build בסביבת checkout; רק לאחר תוצאות אמיתיות ליצור commit קוד ב-main ולבדוק את Actions שלו.
