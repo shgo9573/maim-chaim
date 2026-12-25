@@ -7465,3 +7465,58 @@ Commits חדשים ב־main שנבדקו:
 4. להוסיף טעינת טווח תוכן ב-CommentaryPanel עם cancellation/generation guard, fallback לשורת `l.text` אם lineEnd חסר, ושילוב כל שורה תוך שמירת HTML/notes/anchors.
 5. להוסיף בדיקות: שורה יחידה, טווח רב-שורות, end חסר, יעד חסר/שורה חסרה, שגיאת API, ספר חיצוני/מקור אחר, ביטול בקשה בעת החלפת פריט.
 6. להריץ lint, typecheck, frontend tests ו-build בסביבת checkout; רק לאחר תוצאות אמיתיות ליצור commit קוד ב-main ולבדוק את Actions שלו.
+
+
+## 25 בדצמבר 2026 — אימות נוסף של מפרש רב־שורות ועדכון מקור קישורי העומק
+
+### נקודת פתיחה מאומתת
+- HEAD יעד לפני הרישום: `d51f62e1676bfc3c88e5a2ed3b0c0edec12bf387` ב-`shgo9573/maim-chaim:main`; זהו commit תיעוד מ-24.12. ברירת המחדל של המאגר אומתה כ-`main`, והרשאות push זמינות.
+- HEAD מקור שנמצא בריצת GitHub הנוכחית: `463125d6d9a638cd225eef7ed881220bdf99ac16` ב-`Otzaria/otzaria:dev`, commit מ-25.12.2026 05:23:01 UTC (מיזוג PR #8101).
+- נקראו מחדש `idid.md`, `newbugs.md`, עשרת ה-commits האחרונים ביעד, קובצי המפרש/DB/API הרלוונטיים, מסמך קישורי העומק במקור וביעד ו-workflow הפריסה.
+- `newbugs.md`: אין באג מוצר פתוח; נשארת רשומת CI היסטורית בלבד.
+
+### ממצא מאומת חדש במקור — קישור לשחזור חישוב
+- ב-`Otzaria/otzaria:dev` נוסף ב-PR #8101 קישור שיתוף לכלי מדות ושיעורים: `otzaria://open/measurements?category=...&value=...&from=...&to=...&opinion=...`.
+- הקישור משחזר קטגוריה, ערך, יחידת מקור, יחידת יעד ושיטה אופציונלית; פרמטרים כפולים נדחים, נתונים לא תקינים אינם מוחלים, ובהיעדר שיטה נדרשת נבחרת ברירת המחדל. הכלי כולל פעולה מפורשת "העתק קישור לחישוב".
+- המקור שינה את `ExternalUriRouter._toolQueryOf`, הוסיף `MeasurementLink` ו-`ToolQuery.measurement`, והעביר את ה-query לכלי גם כאשר כרטיסיית הכלי כבר פתוחה.
+- במסמך `docs/deep_links.md` של היעד מופיע רק `otzaria://open/measurements` ללא פרמטרי שחזור. לא נמצאה בריצת החיפוש התאמה למימוש `MeasurementLink`/פרמטרי חישוב ביעד. לכן זו משפחת deep-link חדשה שטרם הוכחה כתמוכה באתר; יש לבדוק אם כלי מדות ושיעורים קיים באתר לפני החלטה על מימוש.
+- מקור: [commit 463125d](https://github.com/Otzaria/otzaria/commit/463125d6d9a638cd225eef7ed881220bdf99ac16), [מסמך deep links במקור](https://github.com/Otzaria/otzaria/blob/dev/docs/deep_links.md).
+
+### אימות חוזה הטווח — הממצא שמסיר את אי-הוודאות המקומית
+- `server.ts` ביעד מגדיר `GET /api/books/:id/content?start&end` ומעביר את הערכים ללא שינוי ל-`getBookContentFromDb`; במסלול remote הוא מעביר את אותם פרמטרים הלאה.
+- ב-`src/services/seforimDatabase.ts:getBookContentFromDb` השאילתה המקומית משתמשת ב-`lineIndex >= actualStart AND lineIndex <= actualEnd`, ולכן גבולות ה-DB הם 1-based וכוללים את שורת הסיום. גם `targetLineIndex` ו-`rangeEndLineIndex` מגיעים מעמודת `lineIndex` בנתוני הקישור.
+- חשוב: מימוש ה-DB מרחיב בקשות טווח קטנות לפחות ל-`actualStart + 50` שורות. לכן צרכן שרוצה את טווח המפרש המדויק חייב לסנן את התוצאה ל-`lineIndex <= lineEnd` (ולוודא שלא חסרה שורה), ולא להציג את כל מה שה-endpoint מחזיר.
+- ה-endpoint כולל `notes` לכל שורה כאשר סכימת `line_note` זמינה. יש לשמר אותם ברינדור הרב-שורות; אין לשטח את התוכן ל-HTML מאוחד ולאבד את מטא-נתוני ההערות.
+- ב-`src/services/api.ts` יש `api.content(bookId,start,end)` עם מטמון ופרמטרים זהים; אין צורך לשנות חוזה API או את שירות החיפוש.
+
+### פער קוד שעדיין קיים
+- `src/services/seforimDatabase.ts`: `linkMenuExtras(r)` כולל `anchorStart/End/Label/Spans`, `linkedAnchorStart/End`, `declaredBase`, `heRefEnd`, `lineEnd`; אבל `toApiLink(r)` עבור `links`/מפרשים אינו מפעיל אותו. `references` ו-`sources` כן מפעילים.
+- `src/components/CommentaryPanel.tsx`: `renderText(l,k)` עדיין מציג `l.text` בלבד; אין טעינת טווח לפי `lineEnd`. טעינת inline anchors דרך `api.anchors` נפרדת ואין לערבב אותה עם עוגני הקישור בין ספרים.
+- חוזה הטווח המקומי מאומת כעת, אך עדיין אין מימוש של טעינת כל שורות המפרש, הצגתן ושימור הערות/עוגנים לכל שורה.
+
+### מטריצת קישורים — שינוי מצב
+| משפחה | מצב לאחר בדיקה זו | התנהגות צפויה / הצעד הבא |
+|---|---|---|
+| מפרשים רב־שורתיים | ה-endpoint תומך בטווח 1-based כולל; DB מרחיב לפחות 51 שורות; הפאנל עדיין מציג שורה יחידה | לטעון רק כאשר מפרש נפתח; לסנן ל-`lineEnd` כולל; לשמר כל ContentLine.notes ו-HTML; fallback לשורה היחידה רק כשאין lineEnd |
+| מטא-נתוני קישור במפרשים | extras חסרים ב-`toApiLink` | להעביר `...linkMenuExtras(r)` ולבדוק backward compatibility |
+| references/sources | extras מועברים כבר | לאמת עוגנים וטווחים בתצוגה ובפתיחה |
+| מדות ושיעורים — deep link עם חישוב | קיים במקור ב-dev החל מ-25.12; לא מתועד/מאומת ביעד | לבדוק אם הכלי קיים באתר; אם כן, parser, ולידציה, שחזור מצב גם בטאב קיים ופעולת העתקה; אם לא, לתעד פער מוצר ולא להוסיף יעד דמה |
+| deep links של ספר/שורה/בחירה | builders/parsers קיימים לפי סריקה קודמת | round-trip בפועל ב-`/beta` וב-`/new`, כולל קידוד עברית ושימור selection |
+| inline / notes / external | handlers נפרדים קיימים לפי המיפוי הקודם | להשלים scheme→parser→resolver→preview/open→fallback |
+| דיווח יעד קישור | לא אומת endpoint/persistence באתר | אין להוסיף UI עד אימות חוזה שרת |
+
+### בדיקות, סביבת ריצה ו-CI
+- בדיקות סטטיות בוצעו דרך GitHub API: קריאת קוד וקטעי שורות של `seforimDatabase.ts`, `server.ts`, `api.ts`, `CommentaryPanel.tsx`, `types.ts`, `links.dart`, `library_provider_manager.dart`, `links_list_view.dart`, ומסמכי deep links.
+- ניסיון checkout בפועל באמצעות `git clone https://github.com/shgo9573/maim-chaim.git` נכשל: `Could not resolve host: github.com`. גם הורדת archive לא התאפשרה. לכן אין סביבת Node/SQLite/Browser זמינה בריצה זו.
+- לא הורצו `npm run lint`, `npm run typecheck:frontend`, `npm run test:frontend`, `npm run build` או בדיקות דפדפן/Android. לא בוצע שינוי קוד ולא נוצר commit קוד.
+- `.github/workflows/deploy-beta.yml` נקרא מחדש: push ל-`main`, עם `paths-ignore: idid.md`; אילו היה commit קוד, ה-workflow היה מריץ lint, typecheck, frontend tests ו-build לפני deploy אוטומטי ל-`/var/www/beta/`. ל-commit הקודם `d51f62e` התקבלו 0 workflow runs ו-0 status checks, כצפוי ל-commit תיעוד בלבד. לא בוצעה פריסה ידנית ולא נגעו בשרת.
+- לא שונו מנוע/שירות/API החיפוש, Rust/Tantivy, נתוני מקור, PDF, שרת, PM2, Nginx, TLS או DNS.
+
+### Checkpoint מדויק להמשך
+1. לקבל checkout/runtime נגיש של `shgo9573/maim-chaim:main`; אין לבצע כתיבת קוד דרך GitHub API בלבד ללא יכולת להריץ את הבדיקות הנדרשות.
+2. להוסיף `...linkMenuExtras(r)` ל-`toApiLink` ב-`src/services/seforimDatabase.ts`; להוסיף בדיקת DB ממוקדת שמוודאת שהשדות האופציונליים מועברים למערך `links` וגם חסרים נשארים חסרים.
+3. ב-`src/components/CommentaryPanel.tsx`, בעת פתיחת פריט עם `lineEnd > line`, לקרוא `api.content(targetBookId,line,lineEnd)`; להשתמש ב-generation/cancellation guard וב-cache הקיים; לסנן תוצאות לטווח המבוקש כולל; לא להציג הרחבה מלאכותית של 51 שורות.
+4. לשמור על כל שורת יעד כ-`ContentLine` נפרדת כדי לא לאבד `notes`; להחיל `processHtml` ו-`CommentaryAnchorText` על כל שורה תוך שמירת הקשר העוגן של הקישור. שורה יחידה או `lineEnd` חסר ממשיכים להשתמש ב-`l.text`.
+5. בדיקות: טווח יחיד/רב-שורות, שורת קצה חסרה, יעד/ספר חסר, API error, החלפת פריט בזמן טעינה, notes/anchors לכל שורה, ו-RTL. לאחר מכן lint/typecheck/tests/build ובדיקת browser/móvil.
+6. לחקור אם כלי מדות ושיעורים קיים באתר. להשוות את הפרמטרים והוולידציה של PR #8101; אין להוסיף parser או כפתור העתקה בלי כלי יעד עובד.
+7. להמשיך אחר כך ל-round-trip של deep links והעתקת טקסט כקישור, ואז ל-inline/notes/external ולדיווח יעד. מקור `Otzaria/otzaria:dev` נשאר read-only.
