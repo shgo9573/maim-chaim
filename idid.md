@@ -7520,3 +7520,60 @@ Commits חדשים ב־main שנבדקו:
 5. בדיקות: טווח יחיד/רב-שורות, שורת קצה חסרה, יעד/ספר חסר, API error, החלפת פריט בזמן טעינה, notes/anchors לכל שורה, ו-RTL. לאחר מכן lint/typecheck/tests/build ובדיקת browser/móvil.
 6. לחקור אם כלי מדות ושיעורים קיים באתר. להשוות את הפרמטרים והוולידציה של PR #8101; אין להוסיף parser או כפתור העתקה בלי כלי יעד עובד.
 7. להמשיך אחר כך ל-round-trip של deep links והעתקת טקסט כקישור, ואז ל-inline/notes/external ולדיווח יעד. מקור `Otzaria/otzaria:dev` נשאר read-only.
+
+
+## 26 בדצמבר 2026 — ריצת המשך: אימות main וסקירת עדכוני קישורים חדשים במקור
+
+### נקודת פתיחה מאומתת
+- HEAD יעד בתחילת הריצה: `00993f239759b19dc4c32bf41c33feecaeffc483` ב-`shgo9573/maim-chaim:main`. עשרת ה-commits האחרונים נבדקו; האחרון הוא תיעוד מ-25.12, וה-commit האחרון עם מימוש קוד בקו העבודה הוא `b6dc9b94841648e0c120e8d24a939d58fb11fa28` (כיסוי `link_coverage`).
+- HEAD מקור עדכני: `f742cba60fda0c5ea86322f85d0fe3c606d81814` ב-`Otzaria/otzaria:dev` (25.12.2026 23:28:41 UTC).
+- נקראו מחדש `idid.md`, `newbugs.md`, עשרת ה-commits האחרונים ביעד, `deploy-beta.yml`, מודל `Link`, מנהל טעינת תוכן קישור, מסמך deep links, ונתיבי ה-DB וה-UI של המפרשים.
+- `newbugs.md`: אין באג מוצר פתוח. קיימת רק רשומת CI היסטורית BUG-CI-2026-11-25-01.
+
+### השוואת מקור מאז 25.12
+- בוצעה השוואת `Otzaria/otzaria` מ-`463125d6d9a638cd225eef7ed881220bdf99ac16` עד HEAD `f742cba...`: 149 commits קדימה.
+- נמצאו שינויים רלוונטיים לקישורים/מפרשים ב-`lib/book_common/view/commentator_links_preview.dart`, `lib/widgets/commentary/links_list_view.dart`, `lib/widgets/commentary/panel_anchor_links.dart`, `lib/widgets/misc/link_context_menu_entry.dart`, `lib/widgets/commentary/commentary_content.dart`, `lib/migration/database/daos/link_dao.dart`, `lib/migration/database/sql/LinkQueries.sq`, `lib/text_book/view/selected_line_links_view.dart`, וכן שינויים בכלי מדות ושיעורים ובבדיקות attached external links.
+- ב-`panel_anchor_links.dart` המקור בודק אם קישור היעד הוא רב-שורות לפי `index2End), טוען `link.contentLines`, ושומר `_targetLines`; חיפוש קישורי עוגן מסנן שורות מקור לתוך טווח היעד. `links_list_view.dart` כולל `index2End` בזהות הפריט והיעד, כדי למנוע מיזוג של טווחים שונים. זה מחזק שהטווח חייב להיות חלק מזהות/טעינה/תצוגה ולא רק תווית.
+- `link_context_menu_entry.dart` והבדיקות החדשות במקור כוללים הקשר לדיווח יעד; `panel_anchor_links.dart` יוצר `LinkTargetReportContext` מתוך ספר הקטע והקישור. עדיין אין הוכחה ל-endpoint מקביל ביעד, ולכן אין להוסיף כפתור דיווח דמה.
+- `default_commentators.dart` כעת מערבב מקורות ספרים/ספריות מצורפות; `commentator_links_preview.dart` מציג חלונית preview עם פתיחת יעד. צריך להוסיף את נושא הספריות המצורפות למטריצת סוגי הקישורים, ולבדוק האם האתר תומך בקישורים שמקורם במסד חיצוני.
+- כלי מדות ושיעורים במקור כולל `copyLinkToClipboard(_currentLink().toUri())` וקישור שמשחזר פרמטרי חישוב. במסמך deep links של היעד נמצא רק הנתיב הבסיסי `otzaria://open/measurements`; פרמטרי השחזור לא תועדו/אומתו ביעד.
+
+### ממצאי יעד מאומתים ב-main
+- `src/services/seforimDatabase.ts`: `toApiLink(r)` מחזיר את שדות המפרש הבסיסיים בלבד; `linkMenuExtras(r)` מעביר anchor/range metadata ל-`references` ו-`sources`, אך לא ל-`links`. זהו פער העברת נתונים ממוקד.
+- `src/types/otzaria.ts`: `CommentaryLink` כולל `lineEnd` (קצה יעד), `anchorSpans`, `linkedAnchorStart/End`, `heRefEnd`; אין שדה לקצה טווח המקור (`index1End`) במודל המוצג.
+- `src/components/CommentaryPanel.tsx`: `renderText(l,k)` עדיין מציג `l.text` בלבד באמצעות `processHtml`; אין קריאת `api.content(bookId,line,lineEnd)` בנתיב הצגת המפרש. `src/components/CommentaryAnchorText.tsx` טוען anchors של inline/footnotes בנפרד — אין לערבב אותם עם עוגני קישור בין-ספריים.
+- `src/api.ts`: `api.content(id,start,end)` קיים; לפי תיעוד/בדיקה קודמת ב-main הגבולות ב-DB הם 1-based וכוללים, והשאילתה עשויה להחזיר לפחות 51 שורות. הצרכן חייב לסנן במפורש ל-`lineIndex <= lineEnd` ולוודא שלא חסרה שורה. לא שונה API.
+- `Otzaria/otzaria:dev/lib/models/links.dart`: `Link.contentLines` מחזיר שורות עם `lineIndex` ו-`content`; מפתח המטמון כולל `index2End`. `library_provider_manager.dart` טוען מ-`index2` עד `index2End` כולל, ו-fallback טוען כל שורה בנפרד. יש לשמר זהות שורות/הערות ולא לשטח לפני רינדור.
+
+### מטריצת קישורים — עדכון
+| משפחה | מצב ביעד | ראיית מקור עדכנית / הצעד הבא |
+|---|---|---|
+| מפרשים רב-שורתיים | חסר ב-CommentaryPanel | המקור טוען `contentLines`, כולל `index2End`; לממש טעינה מדויקת, סינון והצגת כל שורה |
+| מטא-נתוני מפרש | `toApiLink` משמיט extras | להוסיף extras ולבדוק שדות חסרים/קיימים |
+| קצה טווח מקור/יעד | `lineEnd` יעד קיים; קצה מקור חסר | מודל נפרד ל-`index1End`, מיפוי כיוון outgoing/incoming ובדיקות |
+| קישורי עוגן בשורת מקור | תשתית קיימת ביעד | להשוות ל-`panel_anchor_links`; בדיקות span, label, range, RTL |
+| Preview/חלונית מפרש | קיימים רכיבי יעד | להשוות התנהגות סגירה, פתיחה, יעד חסר ומקלדת מול `commentator_links_preview` |
+| ספריות מצורפות וקישורים חיצוניים | לא הוכח כיסוי מלא ביעד | למפות scheme/source/provider/target והאם מסד חיצוני זמין |
+| References/Sources | extras מועברים | להשלים אימות תצוגה/פתיחה בשני הכיוונים |
+| inline / notes / external | handlers נפרדים קיימים | טבלת scheme→parser→resolver→preview/open→fallback; touch/keyboard |
+| Deep links והעתקת טקסט כקישור | תשתית קיימת; round-trip לא אומת | בדיקות קידוד עברית, book/line/selection, beta/new; לא להסיר פעולת העתקה |
+| מדות ושיעורים — שחזור חישוב | יעד מתעד רק route בסיסי | לבדוק אם הכלי קיים באתר; אם כן לממש parser/validation/state restore; אחרת לתעד חסר מוצר |
+| דיווח יעד קישור | אין endpoint/persistence מאומת ביעד | אין UI לפני חוזה שרת אמיתי |
+
+### בדיקות, CI וחסם סביבת העבודה
+- GitHub API הצליח בריצה זו; אין צורך לדווח על כשל DNS מהניסיון הקודם. עם זאת, הכלים הזמינים כאן מספקים קריאה/כתיבה ל-GitHub API בלבד, ללא checkout מקומי, Node, SQLite או דפדפן.
+- לא הורצו lint, `typecheck:frontend`, frontend tests, build או בדיקות Android/דפדפן. לא בוצע שינוי קוד ולא נוצר commit קוד.
+- `.github/workflows/deploy-beta.yml` נקרא מחדש: push ל-`main`, `paths-ignore: idid.md`; workflow מריץ lint, typecheck, frontend tests ו-build לפני deploy אוטומטי ל-`/beta`.
+- ל-HEAD `00993f2...` נבדקו push workflow runs: אפס ריצות. תואם ל-commit תיעוד ול-`paths-ignore`; אין לטעון שבדיקות עברו.
+- לא שונו מנוע/שירות/API החיפוש, Rust/Tantivy, נתוני המקור, PDF, שרת, PM2, Nginx, TLS או DNS.
+
+### Checkpoint מדויק להמשך
+1. להשיג סביבת checkout/runtime שבה אפשר להריץ npm ו-frontend tests; לא לכתוב קוד דרך GitHub API בלבד ללא הרצה.
+2. להוסיף `...linkMenuExtras(r)` ל-`toApiLink` ב-`src/services/seforimDatabase.ts`; בדיקת DB לשדות קיימים/חסרים.
+3. לממש טעינת מפרש רב-שורות ב-`src/components/CommentaryPanel.tsx`: קריאה ל-`api.content(targetBookId,line,lineEnd)`, generation/cancellation guard, סינון טווח כולל, שמירת notes/anchors לכל שורה, fallback ל-`l.text` רק כשאין טווח.
+4. להוסיף בדיקות טווח יחיד/רב-שורות, שורה חסרה, ספר חסר, API error, החלפת מפרש בזמן טעינה, עוגנים/notes, RTL.
+5. למפות ולבדוק `index1End` מול `index2End` בשני הכיוונים; להוסיף קצה מקור למודל רק לאחר זיהוי כל הצרכנים.
+6. לבדוק אם קישורים מספריות מצורפות נתמכים ביעד; להשוות preview ופתיחה מול השינויים האחרונים במקור.
+7. לבדוק כלי מדות ושיעורים ביעד מול deep-link parameters; אין להוסיף parser/כפתור אם אין כלי עובד.
+8. להמשיך ל-round-trip של קישורים עמוקים והעתקת טקסט כקישור, ואז inline/notes/external ודיווח יעד (רק עם endpoint).
+9. לאחר checkout: להריץ lint/typecheck/tests/build ובדיקות דפדפן/Android. רק לאחר תוצאות בפועל ליצור commit קוד ב-`main`, ואז לבדוק Actions של אותו commit. מקור `Otzaria/otzaria:dev` נשאר read-only.
