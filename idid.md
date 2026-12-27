@@ -7577,3 +7577,59 @@ Commits חדשים ב־main שנבדקו:
 7. לבדוק כלי מדות ושיעורים ביעד מול deep-link parameters; אין להוסיף parser/כפתור אם אין כלי עובד.
 8. להמשיך ל-round-trip של קישורים עמוקים והעתקת טקסט כקישור, ואז inline/notes/external ודיווח יעד (רק עם endpoint).
 9. לאחר checkout: להריץ lint/typecheck/tests/build ובדיקות דפדפן/Android. רק לאחר תוצאות בפועל ליצור commit קוד ב-`main`, ואז לבדוק Actions של אותו commit. מקור `Otzaria/otzaria:dev` נשאר read-only.
+
+## 27 בדצמבר 2026 — ריצת המשך: אימות מקור dev עדכני ובדיקת פערי מפרשים מקוננים
+
+### נקודת פתיחה וגרסאות מאומתות
+- יעד: shgo9573/maim-chaim:main ב-HEAD a46dab22d42f0940750defbc30750e82a66e9e1b (commit התיעוד מ-26.12). הענף אינו מוגן; לא נעשתה כתיבה לקוד.
+- מקור: Otzaria/otzaria:dev ב-HEAD 5d32e38bf254485f1ab2195203e0e97f8f275f2f, commit מ-27.12.2026 04:17 UTC.
+- בוצעה השוואה מ-HEAD המקור הקודם f742cba60fda0c5ea86322f85d0fe3c606d81814 עד HEAD החדש: המקור התקדם ב-24 commits.
+- נקראו מחדש idid.md, newbugs.md, ה-commits האחרונים ביעד, עץ הקבצים, deploy-beta.yml וקובצי הקישור/מפרשים הרלוונטיים בשני המאגרים.
+- newbugs.md: אין באג מוצר פתוח; קיימת רק רשומת CI היסטורית מ-25.11.
+
+### תוצאות השוואת המקור החדשה
+- בין 24 ה-commits החדשים לא נמצא שינוי בפרוטוקול הקישורים או במודל Link. השינויים הרלוונטיים לממשק הקישורים הם:
+  - lib/book_common/view/commentator_links_preview.dart: המרווח בין מקטעי preview הוקטן מ-AppTokens.spaceLG ל-AppTokens.spaceMD (16px); נוספה בדיקת widget שמוודאת שהמרווח נשאר חיובי וקטן מ-spaceLG.
+  - test/book_common/view/commentator_links_preview_test.dart: בדיקת רווח בין גופי מפרש באותו מקום.
+  - lib/core/messages/report_messages.dart ו-test/reports/link_target_report_dialog_test.dart: ניסוח הודעת מגבלת 2,000 תווים תוקן כך שברור שזו מגבלת אורך הטקסט שמזינים, ולא יעד קישור באורך מסוים.
+- יתר השינויים החדשים ב-24 ה-commits הם בעיקר PDF, הדפסה, תלויות, חיפוש והודעות שאינן משנות את זרימת הקישור. אין להעתיק קוד מהמקור; הוא משמש להשוואת התנהגות בלבד.
+
+### אימות ממוקד של קישורים בתוך תוכן מפרש
+- מקור lib/widgets/commentary/panel_anchor_links.dart ב-HEAD החדש: בעת פתיחת preview הוא טוען link.contentLines עבור קישור רב-שורות (אלא אם הוא חד-שורי), שומר את השורות ב-_targetLines, וטוען קישורי עוגן/הערות לכל הטווח. _syncAnchorLinks מסנן קישורים לפי index1 >= index2 וגם index1 <= index2End; קישורי הערות עוברים סינון טווח מקביל. כך קישורים שמופיעים בתוך שורות היעד מוצגים בהקשר של חלונית המפרש.
+- אותו קובץ מחבר preview למגע ולריחוף, פתיחה של יעד, ודיווח על יעד עם LinkTargetReportContext שמקורו בספר ובקישור המוצגים בחלונית. בדיקות test/widgets/commentary/panel_anchor_links_test.dart מכסות עוגן לחיץ בשורה הנוכחית, אי-הזרקה משורה אחרת, כיבוי לפי פרופיל תצוגה, preview בריחוף, דיווח יעד וטיפול בכשל טעינת הערות.
+- יעד src/components/CommentaryAnchorText.tsx: כבר טוען api.anchors(bookId,line,line) דרך cache משותף, ומסוגל להציג preview/פתיחה עבור anchors מסוג reader-anchor, הערות ספר, סמני הערה, הערות אישיות וקישורי מפרש. זו תמיכה אמיתית בקישורים בתוך שורת מפרש יחידה.
+- עם זאת, src/components/CommentaryPanel.tsx עדיין מרנדר את l.text בלבד ב-renderText; לא נמצאה בו טעינת api.content(targetBookId,line,lineEnd) ולא איסוף קישורים לכל שורות טווח המפרש. לכן קישור מקונן שממוקם בשורת מפרש שאינה השורה הראשונה של טווח היעד לא מקבל עדיין את שרשרת הטעינה/הרינדור המלאה של המקור.
+- src/services/seforimDatabase.ts: הפער הקודם נשאר מאומת: linkMenuExtras(r) מכיל anchor/range metadata, אבל toApiLink(r) של מפרשים אינו מפעיל אותו. references ו-sources כן מפעילים את extras.
+- src/types/otzaria.ts: CommentaryLink.lineEnd מייצג את קצה טווח היעד; אין שדה מאומת ל-index1End/קצה טווח המקור. אין להוסיף שדה לפני מיפוי כל צרכני הכיוון היוצא/נכנס.
+- בדיקת מקור חדשה לא משנה את המסקנה על דיווח יעד: ה-UI והקשר קיימים במקור, אבל ביעד לא אומת endpoint/persistence מקביל. אין להוסיף כפתור דמה.
+
+### מטריצת קישורים — מצב לאחר הריצה
+| משפחה | ראיית יעד נוכחית | מצב / צעד הבא |
+|---|---|---|
+| קישורי מפרש בשורה יחידה | CommentaryAnchorText + api.anchors + preview/open | נתיב בסיסי קיים; להרחיב לטווח רב-שורות |
+| קישורי מפרש רב-שורתיים | CommentaryPanel.renderText מציג l.text בלבד | חסר fetch של כל הטווח, סינון ל-lineEnd כולל, notes/anchors לכל שורה |
+| קישורים מקוננים בתוך מפרש | anchors לשורה שמוצגת בלבד | חסר איסוף anchors לכל שורות היעד בטווח; לשמר sourceBook/sourceLine של המפרש |
+| מטא-נתוני מפרש | toApiLink משמיט linkMenuExtras | להוסיף extras ולבדוק שדות קיימים/חסרים |
+| REFERENCES ו-SOURCES | extras מועברים | להשלים בדיקות פתיחה/preview בשני הכיוונים ובטווחים |
+| preview של כמה קטעי מפרש | מקור: מרווח 16px ובדיקת widget | התאמת ריווח באתר אינה נדרשת לפני השלמת זרימת הטווח |
+| דיווח יעד קישור | מקור כולל הקשר ומסך דיווח; יעד ללא endpoint מאומת | אין UI עד חוזה שרת אמיתי |
+| deep links / העתקת טקסט כקישור | תשתית ומסמך קיימים | round-trip מלא עדיין לא אומת בדפדפן; לשמור את אפשרות ההעתקה |
+| ספריות מצורפות | המקור מערבב מקורות ספרים/מסדי נתונים | לא הוכח resolver תואם ביעד; לבדוק source/db identity |
+| מדות ושיעורים | המקור תומך בקישור שחזור פרמטרים | היעד מתעד route בסיסי בלבד; לבדוק קיום כלי לפני parser |
+
+### סביבת בדיקות ו-CI
+- חיבור GitHub API פעל בריצה זו. עם זאת, אין כאן checkout של המאגר, סביבת Node/SQLite, או דפדפן/Android; לכן אין דרך אמינה לבצע עריכת קוד מקומית, להריץ את חבילת הבדיקות, או לבדוק UI בפועל.
+- לא בוצעו npm run lint, npm run typecheck:frontend, npm run test:frontend, build או בדיקות דפדפן/Android. אין תוצאת בדיקה חיובית לדווח.
+- .github/workflows/deploy-beta.yml אומת: push ל-main מפעיל lint, frontend typecheck, frontend tests ו-build לפני rsync ל-/var/www/beta/; idid.md נמצא ב-paths-ignore.
+- נבדקו Actions runs של main: 448 ריצות היסטוריות; הריצה האחרונה שהוחזרה היא מ-20.12.2026 (commit c7be38bd..., success). לא נמצאה ריצה ל-HEAD התיעוד a46dab2..., כצפוי משום ש-idid.md מוחרג. אין להסיק מכך שהקוד הנוכחי עבר בדיקות.
+- לא בוצעה פריסה ידנית ולא שונו שרת, PM2, Nginx, TLS או DNS.
+
+### Checkpoint מדויק להמשך
+1. לקבל סביבת checkout והרצה אמיתית ל-shgo9573/maim-chaim:main; עד אז לא לבצע commit קוד שאי אפשר לבדוק.
+2. ב-src/services/seforimDatabase.ts: להוסיף ...linkMenuExtras(r) ל-toApiLink ולכתוב בדיקות DB לשדות קיימים/חסרים.
+3. ב-src/components/CommentaryPanel.tsx: לטעון api.content(targetBookId,line,lineEnd) עבור טווחים; להוסיף cache ו-generation/cancellation guard; לסנן במפורש לשורות lineIndex <= lineEnd; לשמר ContentLine.notes ו-HTML לכל שורה.
+4. עבור כל שורת יעד בטווח, לטעון anchors דרך api.anchors ולחבר את CommentaryAnchorText כך שקישורים מקוננים ייפתחו/יוצגו עם הקשר של ספר המפרש והשורה המדויקת. למנוע בקשות כפולות באמצעות cache משותף.
+5. להוסיף בדיקות: טווח יחיד/רב-שורות; שורה חסרה; ספר חסר; API error; החלפת מפרש בזמן טעינה; anchors/notes בכל שורה; קישור nested ב-touch/keyboard; RTL; ויעד שנפתח ברקע.
+6. למפות index1End מול index2End לפי direction ולבדוק קישורי טווח בשני הכיוונים לפני שינוי המודל.
+7. לבדוק ספריות מצורפות ו-deep links, כולל העתקת טקסט כקישור ו-round-trip ב-/beta וב-/new; לבדוק את כלי המידות לפני הוספת שחזור פרמטרים.
+8. לאחר checkout והרצת בדיקות אמיתיות, ליצור commit קוד ממוקד ב-main, ואז לבדוק את Actions של אותו commit. מקור Otzaria/otzaria:dev נשאר read-only.
