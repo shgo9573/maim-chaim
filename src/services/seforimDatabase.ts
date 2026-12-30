@@ -11,6 +11,7 @@ import { isReaderDependentTextLink, isReaderReferenceLink, isReaderSourceLink } 
 import { collectLinkAnchorSides, computeDeclaredBaseFamily, resolveSourceDeclaredBase, type LinkAnchorRow, type LinkAnchorSides, type LinkAnchorSpan } from '../utils/readerLinkAnchorData.js';
 import { pickLinkRangeEnd, readerLinkRangeEndSide, type LinkRangeRow } from '../utils/readerLinkRange.js';
 import { dedupeReaderLinkRows, readerLinkCoverageSide } from '../utils/readerLinkCoverage.js';
+import { buildCommentaryLinkMenuExtras } from '../utils/commentaryLinkExtras.js';
 import { stripNikud } from '../utils/gematria.js';
 import { buildHebrewSearchRegex, extractSearchSnippet } from '../utils/searchHelpers.js';
 
@@ -1588,19 +1589,13 @@ export function getBookLinksFromDb(
       dibburHamatchil: r.targetHeRef || undefined,
       isLineMatch: true,
       orderIndex: r.orderIndex,
+      // מטא-נתוני עוגן/טווח גם למפרשים — מקביל ל-references/sources; בלי זה
+      // CommentaryLink של מפרש לא נשא lineEnd ואין תצוגה רב-שורתית (פער 26.12).
+      ...buildCommentaryLinkMenuExtras(r),
     });
 
-    const linkMenuExtras = (r: (typeof decodedRows)[number]) => ({
-      ...(r.anchorStart != null ? { anchorStart: r.anchorStart } : {}),
-      ...(r.anchorEnd != null ? { anchorEnd: r.anchorEnd } : {}),
-      ...(r.anchorLabel ? { anchorLabel: r.anchorLabel } : {}),
-      ...(r.anchorSpans?.length ? { anchorSpans: r.anchorSpans } : {}),
-      ...(r.linkedAnchorStart != null ? { linkedAnchorStart: r.linkedAnchorStart } : {}),
-      ...(r.linkedAnchorEnd != null ? { linkedAnchorEnd: r.linkedAnchorEnd } : {}),
-      ...(r.declaredBase != null ? { declaredBase: r.declaredBase } : {}),
-      ...(r.rangeEndHeRef ? { heRefEnd: r.rangeEndHeRef } : {}),
-      ...(r.rangeEndLineIndex != null ? { lineEnd: r.rangeEndLineIndex } : {}),
-    });
+    // אותו חוזה מטא-נתונים לכל שלוש המשפחות (מפרשים/references/sources).
+    const linkMenuExtras = buildCommentaryLinkMenuExtras;
 
     const links: CommentaryLink[] = decodedRows.filter(isCommentaryLink).map(toApiLink);
     const references: CommentaryLink[] = decodedRows

@@ -40,7 +40,11 @@ interface CommentaryAnchorTextProps {
   link: CommentaryLink;
   html: string;
   books: readonly BookItem[] | null;
-  onOpenTarget: (book: BookItem, line: number, inBackground: boolean) => void;
+  /** שורת העוגנים/ההערות בפועל — ברירת מחדל link.line; שורת-טווח מפורשת מציינת אותה. */
+  anchorLine?: number;
+  /** הערות DB שכבר ביד (משורת טווח שנטענה) — חוסך בקשת content נוספת לכל שורה. */
+  knownNotes?: readonly ContentLineNote[] | undefined;
+  onOpenTarget: (book: BookItem, targetLine: number, inBackground: boolean) => void;
   onUnavailable: (message: string) => void;
 }
 
@@ -51,6 +55,7 @@ const anchorFetchCache = new Map<string, Promise<{ anchors: ReaderAnchorLink[]; 
 function fetchAnchorDataCached(
   bookId: number | string,
   line: number,
+  knownNotes?: readonly ContentLineNote[] | undefined,
 ): Promise<{ anchors: ReaderAnchorLink[]; notes: ReaderAnchorNote[]; bookNotes: ContentLineNote[] }> {
   const key = `${bookId}:${line}`;
   const cached = anchorFetchCache.get(key);
@@ -58,6 +63,14 @@ function fetchAnchorDataCached(
   const promise = api.anchors(bookId, line, line)
     .then(async (anchorResponse) => {
       const anchors = anchorResponse.anchors ?? [];
+      // הערות שכבר ביד משורת טווח — בלי בקשת תוכן נוספת לשורה הזו.
+      if (knownNotes) {
+        return {
+          anchors,
+          notes: knownNotes.map((note) => ({ charPos: note.charPos, body: note.body })),
+          bookNotes: [...knownNotes],
+        };
+      }
       // רוב שורות המפרשים חסרות סימוני עוגן והערות — בלי בקשת תוכן נוספת.
       if (!anchors.length) return { anchors, notes: [], bookNotes: [] };
       const content = await api.content(bookId, line, line);
@@ -114,6 +127,8 @@ export default function CommentaryAnchorText({
   link,
   html,
   books,
+  anchorLine,
+  knownNotes,
   onOpenTarget,
   onUnavailable,
 }: CommentaryAnchorTextProps) {
@@ -122,6 +137,8 @@ export default function CommentaryAnchorText({
     () => resolveReaderCommentaryAnchorSourceBook(link, books),
     [link.targetBookId, link.sourceBook, books],
   );
+  // השורה הפעילה לעוגנים/הערות: שורת-טווח מפורשת או שורת הקישור עצמו.
+  const line = anchorLine ?? link.line;
   const [anchorData, setAnchorData] = useState<AnchorData>({
     status: 'loading',
     anchors: [],
@@ -160,15 +177,15 @@ export default function CommentaryAnchorText({
 
   useEffect(() => {
     let cancelled = false;
-    if (!sourceBook || !Number.isSafeInteger(link.line) || link.line < 1 || !nearViewport || !hasMarkers) {
-      if (!sourceBook || !Number.isSafeInteger(link.line) || link.line < 1) {
+    if (!sourceBook || !Number.isSafeInteger(line) || line < 1 || !nearViewport || !hasMarkers) {
+      if (!sourceBook || !Number.isSafeInteger(line) || line < 1) {
         setAnchorData({ status: 'ready', anchors: [], notes: [], bookNotes: [] });
       }
       return () => { cancelled = true; };
     }
 
     setAnchorData({ status: 'loading', anchors: [], notes: [], bookNotes: [] });
-    void fetchAnchorDataCached(sourceBook.id, link.line)
+    void fetchAnchorDataCached(sourceBook.id, line, knownNotes)
       .then((data) => {
         if (!cancelled) setAnchorData({ status: 'ready', ...data });
       })
@@ -177,23 +194,23 @@ export default function CommentaryAnchorText({
       });
 
     return () => { cancelled = true; };
-  }, [sourceBook?.id, link.line, html, nearViewport, hasMarkers]);
+  }, [sourceBook?.id, line, html, nearViewport, hasMarkers, knownNotes]);
 
   const renderedHtml = useMemo(() => {
     if (anchorData.status !== 'ready') return html;
     const linkedNotesHtml = decorateReaderLineWithBookNoteLinks(
       html,
-      link.line - 1,
+      line - 1,
       anchorData.bookNotes,
     );
     if (!anchorData.anchors.length) return linkedNotesHtml;
     return decorateReaderLineWithAnchors(
       linkedNotesHtml,
-      link.line - 1,
+      line - 1,
       anchorData.anchors,
       anchorData.notes,
     );
-  }, [anchorData, html, link.line]);
+  }, [anchorData, html, line]);
 
   const previewRequestRef = useRef(0);
   const showTimerRef = useRef<number | null>(null);
@@ -251,7 +268,7 @@ export default function CommentaryAnchorText({
 
     const personalNoteTarget = parseReaderPersonalNoteHref(href);
     if (personalNoteTarget) {
-      if (personalNoteTarget.line !== link.line - 1 || !sourceBook) return false;
+      if (personalNoteTarget.line !== line - 1 || !sourceBook) return false;
       if (preview?.anchor === anchor && preview.href === href) { keepPreviewOpen(); return true; }
       clearPreviewTimers();
       const requestId = ++previewRequestRef.current;
@@ -268,7 +285,7 @@ export default function CommentaryAnchorText({
     }
     const noteMarkerTarget = parseReaderNoteMarkerHref(href);
     if (noteMarkerTarget) {
-      if (!sourceBook || noteMarkerTarget.line !== link.line - 1) return false;
+      if (!sourceBook || noteMarkerTarget.line !== line - 1) return false;
       if (preview?.anchor === anchor && preview.href === href) {
         keepPreviewOpen();
         return true;
@@ -283,11 +300,11 @@ export default function CommentaryAnchorText({
           requestId, anchor, href, title: 'הערה מקושרת', subtitle: link.sourceBook,
           reference: '', status: 'loading', preview: '', canOpen: false,
         });
-        void api.links(sourceBook.id, link.line)
+        void api.links(sourceBook.id, line)
           .then((response) => {
             if (requestId !== previewRequestRef.current) return;
             const target = resolveReaderCommentaryNumberedNotePreviewTarget(
-              href, link.line - 1, response.links ?? [], books,
+              href, line - 1, response.links ?? [], books,
             );
             if (!target) {
               setPreview((current) => current?.requestId === requestId
@@ -316,7 +333,7 @@ export default function CommentaryAnchorText({
 
     const noteTarget = parseReaderBookNoteHref(href);
     if (noteTarget) {
-      if (noteTarget.line !== link.line - 1) return false;
+      if (noteTarget.line !== line - 1) return false;
       if (preview?.anchor === anchor && preview.href === href) {
         keepPreviewOpen();
         return true;
@@ -329,7 +346,7 @@ export default function CommentaryAnchorText({
         if (requestId !== previewRequestRef.current || !anchor.isConnected) return;
         const noteHtml = resolveReaderBookNotePreview(
           href,
-          link.line - 1,
+          line - 1,
           html,
           anchorData.bookNotes,
         );
@@ -350,7 +367,7 @@ export default function CommentaryAnchorText({
 
         const databaseNoteIndex = resolveReaderBookNoteDatabaseIndex(
           href,
-          link.line - 1,
+          line - 1,
           html,
           anchorData.bookNotes,
         );
@@ -358,7 +375,7 @@ export default function CommentaryAnchorText({
         if (databaseNoteIndex !== null && anchorData.anchors.length) {
           previewHtml = decorateReaderLineWithAnchors(
             previewHtml,
-            link.line - 1,
+            line - 1,
             anchorData.anchors,
             anchorData.notes,
             databaseNoteIndex,
@@ -465,7 +482,7 @@ export default function CommentaryAnchorText({
     keepPreviewOpen,
     clearPreviewTimers,
     html,
-    link.line,
+    line,
     link.sourceBook,
     sourceBook?.id,
     personalNotes,
@@ -474,14 +491,14 @@ export default function CommentaryAnchorText({
   useEffect(() => {
     if (!preview || !sourceBook) return;
     const target = parseReaderPersonalNoteHref(preview.href);
-    if (!target || target.line !== link.line - 1) return;
+    if (!target || target.line !== line - 1) return;
     const lineNotes = groupReaderPersonalNotes(personalNotes, sourceBook.id).get(target.line) ?? [];
     const selected = selectReaderPersonalNotesForPreview(lineNotes, target);
     const nextPreview = formatReaderPersonalNotesPreview(selected);
     setPreview((current) => current?.requestId === preview.requestId && current.preview !== nextPreview
       ? { ...current, status: 'ready', preview: nextPreview }
       : current);
-  }, [personalNotes, preview?.requestId, preview?.href, sourceBook?.id, link.line]);
+  }, [personalNotes, preview?.requestId, preview?.href, sourceBook?.id, line]);
 
   const openAnchor = useCallback((href: string, inBackground: boolean) => {
     const target = resolveReaderCommentaryAnchorTarget(href, anchorData.anchors, books);

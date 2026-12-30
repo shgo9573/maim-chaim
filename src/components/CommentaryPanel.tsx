@@ -61,6 +61,8 @@ import { runSuperCommentaryFlow } from '../utils/superCommentaryFlow';
 import ReaderCopyAsMenu from './ReaderCopyAsMenu';
 import ReaderActionIcon from './ReaderActionIcon';
 import CommentaryAnchorText from './CommentaryAnchorText';
+import CommentaryRangeText from './CommentaryRangeText';
+import { hasCommentaryTargetRange } from '../utils/commentaryRangeContent';
 
 interface BookFilterPreference {
   hidden: string[];
@@ -1241,7 +1243,21 @@ export default function CommentaryPanel({
     const open = isOpen(k);
     const full = processHtml(l.text, opts);
     const fullHtml = qn ? highlight(full, q) : full;
-    const anchoredFullText = (
+    // פריט מפרש שהיעד שלו טווח רב-שורות (lineEnd מתוך link_range) — גוף מלא
+    // עם כל שורות הטווח דרך api.content, מקביל ל-contentLines במקור.
+    // בלי טווח (או בזמן טעינה/כשל בתוך הרכיב) — תצוגת שורה יחידה כרגיל.
+    const anchoredFullText = hasCommentaryTargetRange(l) ? (
+      <CommentaryRangeText
+        link={l}
+        lineEnd={l.lineEnd}
+        books={library?.books ?? null}
+        opts={opts}
+        q={q}
+        qn={qn}
+        onOpenTarget={openCommentaryAnchorTarget}
+        onUnavailable={toast}
+      />
+    ) : (
       <CommentaryAnchorText
         link={l}
         html={fullHtml}
