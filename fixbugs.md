@@ -53,3 +53,36 @@
 - **התיקון וקבצי היעד:** `src/utils/readerLinks.ts` — הוולידציה מותאמת למקור: `endOffset > 0` חובה, ו-`endOffset > startOffset` נדרש רק כש-`endLine === startLine`.
 - **בדיקות:** `test/frontend/readerLinks.test.ts` — המקרה הרב-שורות עבר מרשימת הכישלון אל בדיקת הצלחה מפורשת; נוסף מקרה `endOffset=0` לרשימת הכישלון. כל 34 בדיקות הקובץ עברו; `npm run test:frontend` — 641 עברו, 0 נכשלו.
 - **תאריך האימות:** 14 בדצמבר 2026. **מניעת הישנות:** ולידציות עתידיות של פרמטרי קישור native תיבדכנה מול קובצי המקור המדויקים ולא מול הנחות.
+
+### BUG-2027-01-01-01 — sanitize פשט את ה-class מסמני ה-footnote וקישורי הערות-המסד בפאנל המפרשים מתו
+
+- **תאריך הדיווח:** 1 בינואר 2027 (התגלה בסבב היומי בעת אימות הדגשת הציטוט המקושר בפאנל המפרשים).
+- **שלבי השחזור:** לפתוח מפרש ששורתו נושאת `<sup class="footnote-marker">` ולו רשומת line_note (hasMarker=1); לבחון את ה-DOM של הפריט בפאנל המפרשים.
+- **תוצאה צפויה:** הסמן נעטף ב-`<a class="book-note-marker" href="otzaria://book-note?line=…&note=…">` ולחיצה עליו פותחת תצוגה מקדימה של גוף ההערה — כמו בקורא הראשי.
+- **תוצאה בפועל לפני התיקון:** ה-sup מוצג כ-`<sup>` טהור ללא class והוא אינטראקטיבי בשום צורה; `decorateReaderLineWithBookNoteLinks` אינו מזהה סמנים.
+- **סיבת השורש שאומתה:** הפאנל מריץ `processHtml` (ובתוכו `sanitize`) לפני העיטור, ו-`sanitize` מפשט את כל המאפיינים מכל האלמנטים פרט ל-href/id/name/title של `<a>`. בקורא הראשי העיטור קודם ל-sanitize (`sanitize(decorate(…))`) ולכן שם הזרימה תקינה — הפאנל ההפוך.
+- **התיקון וקבצי היעד:** `src/utils/text.ts` — `sanitize` שומר את ה-class עבור `<sup>` שה-class שלו מכיל `footnote-marker` (מנורמל ל-`footnote-marker` בלבד), במקביל לשימור ה-href של `<a>`.
+- **בדיקות:** אימות בדפדפן אמיתי — הסמן נעטף כקישור עם `href="otzaria://book-note?line=0&note=0"` ו-class `footnote-marker` נשמר; לחיצה פותחת את התצוגה המקדימה; `npm run lint`, `npm run typecheck:frontend`, 756 בדיקות `test:frontend` ו-`vite build` עברו.
+- **תאריך האימות:** 1 בינואר 2027. **מניעת הישנות:** כל מאפיין שנושא חוזה פונקציונלי (class/href/id) ידורש רישום מפורש ברשימת השימור של sanitize יחד עם בדיקת דפדפן.
+
+### BUG-2027-01-01-02 — מטפל הלחיצה ברמת פאנל המפרשים בלע קישורי הערות והציג «הקישור אינו נתמך»
+
+- **תאריך הדיווח:** 1 בינואר 2027 (התגלה בסבב היומי מיד אחרי תיקון BUG-2027-01-01-01, בעת לחיצה על סמן ההערה בפאנל).
+- **שלבי השחזור:** ללחוץ על סמן הערת-מסד (`otzaria://book-note?…`) בפריט מפרש בפאנל.
+- **תוצאה צפויה:** תצוגה מקדימה של גוף ההערה (מטופלת ב-`CommentaryAnchorText`), בלי הודעות שגיאה.
+- **תוצאה בפועל לפני התיקון:** `handleCommentaryLinkClickCapture` ברמת הפאנל נכנס לפעולה (רק `parseReaderAnchorHref` היה פטור), מפעיל את `openCommentaryLink`, וזה מסווג את ה-URL כלא נתמך ומציג toast «הקישור אינו נתמך»; התצוגה המקדימה נפתחה ונסגרה מיד.
+- **סיבת השורש שאומתה:** המטפל נכתב טרם קישורי ההערות בפאנל (שאף פעם לא שרדו את sanitize עד התיקון הקודם) ולא פטר את משפחות ה-URL שמטופלות ברכיב הטקסט המקומי: book-note, note-marker ו-personal-note.
+- **התיקון וקבצי היעד:** `src/components/CommentaryPanel.tsx` — גם `handleCommentaryLinkClickCapture` וגם `handleCommentaryLinkAuxClickCapture` חוזרים מוקדם עבור `parseReaderBookNoteHref` / `parseReaderNoteMarkerHref` / `parseReaderPersonalNoteHref`, כמו שכבר נעשה לעוגני המפרשים.
+- **בדיקות:** אימות בדפדפן אמיתי — לחיצה על הסמן פותחת את התצוגה המקדימה והיא נשארת פתוחה, בלי toast שגיאה; לחיצת אמצע (aux) אינה מפעילה פתיחת קישור-קורא; `lint`/`typecheck`/756 בדיקות/`build` עברו.
+- **תאריך האימות:** 1 בינואר 2027. **מניעת הישנות:** כל משפחת URL חדשה שנטענת בתוכן הפאנל תיבדק מול שני מטפלי ה-capture בפאנל.
+
+### BUG-2027-01-01-03 — פתיחת תצוגה מקדימה רוקנה את תוכן השורה וניתקה את צומת העוגן, וה-preview נסגר מיד
+
+- **תאריך הדיווח:** 1 בינואר 2027 (התגלה בסבב היומי באימות תצוגת ההערה בפאנל המפרשים: ה-preview נרשם ב-DOM ונעלם באותו commit).
+- **שלבי השחזור:** ללחוץ על סמן הערה בפריט מפרש ולעקוב אחרי `anchor.isConnected` בתוך `useLayoutEffect` של `ReaderInlineLinkPreview`.
+- **תוצאה צפויה:** ה-preview נצמד לצומת הסמן החי ונשאר פתוח.
+- **תוצאה בפועל לפני התיקון:** ב-flush של פתיחת ה-preview React הריץ שוב את `innerHTML` של שורת המפרש (באותו תוכן בדיוק), יצר צמתים חדשים וניתק את צומת הסמן; ה-layout effect של ה-preview גילה `anchor.isConnected === false` וקרא מיד ל-`onClose`.
+- **סיבת השורש שאומתה:** `dangerouslySetInnerHTML={{ __html: renderedHtml }}` בנה אובייקט props חדש בכל רינדור; במעבר ה-render שמכניס את ה-preview לעץ, React החיל מחדש את ה-HTML (נצפה ב-interception של setter ה-innerHTML: שתי קריאות עם מחרוזת זהה באורך 412).
+- **התיקון וקבצי היעד:** `src/components/CommentaryAnchorText.tsx` — אובייקט ה-HTML יוצא ל-`useMemo` (`scopeHtmlProps`) כך שזהות האובייקט נשמרה כל עוד המחרוזת אינה משתנה.
+- **בדיקות:** אימות בדפדפן אמיתי — `anchor connected: true` בפתיחה, ה-preview נשאר פתוח ומציג את גוף ההערה עם הדגשת חלק הציטוט שבתוכו; בלי התיקון אומת כשל עקבי (connected: false + סגירה מיידית); `lint`/`typecheck`/756 בדיקות/`build` עברו.
+- **תאריך האימות:** 1 בינואר 2027. **מניעת הישנות:** אובייקטי props של `dangerouslySetInnerHTML` ייוצבו תמיד ב-useMemo, וכל preview הנצמד לצומת מתוך תוכן מוזרק ייבדק בזרימת פתיחה מלאה.

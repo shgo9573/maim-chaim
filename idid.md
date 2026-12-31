@@ -7667,3 +7667,42 @@ Commits חדשים ב־main שנבדקו:
 5. דיווח יעד קישור — רק לאחר אימות endpoint/persistence אמיתי ביעד; אין UI דמה.
 6. לאחד את משימות ה-cron הכפולות (Job 543060 ו-Job 549981) — לשקול מחיקת אחד מהם.
 7. לשמור על הכלל שנלמד הפעם: לפני השוואת בסיס בדפדפן לוודא טעינה נקייה עם cache-buster ושהשרת עצמו רץ על הקוד הנבדק.
+
+## 1 בינואר 2027 — הדגשת הציטוט המקושר (linkedAnchor) בפאנל המפרשים ותיקון זרימת הערות-המסד שלו
+
+### נקודת פתיחה מאומתת
+- יעד: shgo9573/maim-chaim:main, HEAD eaf247a (מימוש 31.12). אין commit מקומי שלא נדחף; הענף המקומי קודם ב-fast-forward ל-origin/main לפני העבודה.
+- המפתח החדש נשמר ב-.secrets/github_token (600) וממשיך לעבוד.
+- נקראו idid.md (עד checkpoint 31.12) ו-newbugs.md (אין באג מוצר פתוח).
+- מקור: Otzaria/otzaria:dev ב-HEAD 7c7efc06c (31.12). השוואה מול 5d32e38b לא מצאה שינוי בפרוטוקול הקישורים; השינויים הרלוונטיים ב-dev הם מנגנוני text_anchor חדשים, deep_links וספריות מצורפות. לא הועתק קוד; המקור משמש להשוואת התנהגות בלבד.
+
+### מימוש — checkpoint 2 מ-31.12 (הדגשת עוגן הציטוט בפאנל המפרשים)
+- util חדש `src/utils/commentaryLinkedAnchor.ts`: `buildCommentaryLinkedAnchorSpan` (ולידציה כמו linkedAnchorSpan במקור — end > start), `commentaryLinkedAnchorStoredSpan` / `commentaryLinkedAnchorNoteSpan` (הקרנה דרך הערות המסד דרך `projectReaderAnchorSpans` הקיים — מרחב המדידה הוא השורה עם גופי ההערות שזורים במקומם), ו-`wrapCommentaryLinkedAnchorHtml` — העברה נאמנה של wrapHtmlRanges/_appendWrapped מהמקור: עטיפת טווח תווים-גלויים בתרגום גלוי→גולמי (`visibleOffsetToRawIndex`, יוצא עכשיו מ-readerAnchors), תגיות מאוזנות נשארות בתוך העטיפה ותגיות לא-מאוזנות סוגרות ופותחות מחדש אותה כדי למנוע HTML מוצלח.
+- חיווט: `CommentaryAnchorText` קיבל prop חדש `linkedAnchor` (רק לשורה שעליה יושב הציטוט — שורת היעד הראשונה, מקביל לתנאי lineIndex == index2-1 במקור); ההדגשה מוחלת ב-renderedHtml *לפני* `decorateReaderLineWithBookNoteLinks` ולפני `decorateReaderLineWithAnchors` (מקביל decorateBeforePointMarkers — העיטורים הבאים מזריקים תווים גלויים); `CommentaryRangeText` מעביר את הטווח רק לשורה הראשונה של טווח רב-שורות ולנתיב הנפילה; `CommentaryPanel.renderText` מעביר אותו בנתיב שורה-יחידה. הציטוט מודגש גם בגוף הערה מקדים («אז גם בהערה» במקור) דרך `commentaryLinkedAnchorNoteSpan`.
+- טעינת נתונים: כשיש טווח ציטוט (או סמני footnote) נדרשות הערות השורה להקרנה — `fetchAnchorDataCached` קיבל `forceNotes` (מפתח מטמון מוסף) כדי שהערות ייטענו גם כשאין עוגנים בשורה; בלי הקרנה מדויקת אין הדגשה (מקביל ל-«null עד שההערות נטענו» במקור).
+- הטווח מדגיש span לא-אינטראקטיבי (class link-anchor-range, צבע הנושא) — כמו במקור; הקישור האינטראקטיבי של העוגנים נשאר סביבו כרגיל.
+
+### שלושה באגים שהתגלו באימות ותוקנו באותה ריצה (רשומות מלאות ב-fixbugs.md)
+- BUG-2027-01-01-01: `sanitize` פשט את ה-class מ-`sup.footnote-marker` וקישורי הערות-המסד בפאנל המפרשים מתו (בקורא העיטור קודם ל-sanitize ולכן שם זה עבד). תיקון: `src/utils/text.ts` שומר class עבור sup.footnote-marker.
+- BUG-2027-01-01-02: מטפלי ה-capture בפאנל (`handleCommentaryLinkClickCapture`/`handleCommentaryLinkAuxClickCapture`) בלעו book-note/note-marker/personal-note והציגו «הקישור אינו נתמך». תיקון: פטור מפורש לשלוש המשפחות.
+- BUG-2027-01-01-03: פתיחת preview רוקנה את תוכן השורה (React החיל מחדש innerHTML עם מחרוזת זהה בגלל אובייקט props חדש) וניתקה את צומת העוגן — ה-preview נסגר מיד. תיקון: אובייקט dangerouslySetInnerHTML יציב ב-useMemo (`scopeHtmlProps`).
+
+### בדיקות אוטומטיות
+- 17 בדיקות חדשות: test/frontend/commentaryLinkedAnchor.test.ts — ולידציית הטווח (כולל coercion ממחרוזות API ודחיית נקודה/שלילי/לא-שלם), הקרנת שמורה עם ובלי ערות גוף, הקרנה לגוף הערה, עטיפה בטקסט פשוט/סביב תגיות/סביב entity, קינון סביב תגית לא-מאוזנת, clamping מעבר לסוף השורה, טווחים פגומים, ו-applyCommentaryLinkedAnchorHtml אנד-טו-אנד.
+- npm run lint עבר; npm run typecheck:frontend עבר; npm run test:frontend — 756 בדיקות, כולן עברו (739 קודם + 17 חדשות); vite build עבר (dist 4,103 kB).
+
+### אימות בדפדפן אמיתי (agent-browser + שרת production מקומי פורט 3000 על ה-build הנבדק + מסד מקומי; REMOTE_OTZARIA_URL מנותק; העשרת link_anchor(1,1,0..11)/line_note/link_range והזרקת סמן footnote בשורה 11 של רש״י — מקומיות בלבד והמסד הושב למצבו המקורי בסיום)
+- ה-API: /api/books/1/links?line=1 מחזיר linkedAnchorStart=0/linkedAnchorEnd=11 עם heRefEnd ו-lineEnd=2 (קצה הטווח מהריצה הקודמת).
+- הדגשה: שורת הטווח הראשונה מציגה `span.link-anchor-range` העוטף בדיוק «בראשית ברא», שורת ההמשך נקייה; קישור העוגן האינטראקטיבי (a.reader-anchor-range) נשאר סביבו והקינון תקין, ולחיצה עליו עדיין פותחת יעד (בדיקת רגרסיה).
+- «אז גם בהערה»: הסמן נעטף כקישור book-note; לחיצה פותחת תצוגה מקדימה שנשארת פתוחה וגוף ההערה מדגיש את חלק הציטוט שבתוכו («ו»); בלי התיקונים אומתו שלושת הכשלים (סמן מת, toast «לא נתמך», סגירה מיידית עם anchor disconnected).
+- נתיב נפילה: לאחר השבת ההעשרה — אפס spans, אפס rows (פריט שורה-יחידה רגיל), אפס שינוי בהרכב הפריטים, אפס שגיאות קונסולה ואפס שגיאות עמוד בכל שלבי האימות.
+- לקח מופעל מ-checkpoint 7 של 31.12: cache-buster אמיתי ב-query (לא ב-hash) ווידוא שהשרת עצמו רץ על הקוד הנבדק (תהליך שרד kill ונדרש kill -9 לפי זיהוי פורט).
+
+### Checkpoint מדויק להמשך
+1. קצה-טווח בצד המוצג (`index1End`): מיפוי העמודה/הצד ב-link_range לפי direction, שדה במודל רק אחרי זיהוי כל הצרכנים, וכתובת מקור מורחבת בפאנל (פריט 3 מ-19.12).
+2. טווחי עוגנים בטקסט מפרש אמיתי: לאמת בספר שתוכנו נושא סימני otzaria:/footnote מלאים (במסד המינימלי הסימנים הוזרקו מקומית), וכן ספריות מצורפות וקישורים חיצוניים (source/db identity).
+3. round-trip של deep links (`otzaria://`) והעתקת טקסט כקישור ב-/beta וב-/new; פרמטרי שחזור לכלי המידות רק אם הכלי קיים באתר.
+4. דיווח יעד קישור — רק לאחר אימות endpoint/persistence אמתי ביעד; אין UI דמה.
+5. השוואת מנגנוני text_anchor החדשים במקור (anchor_matcher/range_anchor_locator שנוספו ב-dev) מול מקבילותיהם באתר — לבדוק אם יש פער התנהגות חדש.
+6. לאחד את משימות ה-cron הכפולות (Job 543060 ו-Job 549981) — לשקול מחיקת אחד מהם.
+7. מסד seforim.db אינו במעקב git — שחזור מצב נקי נעשה מעותק מוקדם (הוסר בסיום); לשמור על סדר: גיבוי לפני העשרה, שחזור ואימות אחריה.
