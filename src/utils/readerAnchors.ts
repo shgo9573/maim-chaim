@@ -252,7 +252,7 @@ function markerLetter(link: ReaderAnchorLink, span: ReaderAnchorSpan): string | 
   return /^[\u05d0-\u05ea]{1,4}$/u.test(tail.replace(/["׳״]/gu, '')) ? tail : null;
 }
 
-function visibleOffsetToRawIndex(html: string, offset: number): number {
+export function visibleOffsetToRawIndex(html: string, offset: number): number {
   let visible = 0;
   for (let i = 0; i < html.length;) {
     if (html[i] === '<') {

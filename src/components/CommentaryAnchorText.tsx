@@ -29,6 +29,12 @@ import { parseReaderBookNoteHref, parseReaderNoteMarkerHref } from '../utils/rea
 import { formatReaderPersonalNotesPreview, groupReaderPersonalNotes, parseReaderPersonalNoteHref, selectReaderPersonalNotesForPreview } from '../utils/readerPersonalNotes';
 import { useApp } from '../store';
 import { resolveReaderCommentaryNumberedNotePreviewTarget } from '../utils/readerInlineLinkPreview';
+import {
+  applyCommentaryLinkedAnchorHtml,
+  commentaryLinkedAnchorNoteSpan,
+  wrapCommentaryLinkedAnchorHtml,
+  type CommentaryLinkedAnchorSpan,
+} from '../utils/commentaryLinkedAnchor';
 import { sanitize } from '../utils/text';
 import {
   resolveReaderCommentaryAnchorSourceBook,
@@ -44,6 +50,13 @@ interface CommentaryAnchorTextProps {
   anchorLine?: number;
   /** הערות DB שכבר ביד (משורת טווח שנטענה) — חוסך בקשת content נוספת לכל שורה. */
   knownNotes?: readonly ContentLineNote[] | undefined;
+  /**
+   * טווח הציטוט המקושר (linkedAnchor) להדגשה בתוך שורת המפרש — מועבר רק
+   * לשורה שעליה יושב הציטוט (שורת היעד הראשונה של הקישור), מקביל ל-
+   * highlightsLinkedAnchor/linkedAnchorSpan במקור. ההדגשה מוחלת רק לאחר
+   * טעינת הערות השורה, כמו העוגנים — האופסטים נמדדים עם גופי ההערות.
+   */
+  linkedAnchor?: CommentaryLinkedAnchorSpan | null;
   onOpenTarget: (book: BookItem, targetLine: number, inBackground: boolean) => void;
   onUnavailable: (message: string) => void;
 }
@@ -56,8 +69,9 @@ function fetchAnchorDataCached(
   bookId: number | string,
   line: number,
   knownNotes?: readonly ContentLineNote[] | undefined,
+  forceNotes = false,
 ): Promise<{ anchors: ReaderAnchorLink[]; notes: ReaderAnchorNote[]; bookNotes: ContentLineNote[] }> {
-  const key = `${bookId}:${line}`;
+  const key = `${bookId}:${line}:${forceNotes ? 'notes' : 'anchors'}`;
   const cached = anchorFetchCache.get(key);
   if (cached) return cached;
   const promise = api.anchors(bookId, line, line)
@@ -72,7 +86,8 @@ function fetchAnchorDataCached(
         };
       }
       // רוב שורות המפרשים חסרות סימוני עוגן והערות — בלי בקשת תוכן נוספת.
-      if (!anchors.length) return { anchors, notes: [], bookNotes: [] };
+      // כשיש טווח ציטוט להדגשה נדרשות הערות השורה להקרנה גם בלי עוגנים.
+      if (!anchors.length && !forceNotes) return { anchors, notes: [], bookNotes: [] };
       const content = await api.content(bookId, line, line);
       const sourceLine = content.lines?.find((item) => item.lineIndex === line);
       if (!sourceLine) throw new Error('Commentary source line is unavailable');
@@ -129,6 +144,7 @@ export default function CommentaryAnchorText({
   books,
   anchorLine,
   knownNotes,
+  linkedAnchor,
   onOpenTarget,
   onUnavailable,
 }: CommentaryAnchorTextProps) {
@@ -150,9 +166,14 @@ export default function CommentaryAnchorText({
   const scopeRef = useRef<HTMLSpanElement | null>(null);
   const [nearViewport, setNearViewport] = useState(false);
   const hasMarkers = html.includes('otzaria:') || html.includes('footnote');
+  // סמני footnote דורשים את הערות המסד של השורה כדי להיקשר ל-preview
+  // (מקביל לקורא, שבו line.notes מגיעות תמיד עם התוכן).
+  const hasFootnoteMarkers = html.includes('footnote');
+  // טווח ציטוט להדגשה דורש טעינת הערות השורה גם בלי סמני עוגן בתוכן.
+  const needsAnchorData = hasMarkers || linkedAnchor != null;
 
   useEffect(() => {
-    if (!hasMarkers) {
+    if (!needsAnchorData) {
       setAnchorData({ status: 'ready', anchors: [], notes: [], bookNotes: [] });
       return;
     }
@@ -173,11 +194,11 @@ export default function CommentaryAnchorText({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasMarkers]);
+  }, [needsAnchorData]);
 
   useEffect(() => {
     let cancelled = false;
-    if (!sourceBook || !Number.isSafeInteger(line) || line < 1 || !nearViewport || !hasMarkers) {
+    if (!sourceBook || !Number.isSafeInteger(line) || line < 1 || !nearViewport || !needsAnchorData) {
       if (!sourceBook || !Number.isSafeInteger(line) || line < 1) {
         setAnchorData({ status: 'ready', anchors: [], notes: [], bookNotes: [] });
       }
@@ -185,7 +206,7 @@ export default function CommentaryAnchorText({
     }
 
     setAnchorData({ status: 'loading', anchors: [], notes: [], bookNotes: [] });
-    void fetchAnchorDataCached(sourceBook.id, line, knownNotes)
+    void fetchAnchorDataCached(sourceBook.id, line, knownNotes, linkedAnchor != null || hasFootnoteMarkers)
       .then((data) => {
         if (!cancelled) setAnchorData({ status: 'ready', ...data });
       })
@@ -194,23 +215,33 @@ export default function CommentaryAnchorText({
       });
 
     return () => { cancelled = true; };
-  }, [sourceBook?.id, line, html, nearViewport, hasMarkers, knownNotes]);
+  }, [sourceBook?.id, line, html, nearViewport, needsAnchorData, knownNotes, linkedAnchor]);
 
   const renderedHtml = useMemo(() => {
     if (anchorData.status !== 'ready') return html;
+    // הדגשת הציטוט המקושר — על השורה כפי שנשמרה, *לפני* עיטורים שמזריקים
+    // תווים גלויים (סמני עוגן), מקביל decorateBeforePointMarkers במקור.
+    const citedHtml = applyCommentaryLinkedAnchorHtml(html, linkedAnchor, anchorData.bookNotes);
     const linkedNotesHtml = decorateReaderLineWithBookNoteLinks(
-      html,
+      citedHtml,
       line - 1,
       anchorData.bookNotes,
     );
-    if (!anchorData.anchors.length) return linkedNotesHtml;
+    if (!anchorData.anchors.length) {
+      return linkedNotesHtml;
+    }
     return decorateReaderLineWithAnchors(
       linkedNotesHtml,
       line - 1,
       anchorData.anchors,
       anchorData.notes,
     );
-  }, [anchorData, html, line]);
+  }, [anchorData, html, line, linkedAnchor]);
+
+  // אובייקט יציב ל-dangerouslySetInnerHTML: המחרוזת נשארת זהה בין רינדורים
+  // (מטמון ה-memo) — אובייקט חדש בכל רינדור גורם ל-React לרוקן ולמלא מחדש
+  // את הצאצאים בזמן פתיחת ה-preview ולנתק את צומת העוגן שה-preview נצמד אליו.
+  const scopeHtmlProps = useMemo(() => ({ __html: renderedHtml }), [renderedHtml]);
 
   const previewRequestRef = useRef(0);
   const showTimerRef = useRef<number | null>(null);
@@ -372,6 +403,18 @@ export default function CommentaryAnchorText({
           anchorData.bookNotes,
         );
         let previewHtml = sanitize(noteHtml);
+        // הדגשת הציטוט גם בגוף ההערה («אז גם בהערה» במקור): החלק של הטווח
+        // שנופל בתוך גוף ההערה מוקרן לקואורדינטות הגוף ונעטף לפני העוגנים.
+        if (databaseNoteIndex !== null && linkedAnchor) {
+          const noteSpan = commentaryLinkedAnchorNoteSpan(
+            linkedAnchor,
+            anchorData.bookNotes,
+            databaseNoteIndex,
+          );
+          if (noteSpan) {
+            previewHtml = wrapCommentaryLinkedAnchorHtml(previewHtml, noteSpan.start, noteSpan.end);
+          }
+        }
         if (databaseNoteIndex !== null && anchorData.anchors.length) {
           previewHtml = decorateReaderLineWithAnchors(
             previewHtml,
@@ -484,6 +527,7 @@ export default function CommentaryAnchorText({
     html,
     line,
     link.sourceBook,
+    linkedAnchor,
     sourceBook?.id,
     personalNotes,
   ]);
@@ -587,7 +631,7 @@ export default function CommentaryAnchorText({
         onBlurCapture={schedulePreviewHide}
         onClick={handleClick}
         onAuxClick={handleAuxClick}
-        dangerouslySetInnerHTML={{ __html: renderedHtml }}
+        dangerouslySetInnerHTML={scopeHtmlProps}
       />
       {preview && (
         <ReaderInlineLinkPreview

@@ -49,7 +49,8 @@ import { getPersonalNoteEditorContextMenuActions, type PersonalNoteEditorContext
 import { isReaderContextMenuShortcut, placeReaderContextMenu } from '../utils/readerContextMenu';
 import { planReaderLinkOpen } from '../utils/readerLinkOpen';
 import { runSingleFlight } from '../utils/readerLinkRequest';
-import { findReaderLinkTocLine, readerAnchorMatches, readerLinkCanOpenInBackground, readerLinkUsesBackgroundTabGesture } from '../utils/readerLinks';
+import { findReaderLinkTocLine, parseReaderBookNoteHref, parseReaderNoteMarkerHref, readerAnchorMatches, readerLinkCanOpenInBackground, readerLinkUsesBackgroundTabGesture } from '../utils/readerLinks';
+import { parseReaderPersonalNoteHref } from '../utils/readerPersonalNotes';
 import { parseReaderAnchorHref } from '../utils/readerAnchors';
 import {
   isComposedSuperCommentaryLink,
@@ -63,6 +64,7 @@ import ReaderActionIcon from './ReaderActionIcon';
 import CommentaryAnchorText from './CommentaryAnchorText';
 import CommentaryRangeText from './CommentaryRangeText';
 import { hasCommentaryTargetRange } from '../utils/commentaryRangeContent';
+import { buildCommentaryLinkedAnchorSpan } from '../utils/commentaryLinkedAnchor';
 
 interface BookFilterPreference {
   hidden: string[];
@@ -509,6 +511,10 @@ export default function CommentaryPanel({
     const href = anchor.getAttribute('href') || '';
     // עוגני מפרשים מטופלים ברכיב הטקסט המקומי, עם רשימת העוגנים של אותו ספר ושורה.
     if (parseReaderAnchorHref(href)) return;
+    // קישורי הערות-מסד, סמני הערות ממוספרים והערות אישיות מטופלים אף הם
+    // ברכיב הטקסט המקומי (תצוגה מקדימה/פתיחה עם ההערות שנטענו) — בלי זה
+    // המטפל הזה בולע את הלחיצה ומנסה לפתוח אותם כקישורי-קורא («לא נתמך»).
+    if (parseReaderBookNoteHref(href) || parseReaderNoteMarkerHref(href) || parseReaderPersonalNoteHref(href)) return;
     // Preserve the browser's conventional Ctrl/Cmd-click gesture as an adjacent background tab.
     if (event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -526,6 +532,8 @@ export default function CommentaryPanel({
     const href = anchor.getAttribute('href') || '';
     // CommentaryAnchorText owns native anchor markers and their background action.
     if (parseReaderAnchorHref(href)) return;
+    // גם קישורי ההערות נשיים לרכיב הטקסט המקומי — לא לפתוח אותם מכאן.
+    if (parseReaderBookNoteHref(href) || parseReaderNoteMarkerHref(href) || parseReaderPersonalNoteHref(href)) return;
     event.preventDefault();
     openCommentaryLink(href, true);
   };
@@ -1262,6 +1270,7 @@ export default function CommentaryPanel({
         link={l}
         html={fullHtml}
         books={library?.books ?? null}
+        linkedAnchor={buildCommentaryLinkedAnchorSpan(l)}
         onOpenTarget={openCommentaryAnchorTarget}
         onUnavailable={toast}
       />

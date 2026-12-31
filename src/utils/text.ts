@@ -30,6 +30,10 @@ function clean(node: Node, doc: Document) {
       const safeName = el.tagName === 'A' ? el.getAttribute('name') : null;
       const safeTitle = el.tagName === 'A' ? el.getAttribute('title') : null;
       const safeHref = el.tagName === 'A' ? sanitizeReaderHref(el.getAttribute('href') || '') : null;
+      // סמן הערות-מסד (sup.footnote-marker): ה-class הוא חוזה העיטור של
+      // decorateReaderLineWithBookNoteLinks — כמו href של <a> הוא חלק מהתוכן
+      // הפונקציונלי וחייב לשרוד, אחרת סמני ההערות בפאנל המפרשים מתים.
+      const safeClass = el.tagName === 'SUP' ? el.getAttribute('class') : null;
       for (const attribute of Array.from(el.attributes)) el.removeAttribute(attribute.name);
 
       if (safeId && isSafeReaderAnchorId(safeId)) {
@@ -37,6 +41,9 @@ function clean(node: Node, doc: Document) {
       }
       if (safeName && isSafeReaderAnchorId(safeName)) {
         el.setAttribute('name', safeName);
+      }
+      if (safeClass && /\bfootnote-marker\b/u.test(safeClass)) {
+        el.setAttribute('class', 'footnote-marker');
       }
 
       if (el.tagName === 'A') {

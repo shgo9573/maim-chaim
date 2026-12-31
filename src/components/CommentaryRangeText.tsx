@@ -7,6 +7,7 @@ import {
   hasCommentaryTargetRange,
   toCommentaryRangeRowLink,
 } from '../utils/commentaryRangeContent';
+import { buildCommentaryLinkedAnchorSpan } from '../utils/commentaryLinkedAnchor';
 import { highlight, processHtml, type TextOpts } from '../utils/text';
 import CommentaryAnchorText from './CommentaryAnchorText';
 
@@ -68,6 +69,13 @@ export default function CommentaryRangeText({
   onUnavailable,
 }: CommentaryRangeTextProps) {
   const multiRow = hasCommentaryTargetRange({ line: link.line, lineEnd });
+  // הציטוט המקושר יושב על שורת היעד הראשונה של הקישור (link.line) בלבד —
+  // מקביל לתנאי lineIndex == anchorSourceLink.index2 - 1 במקור.
+  const { linkedAnchorStart, linkedAnchorEnd } = link;
+  const linkedAnchorSpan = useMemo(
+    () => buildCommentaryLinkedAnchorSpan({ linkedAnchorStart, linkedAnchorEnd }),
+    [linkedAnchorStart, linkedAnchorEnd],
+  );
   const cacheKey = multiRow && link.targetBookId != null
     ? commentaryRangeCacheKey(link.targetBookId, link.line, lineEnd as number)
     : '';
@@ -111,6 +119,7 @@ export default function CommentaryRangeText({
       link={link}
       html={fallbackHtml}
       books={books}
+      linkedAnchor={linkedAnchorSpan}
       onOpenTarget={onOpenTarget}
       onUnavailable={onUnavailable}
     />
@@ -130,6 +139,7 @@ export default function CommentaryRangeText({
               books={books}
               anchorLine={row.lineIndex}
               knownNotes={rowNotesByKey.get(row.lineIndex)}
+              linkedAnchor={row.lineIndex === link.line ? linkedAnchorSpan : undefined}
               onOpenTarget={onOpenTarget}
               onUnavailable={onUnavailable}
             />
