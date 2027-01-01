@@ -1,13 +1,24 @@
 import type { CommentaryLink, LinksResponse } from '../types';
 import { isReaderDependentTextLink } from './readerReferenceContextMenu';
+import { hasCommentaryTargetRange } from './commentaryRangeContent';
 
 /**
  * מפרש-על (למשל «שער הציון» על «רש״י») אינו מקושר לספר הראשי ישירות; השרשרת
- * עוברת דרך שורת המפרש. מקביל ל-`super_commentary_links.dart` של Otzaria
+ * עוברת דרך שורות המפרש. מקביל ל-`super_commentary_links.dart` של Otzaria
  * (lib/text_book/view/page_shape/utils), מותאם למודל CommentaryLink של האתר:
- * כל שורת קישור במסד היא זוג שורות בודד (ללא טווחי index1End), ולכן הרחבת
- * הטווחים של המקור אינה נדרשת.
+ * טווח היעד של המפרש (lineEnd מתוך link_range) משתתף בהרכבה — המקור מרכיב
+ * דרך כל שורה מ-index2 ועד index2End ומעתיק את index2End/heRefEnd של הקישור
+ * המהורכב. קצה-הטווח בצד המוצג (index1End) אינו נדרש כאן: האתר שולף קישורים
+ * לכל שורה בנפרד ו-link_coverage מחזיר את הקישור על כל שורה שהוא מכסה.
  */
+
+/**
+ * גבול הגנה להרחבת טווח שורות-הורה לקישור אחד — גודל חלון הטעינה של
+ * SuperCommentaryLinkLoader במקור (150 שורות). טווח עצום מעבר לכך לא מרחיב
+ * את הבקשות, כדי שנתון פגום לא יצוף את ה-API בבקשות לכל שורה.
+ */
+const MAX_PARENT_RANGE_EXPANSION = 150;
+
 export interface ComposedSuperCommentaryLink extends CommentaryLink {
   /** מזהה קבוע: הקישור הורכב משתי שכבות ולא נשלף ישירות. */
   composed: true;
@@ -34,7 +45,9 @@ export function isComposedSuperCommentaryLink(
 
 /**
  * שורות המפרש (עולות) שאליהן מכוונים הקישורים התלויים-בטקסט מהשורה הראשית
- * אל ספר המפרש הנתון. מקביל לאיסוף index2 של mainToParent במקור.
+ * אל ספר המפרש הנתון, כולל כל שורות טווח היעד (line..lineEnd). מקביל
+ * לאיטרציה `mainLink.index2..(index2End ?? index2)` של mainToParent במקור:
+ * מפרש-על שתלוי בשורת המשך של מפרש בטווח מרונדר גם הוא מורכב.
  */
 export function parentLinesForCommentary(
   links: readonly CommentaryLink[],
@@ -44,7 +57,16 @@ export function parentLinesForCommentary(
   for (const link of links) {
     if (link.sourceBook !== parentTitle) continue;
     if (!isReaderDependentTextLink(link.category)) continue;
-    if (Number.isSafeInteger(link.line)) seen.add(link.line);
+    if (!Number.isSafeInteger(link.line)) continue;
+    seen.add(link.line);
+    if (!hasCommentaryTargetRange(link)) continue;
+    // היצרות טיפוס בלבד — hasCommentaryTargetRange כבר אימת את הטווח.
+    const rangeEnd = link.lineEnd;
+    if (rangeEnd == null) continue;
+    // מקביל ל-`for (var line = mainLink.index2; line <= last; line++)` —
+    // עם גבול ההגנה של חלון המקור כדי שטווח עצום לא יצוף בקשות.
+    const last = Math.min(rangeEnd, link.line + MAX_PARENT_RANGE_EXPANSION);
+    for (let line = link.line + 1; line <= last; line++) seen.add(line);
   }
   return Array.from(seen).sort((a, b) => a - b);
 }
@@ -110,6 +132,12 @@ export function composeSuperCommentaryLinks({
       const key = `${mainLine}\u0000${superTitle}\u0000${link.line}`;
       if (seen.has(key)) continue;
       seen.add(key);
+      // מקביל להעתקת `index2End: superLink.index2End, heRefEnd:
+      // superLink.heRefEnd` במקור: טווח היעד של קישור המפרש-על נשמר
+      // בקישור המהורכב, כדי שתצוגה רב-שורתית (CommentaryRangeText)
+      // וסיומות הטווח בכתובות יעבדו גם לו. עוגני-המילה לא מועתקים —
+      // גם במקור ה-Link המהורכב נבנה בלהם (ברירות מחדל) והעיטורים נטענים
+      // באתר לפי (ספר יעד, שורה) ולא מהקישור.
       composed.push({
         composed: true,
         targetBookId: link.targetBookId,
@@ -119,6 +147,8 @@ export function composeSuperCommentaryLinks({
         text: link.text,
         dibburHamatchil: link.dibburHamatchil,
         isLineMatch: true,
+        ...(link.heRefEnd != null ? { heRefEnd: link.heRefEnd } : {}),
+        ...(link.lineEnd != null ? { lineEnd: link.lineEnd } : {}),
         mainLine,
         parentBook: parentTitle,
         parentLine: response.line,

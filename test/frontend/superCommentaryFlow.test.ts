@@ -203,3 +203,29 @@ test('זרימת מפרשי-על: קישור מהורכב שכבר קיים יש
   if (result.status !== 'completed') return;
   assert.deepEqual(result.composed.map((l) => l.line), [7]);
 });
+
+test('זרימת מפרשי-על: טווח יעד של המפרש — שליפה לכל שורות הטווח והרכבה דרך שורת המשך', async () => {
+  const fetches: Array<[number, number]> = [];
+  const result = await runSuperCommentaryFlow({
+    mainLine: 5,
+    mainBookTitle: 'ברכות',
+    // רש״י מכוון לטווח 5..6 בספר המפרש (lineEnd מתוך link_range).
+    mainLinks: [
+      { ...mainLink('רש״י', 5), lineEnd: 6, heRefEnd: 'רש״י על ברכות, ב׳, ו' },
+    ],
+    directCommentators: ['רש״י'],
+    resolveBook: (title) => (title === 'רש״י' ? { id: 77 } : null),
+    fetchParentLinks: async (bookId, parentLine) => {
+      fetches.push([bookId, parentLine]);
+      // רק שורת ההמשך 6 נושאת את מפרש-העל.
+      return parentResponse(parentLine, parentLine === 6 ? [superLink('שער הציון', 30)] : []);
+    },
+  });
+  assert.deepEqual(fetches, [[77, 5], [77, 6]]);
+  assert.equal(result.status, 'completed');
+  if (result.status !== 'completed') return;
+  assert.equal(result.requested, 2);
+  assert.equal(result.composed.length, 1);
+  assert.equal(result.composed[0].line, 30);
+  assert.equal(result.composed[0].parentLine, 6);
+});

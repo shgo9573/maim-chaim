@@ -316,3 +316,94 @@ test('partitionSuperRequestOutcomes keeps fulfilled results in order and counts 
   ]);
   assert.deepEqual(allFailed, { fulfilled: [], failed: 1 });
 });
+
+test('parentLinesForCommentary expands ranged parent links across their target range', () => {
+  const links = [
+    // מפרש שהיעד שלו טווח שורות 5..7 (lineEnd מתוך link_range).
+    { ...mainLink('רש״י', 5), lineEnd: 7, heRefEnd: 'רש״י על בראשית, פרק א, ז' },
+    mainLink('רש״י', 2),
+    mainLink('תוספות', 9),
+    // טווח לא תקין — לא מרחיב (הסוף קודם להתחלה).
+    { ...mainLink('תוספות', 4), lineEnd: 3 },
+    // טווח לא תקין — לא-שלם.
+    { ...mainLink('תוספות', 6), lineEnd: 8.5 },
+    // SOURCE אינו קישור תלוי-טקסט — לא מרחיב גם עם טווח.
+    { ...mainLink('מקור', 1, 'SOURCE'), lineEnd: 5 },
+  ];
+  assert.deepEqual(parentLinesForCommentary(links, 'רש״י'), [2, 5, 6, 7]);
+  // קישור בטווח פגום ממשיך לתרום את שורת ההתחלה בלבד (נפילה להתנהגות הקודמת).
+  assert.deepEqual(parentLinesForCommentary(links, 'תוספות'), [4, 6, 9]);
+});
+
+test('parentLinesForCommentary caps huge ranges at the defensive window bound', () => {
+  const links = [{ ...mainLink('רש״י', 1), lineEnd: 1000 }];
+  const lines = parentLinesForCommentary(links, 'רש״י');
+  assert.equal(lines.length, 151);
+  assert.equal(lines[0], 1);
+  assert.equal(lines[lines.length - 1], 151);
+});
+
+test('composeSuperCommentaryLinks preserves the super link target range in the composed link', () => {
+  const mainLinks = [mainLink('רש״י', 5, 'COMMENTARY', 'רש״י על השורה', 101)];
+  const responses = [
+    parentResponse(5, [
+      // קישור מפרש-על שהיעד שלו טווח 12..14 — כמו לינק_ריינג' במקור.
+      {
+        ...mainLink('שער הציון', 12, 'SUPER_COMMENTARY', 'שער הציון על רש״י ה', 201),
+        heRefEnd: 'שער הציון על רש״י, ז׳',
+        lineEnd: 14,
+        anchorStart: 3,
+        anchorEnd: 9,
+        anchorSpans: [{ start: 3, end: 9 }],
+        declaredBase: true,
+      },
+      // קישור מפרש-על נקודתי — בלי טווח ובלי עוגנים.
+      mainLink('שער הציון', 20, 'SUPER_COMMENTARY', 'שער הציון על רש״י י', 201),
+    ]),
+  ];
+  const composed = composeSuperCommentaryLinks({
+    mainLine: 10,
+    mainLinks,
+    parentResponses: responses,
+    parentTitle: 'רש״י',
+    superTitle: 'שער הציון',
+  });
+  assert.equal(composed.length, 2);
+  // טווח היעד של המפרש-על נשמר בקישור המהורכב (מקביל index2End/heRefEnd במקור).
+  assert.equal(composed[0].lineEnd, 14);
+  assert.equal(composed[0].heRefEnd, 'שער הציון על רש״י, ז׳');
+  // עוגני-המילה לא מועתקים — כמו ברירות המחדל של ה-Link המהורכב במקור.
+  assert.equal(composed[0].anchorStart, undefined);
+  assert.equal(composed[0].anchorEnd, undefined);
+  assert.equal(composed[0].anchorSpans, undefined);
+  assert.equal(composed[0].declaredBase, undefined);
+  // קישור נקודתי נשאר בלי שדות טווח בכלל (לא null — חסרים).
+  assert.ok(!('lineEnd' in composed[1]));
+  assert.ok(!('heRefEnd' in composed[1]));
+});
+
+test('composeSuperCommentaryLinks composes through continuation lines of a ranged parent', () => {
+  // המפרש רש״י מכוון מהשורה הראשית לטווח 5..6; מפרש-העל תלוי בשורת ההמשך 6.
+  const mainLinks = [{ ...mainLink('רש״י', 5, 'COMMENTARY', 'רש״י על הטווח', 101), lineEnd: 6 }];
+  const responses = [
+    // שורת ההתחלה — אין מפרש-על עליה.
+    parentResponse(5, [
+      mainLink('בראשית', 4, 'COMMENTARY', 'קישור חוזר לראשי'),
+    ]),
+    // שורת ההמשך — מפרש-העל תלוי בה ומורכב דרכה.
+    parentResponse(6, [
+      mainLink('שער הציון', 30, 'SUPER_COMMENTARY', 'שער הציון על רש״י ו', 201),
+    ]),
+  ];
+  const composed = composeSuperCommentaryLinks({
+    mainLine: 1,
+    mainLinks,
+    parentResponses: responses,
+    parentTitle: 'רש״י',
+    superTitle: 'שער הציון',
+  });
+  assert.equal(composed.length, 1);
+  assert.equal(composed[0].line, 30);
+  assert.equal(composed[0].parentLine, 6);
+  assert.ok(composed[0].composed === true);
+});
